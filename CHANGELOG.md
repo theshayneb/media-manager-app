@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.16
+
+- Location › From GPS writes "USA" for the United States (as you've always typed it), on the phone too (0.1.35).
+
 ## 0.7.15
 
 - Photos › Details: a Location section (City, State, Country), after Date taken. Type into a box and press Enter

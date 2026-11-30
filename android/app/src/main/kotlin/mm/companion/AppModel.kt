@@ -687,7 +687,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                         @Suppress("DEPRECATION")
                         val a = seen.getOrPut(key) { runCatching { geocoder.getFromLocation(ll[0], ll[1], 1)?.firstOrNull() }.getOrNull() }
                         if (a == null) { problems.add("${p.name}: no place found (is the phone online?)"); continue }
-                        val change = Change.Location(a.locality ?: a.subAdminArea ?: "", a.adminArea ?: "", a.countryName ?: "")
+                        // the country as the user has always typed it ("USA"; as the PC's From GPS)
+                        val country = (a.countryName ?: "").let { c ->
+                            if (c.trim().lowercase() in setOf("united states", "united states of america")) "USA" else c
+                        }
+                        val change = Change.Location(a.locality ?: a.subAdminArea ?: "", a.adminArea ?: "", country)
                         store.write(p, applyTags(store.read(p), change))
                         fields[p.id] = store.fields(p)
                         record(p, change)

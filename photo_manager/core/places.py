@@ -13,6 +13,9 @@ import urllib.request
 URL = "https://nominatim.openstreetmap.org/reverse"
 AGENT = "MediaManager/1.0 (desktop photo organiser)"
 
+# Country names as the user has always typed them (From GPS uses these instead).
+COUNTRY_NAMES = {"united states": "USA", "united states of america": "USA"}
+
 _lock = threading.Lock()
 _last = 0.0
 _cache: dict[tuple[float, float], tuple[str, str, str] | None] = {}
@@ -24,7 +27,8 @@ def place_of(address: dict) -> tuple[str, str, str]:
     if city.lower().startswith("city of "):
         city = city[8:]
     state = address.get("state") or address.get("region") or address.get("county") or ""
-    return city, state, address.get("country", "")
+    country = address.get("country", "")
+    return city, state, COUNTRY_NAMES.get(country.strip().lower(), country)
 
 
 def lookup(lat: float, lon: float, timeout: float = 10) -> tuple[str, str, str] | None:

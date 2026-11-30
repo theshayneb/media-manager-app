@@ -10,7 +10,7 @@ from photo_manager.core.metadata import READ_TAGS, location_args, parse_meta
 
 def test_place_names_from_openstreetmap_parts():
     assert places.place_of({"city": "City of New York", "state": "New York", "country": "United States"}) == (
-        "New York", "New York", "United States")
+        "New York", "New York", "USA")  # the user's own spelling
     assert places.place_of({"village": "Giverny", "state": "Normandy", "country": "France"}) == (
         "Giverny", "Normandy", "France")
 
