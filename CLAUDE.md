@@ -42,6 +42,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And the missing-data ! (user's request, approved mock-up): `grid.missing_data` (name not in the rename format, no
   keywords, no location; photos only), drawn by `paint_flags(missing=)`, hover = delegate `helpEvent`, View toggle =
   settings.highlight_misnamed, Filter "missing". Android: `core` `missingData`/`renamePatternRegex`, `AppModel.missing`.
+  And keyword suggestions while typing (`ui/keyword_completer.py`, set in KeywordPanel.refresh); Android: chips under + Add.
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI, an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (the Layouts tab with Details: pockets read from layout pictures in

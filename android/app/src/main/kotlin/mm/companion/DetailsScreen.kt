@@ -182,6 +182,24 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
                     }
                     typed = ""; adding = false
                 }))
+            // suggested as you type (as the Location boxes): every set's keywords and the photos' own; tap one to add it
+            val part = typed.substringAfterLast(',').trim()
+            if (part.isNotEmpty()) {
+                val known = (sets.values.flatten() + model.fields.values.flatMap { it.keywords })
+                    .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+                val offer = (known.filter { it.startsWith(part, true) } + known.filter { it.contains(part, true) })
+                    .distinct().filterNot { it.equals(part, true) }.take(6)
+                if (offer.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (o in offer) Text(o, fontSize = 13.sp, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF3A3E45)).clickable {
+                            val words = (typed.split(',').dropLast(1).map { it.trim() } + o).filter { it.isNotEmpty() }
+                            model.apply(Change.Keywords(add = words))
+                            model.remember(setName, words)
+                            typed = ""; adding = false
+                        }.padding(horizontal = 11.dp, vertical = 5.dp))
+                }
+            }
         }
         if (sets.isEmpty()) {
             Text("No keyword sets yet: make one here (the set menu above), or on the PC.", color = Dim, fontSize = 12.sp,

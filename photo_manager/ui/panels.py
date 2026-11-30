@@ -564,6 +564,10 @@ class KeywordPanel(QWidget):
         self.add_edit.setPlaceholderText("Add keywords…")
         self.add_edit.setToolTip("Adds to the selected files and to this set. Separate several with commas.")
         self.add_edit.returnPressed.connect(self._add_typed)
+        from .keyword_completer import KeywordCompleter  # Media Manager: keywords suggested while typing
+
+        self.completer = KeywordCompleter(self.add_edit)
+        self.add_edit.setCompleter(self.completer)
         layout.addWidget(self.add_edit)
 
         row = QHBoxLayout()
@@ -714,6 +718,10 @@ class KeywordPanel(QWidget):
         return {spelling[k]: v for k, v in counts.items()}
 
     def refresh(self, items: list[Item]) -> None:
+        # Media Manager: what to suggest while typing — every set's keywords and the folder's photos' keywords
+        model = getattr(self.ctl, "model", None)
+        self.completer.set_words([k for kws in self.ctl.settings.keyword_sets.values() for k in kws]
+                                 + [k for i in getattr(model, "all_items", []) if i.meta for k in i.meta.keywords])
         self.items = items
         counts = {k.casefold(): v for k, v in self._selection_counts().items()}
         total = len(items)

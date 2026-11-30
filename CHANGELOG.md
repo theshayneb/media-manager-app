@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.20
+
+- Details › Keywords: typing a keyword suggests ones you already have (every keyword set's, and those on the
+  photos in the folder), as the Location boxes suggest places; several typed with commas, the last one is
+  completed. The Android app (0.1.40) suggests them too, under "+ Add".
+
 ## 0.7.19
 
 - Photos: an orange ! in a photo's corner (beside ✨ and 🖨) when it's missing data: its name isn't in your
