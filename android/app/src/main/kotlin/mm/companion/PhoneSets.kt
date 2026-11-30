@@ -13,13 +13,28 @@ class PhoneSets(context: Context) {
 
     data class SetChange(val time: Long, val set: String, val keywords: List<String>?, val renamedFrom: String = "")
 
-    fun all(): List<SetChange> = runCatching {
-        val a = JSONArray(prefs.getString("pending", "[]"))
+    fun all(): List<SetChange> = parse(prefs.getString("pending", "[]") ?: "[]")
+
+    private fun parse(array: String): List<SetChange> = runCatching {
+        val a = JSONArray(array)
         (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
             SetChange(o.getLong("time"), o.getString("set"),
                 o.optJSONArray("keywords")?.let { k -> (0 until k.length()).map { k.getString(it) } }, o.optString("renamed_from"))
         }
     }.getOrDefault(emptyList())
+
+    /**
+     * This phone's changes and those already in OneDrive, together (so a change made before the app was
+     * reinstalled, or that the PC hasn't picked up yet, is never lost or overwritten); the ones the PC has done
+     * are dropped. OneDrive gets the whole list back if it was missing any. Needs a connection (it throws without).
+     */
+    fun exchange(drive: OneDrive, applied: Long) {
+        val remote = drive.readText(FILE)?.let { runCatching { parse(JSONObject(it).getJSONArray("changes").toString()) }.getOrNull() }
+            ?: emptyList()
+        val merged = (all() + remote).distinctBy { "${it.time}|${it.set}" }.filter { it.time > applied }.sortedBy { it.time }
+        save(merged)
+        if (merged.toSet() != remote.filter { it.time > applied }.toSet()) drive.writeText(FILE, toJson(merged).toString())
+    }
 
     fun add(change: SetChange) = save(all() + change)
 

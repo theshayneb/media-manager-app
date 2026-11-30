@@ -154,9 +154,9 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
             onDelete = { model.deleteSet(setName); editingSet = false })
         val have = fields.map { f -> f?.keywords?.map { it.lowercase() }?.toSet() ?: emptySet() }
         fun countOf(kw: String) = have.count { kw.lowercase() in it }
-        // The photos' own keywords first (on all of them, then on some), then the rest of the set.
         val allKeywords = ((sets[setName] ?: emptyList()) + fields.flatMap { it?.keywords ?: emptyList() }).distinctBy { it.lowercase() }
-        val ordered = allKeywords.withIndex().sortedWith(compareBy({ -(if (countOf(it.value) == sel.size) 2 else if (countOf(it.value) > 0) 1 else 0) }, { it.index })).map { it.value }
+        // in the set's own order (a keyword added to the photo stays where it is), then the photos' other keywords
+        val ordered = allKeywords
         var adding by remember { mutableStateOf(false) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (kw in ordered) Chip(kw, countOf(kw), sel.size) {

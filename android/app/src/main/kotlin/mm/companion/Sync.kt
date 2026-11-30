@@ -96,8 +96,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         runCatching {  // keyword sets made or changed here, for the PC
             val sets = PhoneSets(applicationContext)
             sets.forgetUpTo(Shared(applicationContext).phoneApplied)
-            if (sets.all().isNotEmpty()) drive.writeText(PhoneSets.FILE, sets.toJson().toString())
+            sets.exchange(drive, Shared(applicationContext).phoneApplied)  // merged with OneDrive's: nothing lost
         }
+        runCatching { drive.writeText(PhoneBackup.FILE, PhoneBackup.toJson(applicationContext)) }  // the settings' copy
         val queue = SyncQueue(applicationContext)
         val shared = Shared(applicationContext)
         val ids = applicationContext.getSharedPreferences("onedrive-items", Context.MODE_PRIVATE)

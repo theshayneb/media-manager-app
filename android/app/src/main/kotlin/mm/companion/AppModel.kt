@@ -659,7 +659,6 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) {
                 runCatching { drive.companion()?.let { Shared(app()).save(it) } }
                 sendSets()
-                if (cloud.online()) runCatching { drive.writeText(PhoneBackup.FILE, PhoneBackup.toJson(app())) }
             }
             shared = Shared(app())
             Sync.schedule(app())
@@ -744,15 +743,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private fun changeSet(c: PhoneSets.SetChange) {
         PhoneSets(app()).add(c)
         shared = Shared(app())
-        viewModelScope.launch(Dispatchers.IO) { sendSets() }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { sendSets() }
+            shared = Shared(app())  // (with any changes OneDrive had)
+        }
     }
 
     /** The phone's set changes to OneDrive (those the PC has done are forgotten first). */
     private fun sendSets() {
         val sets = PhoneSets(app())
         sets.forgetUpTo(Shared(app()).phoneApplied)
-        if (sets.all().isEmpty() || !cloud.online()) return
-        runCatching { drive.writeText(PhoneSets.FILE, sets.toJson().toString()) }
+        if (!cloud.online()) return
+        runCatching { sets.exchange(drive, Shared(app()).phoneApplied) }  // (merged with OneDrive's: nothing lost)
+        runCatching { drive.writeText(PhoneBackup.FILE, PhoneBackup.toJson(app())) }  // and the settings' copy
     }
 
     fun newSet(name: String) {
