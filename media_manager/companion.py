@@ -30,6 +30,7 @@ def companion_data(photo_settings, media_settings) -> dict:  # type: ignore[no-u
         "templates": [t.to_dict() for t in photo_settings.templates],
         "week_start": getattr(photo_settings, "week_start", "sunday"),
         "last_edit": media_settings.last_edit,
+        "phone_applied": getattr(media_settings, "phone_sets_applied", 0),  # the phone's set changes the PC has
     }
 
 

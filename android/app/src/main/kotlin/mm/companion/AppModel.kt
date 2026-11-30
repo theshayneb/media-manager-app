@@ -655,11 +655,60 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun syncNow() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { drive.companion()?.let { Shared(app()).save(it) } } }
+            withContext(Dispatchers.IO) {
+                runCatching { drive.companion()?.let { Shared(app()).save(it) } }
+                sendSets()
+            }
             shared = Shared(app())
             Sync.schedule(app())
             refreshPending()
         }
+    }
+
+    // ---------------------------------------------------------------- keyword sets (made here too, for the PC)
+    /** The set the Tags panel shows. */
+    var keywordSet by mutableStateOf("")
+
+    private fun changeSet(c: PhoneSets.SetChange) {
+        PhoneSets(app()).add(c)
+        shared = Shared(app())
+        viewModelScope.launch(Dispatchers.IO) { sendSets() }
+    }
+
+    /** The phone's set changes to OneDrive (those the PC has done are forgotten first). */
+    private fun sendSets() {
+        val sets = PhoneSets(app())
+        sets.forgetUpTo(Shared(app()).phoneApplied)
+        if (sets.all().isEmpty() || !cloud.online()) return
+        runCatching { drive.writeText(PhoneSets.FILE, sets.toJson().toString()) }
+    }
+
+    fun newSet(name: String) {
+        val n = name.trim()
+        if (n.isEmpty() || n in shared.keywordSets) { message = "There's already a set called $n"; return }
+        changeSet(PhoneSets.SetChange(System.currentTimeMillis(), n, emptyList()))
+        keywordSet = n
+    }
+
+    fun saveSet(old: String, name: String, keywords: List<String>) {
+        val n = name.trim().ifEmpty { old }
+        if (n != old && n in shared.keywordSets) { message = "There's already a set called $n"; return }
+        changeSet(PhoneSets.SetChange(System.currentTimeMillis(), n, keywords.map { it.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }, renamedFrom = if (n != old) old else ""))
+        keywordSet = n
+    }
+
+    fun deleteSet(name: String) {
+        if (shared.keywordSets.size <= 1) { message = "You need at least one set"; return }
+        changeSet(PhoneSets.SetChange(System.currentTimeMillis(), name, null))
+        keywordSet = shared.keywordSets.keys.firstOrNull() ?: ""
+    }
+
+    /** New keywords typed with "+ Add" are kept in the set, as on the PC. */
+    fun remember(set: String, words: List<String>) {
+        val current = shared.keywordSets[set] ?: return
+        val new = words.filter { w -> current.none { it.equals(w, true) } }
+        if (new.isNotEmpty()) changeSet(PhoneSets.SetChange(System.currentTimeMillis(), set, current + new))
     }
 
     // ---------------------------------------------------------------- Steam screenshots, imported by the PC

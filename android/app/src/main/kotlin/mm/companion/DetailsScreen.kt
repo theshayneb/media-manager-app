@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
@@ -117,18 +119,29 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
         }
         // ---------------------------------------------------------------- keywords
         val sets = model.shared.keywordSets
-        var setName by remember { mutableStateOf(model.shared.currentSet.ifEmpty { sets.keys.firstOrNull() ?: "" }) }
+        // the set shown: the one chosen here, else the PC's current one, else the first
+        val setName = model.keywordSet.takeIf { it in sets } ?: model.shared.currentSet.takeIf { it in sets } ?: sets.keys.firstOrNull() ?: ""
         var pickSet by remember { mutableStateOf(false) }
+        var naming by remember { mutableStateOf(false) }   // + New set…
+        var editingSet by remember { mutableStateOf(false) }  // Edit "…"…
         Row(verticalAlignment = Alignment.CenterVertically) {
             Section("Keywords")
-            if (sets.size > 1) Box {
-                Text("$setName ▾", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 6.dp)
+            Box {
+                Text("${setName.ifEmpty { "No set" }} ▾", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 6.dp)
                     .clip(RoundedCornerShape(8.dp)).clickable { pickSet = true }.padding(horizontal = 6.dp, vertical = 2.dp))
                 DropdownMenu(pickSet, { pickSet = false }) {
-                    for (name in sets.keys) DropdownMenuItem(text = { Text(name) }, onClick = { setName = name; pickSet = false })
+                    for (name in sets.keys) DropdownMenuItem(text = { Text((if (name == setName) "✓ " else "    ") + name) },
+                        onClick = { model.keywordSet = name; pickSet = false })
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("+ New set…") }, onClick = { pickSet = false; naming = true })
+                    if (setName.isNotEmpty()) DropdownMenuItem(text = { Text("Edit “$setName”…") }, onClick = { pickSet = false; editingSet = true })
                 }
             }
         }
+        if (naming) NewSetDialog({ naming = false }) { model.newSet(it); naming = false }
+        if (editingSet) EditSetDialog(setName, sets[setName] ?: emptyList(), sets.size > 1, { editingSet = false },
+            onSave = { name, kws -> model.saveSet(setName, name, kws); editingSet = false },
+            onDelete = { model.deleteSet(setName); editingSet = false })
         val have = fields.map { f -> f?.keywords?.map { it.lowercase() }?.toSet() ?: emptySet() }
         fun countOf(kw: String) = have.count { kw.lowercase() in it }
         // The photos' own keywords first (on all of them, then on some), then the rest of the set.
@@ -153,13 +166,16 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
                 singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     val words = typed.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                    if (words.isNotEmpty()) model.apply(Change.Keywords(add = words))
+                    if (words.isNotEmpty()) {
+                        model.apply(Change.Keywords(add = words))
+                        model.remember(setName, words)  // kept in the set too, as on the PC
+                    }
                     typed = ""; adding = false
                 }))
         }
         if (sets.isEmpty()) {
-            Text("Your keyword sets come from the PC: open Media Manager there once while signed in to OneDrive, " +
-                "then sign in here (Settings).", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("No keyword sets yet: make one here (the set menu above), or on the PC.", color = Dim, fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp))
         }
         // ---------------------------------------------------------------- date taken
         Section("Date taken")
@@ -250,4 +266,55 @@ private fun Chip(text: String, count: Int, of: Int, onClick: () -> Unit) {
         .background(if (all) Accent else Color.Transparent)
         .border(if (some) 2.dp else 1.dp, if (all || some) Accent else Color(0xFF4A4E55), RoundedCornerShape(16.dp))
         .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 5.dp))
+}
+
+@Composable
+private fun NewSetDialog(onCancel: () -> Unit, onMake: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onCancel, title = { Text("New keyword set") },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
+        confirmButton = { TextButton(onClick = { onMake(name) }, enabled = name.isNotBlank()) { Text("Make it") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } })
+}
+
+/** Rename the set, take keywords out (✕), add new ones, or delete it (as the PC's Edit set). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditSetDialog(set: String, keywords: List<String>, canDelete: Boolean, onCancel: () -> Unit,
+                          onSave: (String, List<String>) -> Unit, onDelete: () -> Unit) {
+    var name by remember { mutableStateOf(set) }
+    var kws by remember { mutableStateOf(keywords) }
+    var typed by remember { mutableStateOf("") }
+    var sure by remember { mutableStateOf(false) }
+    fun addTyped() {
+        val words = typed.split(',').map { it.trim() }.filter { w -> w.isNotEmpty() && kws.none { it.equals(w, true) } }
+        kws = kws + words; typed = ""
+    }
+    if (sure) {
+        AlertDialog(onDismissRequest = { sure = false }, title = { Text("Delete the set “$set”?") },
+            text = { Text("Keywords already on photos aren't touched.") },
+            confirmButton = { TextButton(onClick = onDelete) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { sure = false }) { Text("Cancel") } })
+        return
+    }
+    AlertDialog(onDismissRequest = onCancel, title = { Text("Edit keyword set") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
+                FlowRow(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (kw in kws) Text("$kw  ✕", fontSize = 13.sp, color = Color.White, modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp)).background(Color(0xFF3A3E45)).clickable { kws = kws - kw }
+                        .padding(horizontal = 11.dp, vertical = 5.dp))
+                }
+                OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    placeholder = { Text("Add keywords (commas for more than one)") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { addTyped() }))
+                if (canDelete) TextButton(onClick = { sure = true }, modifier = Modifier.padding(top = 6.dp)) {
+                    Text("Delete set", color = Color(0xFFE08080))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { addTyped(); onSave(name, kws) }, enabled = name.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } })
 }

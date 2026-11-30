@@ -38,6 +38,7 @@ class MediaSettings:
                                    # the iP8700 series' Matte Photo Paper one the first time)
     last_print_week: str = ""   # Print size's Week chosen last ("2026-46"): where a card without a date goes
     minimize_to_tray: bool = True  # the minimize button hides the window to the tray
+    phone_sets_applied: int = 0  # the phone's keyword set changes done here up to this time (ms; phone_sets.py)
     last_edit: dict = field(default_factory=dict)  # the sliders of the last photo saved ("Same as last edit")
     window_geometry: str = ""
     template_folded: list = field(default_factory=list)  # Photo Templates' size groups folded shut

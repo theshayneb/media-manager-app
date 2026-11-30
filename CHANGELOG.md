@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.14
+
+- Keyword sets from the phone: sets made, changed, renamed or deleted in the Android app (0.1.33) come to Photos'
+  Keywords panel within a minute while Media Manager runs (or at its next start). The phone gets the PC's sets
+  within a minute too (companion.json is written every minute when something changed, not only at start/close).
+
 ## 0.7.13
 
 - Edit: Highlights only changes the bright tones now, as Shadows does since 0.7.12 (before, ±100 moved mid-grey

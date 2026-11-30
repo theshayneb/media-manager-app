@@ -649,8 +649,39 @@ class MediaWindow(QMainWindow):
         self.phone_bg = Background(1)
         self.phone_timer = QTimer(self)
         self.phone_timer.timeout.connect(self.check_phone_steam)
+        self.phone_timer.timeout.connect(self.check_phone_sets)  # keyword sets made or changed on the phone
         self.phone_timer.start(60_000)
         QTimer.singleShot(5000, self.check_phone_steam)
+        QTimer.singleShot(6000, self.check_phone_sets)
+
+    def check_phone_sets(self) -> None:
+        """The phone's keyword set changes (OneDrive) into Photos' keyword sets; then companion.json, so the phone
+        gets the PC's sets (also the PC's own changes, within a minute) and knows which of its changes are done."""
+        from photo_manager.ui.panels import KeywordPanel
+
+        from . import companion, phone_sets
+
+        root = companion.onedrive_folder()
+        if root is None:
+            return
+
+        def got(changes, error) -> None:  # type: ignore[no-untyped-def]
+            settings = self.photos.settings
+            if not error and changes:
+                sets, newest = phone_sets.apply(settings.keyword_sets, changes, self.media.phone_sets_applied)
+                if newest > self.media.phone_sets_applied:
+                    settings.keyword_sets = sets
+                    if settings.current_keyword_set not in sets:
+                        settings.current_keyword_set = next(iter(sets), "")
+                    settings.save()
+                    self.media.phone_sets_applied = newest
+                    self.media.save()
+                    for panel in self.photos.findChildren(KeywordPanel):
+                        panel._reload_sets()
+                    self.photos.status.setText("Keyword sets updated from the phone")
+            self._write_companion()
+
+        self.phone_bg.run(lambda: phone_sets.read_changes(root), got)
 
     def trim_song(self) -> None:
         """Music › Trim…: the selected song's start and/or end cut off, with fades; the original to the Recycle Bin."""

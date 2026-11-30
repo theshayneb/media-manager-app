@@ -28,19 +28,24 @@ import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
 /** What the Windows app shares through OneDrive (companion.json), kept on the phone for when it's offline. */
-class Shared(context: Context) {
+class Shared(private val context: Context) {
     private val file = File(context.filesDir, "companion.json")
     private val json: JSONObject = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
 
     fun save(text: String) { JSONObject(text); file.writeText(text) }
 
+    /** The PC's sets (companion.json), with the phone's own changes the PC doesn't have yet on top. */
     val keywordSets: LinkedHashMap<String, List<String>>
         get() {
             val out = LinkedHashMap<String, List<String>>()
-            val sets = json.optJSONObject("keyword_sets") ?: return out
-            for (k in sets.keys()) { val a = sets.getJSONArray(k); out[k] = (0 until a.length()).map { a.getString(it) } }
-            return out
+            json.optJSONObject("keyword_sets")?.let { sets ->
+                for (k in sets.keys()) { val a = sets.getJSONArray(k); out[k] = (0 until a.length()).map { a.getString(it) } }
+            }
+            return PhoneSets(context).applyTo(out, phoneApplied)
         }
+
+    /** The phone's set changes the PC has done (their time, ms). */
+    val phoneApplied: Long get() = json.optLong("phone_applied", 0)
     val currentSet: String get() = json.optString("current_keyword_set", "")
     val renamePattern: String get() = json.optString("rename_pattern", DEFAULT_RENAME_PATTERN).ifBlank { DEFAULT_RENAME_PATTERN }
     val templates: List<FilenameTemplate>
@@ -88,6 +93,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val drive = OneDrive(applicationContext)
         if (!drive.signedIn) return@withContext Result.success()
         runCatching { drive.companion()?.let { Shared(applicationContext).save(it) } }
+        runCatching {  // keyword sets made or changed here, for the PC
+            val sets = PhoneSets(applicationContext)
+            sets.forgetUpTo(Shared(applicationContext).phoneApplied)
+            if (sets.all().isNotEmpty()) drive.writeText(PhoneSets.FILE, sets.toJson().toString())
+        }
         val queue = SyncQueue(applicationContext)
         val shared = Shared(applicationContext)
         val ids = applicationContext.getSharedPreferences("onedrive-items", Context.MODE_PRIVATE)
