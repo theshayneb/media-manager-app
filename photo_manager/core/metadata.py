@@ -28,6 +28,10 @@ READ_TAGS = [
     "-EXIF:ProcessingSoftware",  # Media Manager: "Media Manager edit" on photos saved from its Edit window
     "-XMP-photoshop:History",    # … and from the Android companion app (it can't write that EXIF tag)
     "-XMP-photoshop:Instructions",  # Media Manager: "Printed by Media Manager …" (a 🖨 in the corner)
+    # Media Manager: the place (Details › Location), and where it was taken (for "From GPS")
+    "-XMP-photoshop:City", "-XMP-photoshop:State", "-XMP-photoshop:Country",
+    "-IPTC:City", "-IPTC:Province-State", "-IPTC:Country-PrimaryLocationName",
+    "-Composite:GPSLatitude#", "-Composite:GPSLongitude#",
 ]
 
 # Written into photos saved from Media Manager's Edit window (they get a ✨ in the corner).
@@ -65,6 +69,10 @@ class Meta:
     image_size: str = ""
     edited: bool = False  # saved from Media Manager's Edit window (EXIF ProcessingSoftware)
     printed: bool = False  # printed from Media Manager's Print sheet (XMP-photoshop:Instructions)
+    city: str = ""      # Media Manager: XMP-photoshop:City, else IPTC:City
+    state: str = ""     # XMP-photoshop:State, else IPTC:Province-State
+    country: str = ""   # XMP-photoshop:Country, else IPTC:Country-PrimaryLocationName
+    gps: tuple[float, float] | None = None  # where it was taken (latitude, longitude)
 
     @property
     def starred(self) -> bool:
@@ -154,6 +162,14 @@ def parse_meta(data: dict) -> Meta:
     meta.edited = any(str(data.get(key) or "").startswith(EDITED_MARK)
                       for key in ("EXIF:ProcessingSoftware", "XMP:History"))
     meta.printed = str(data.get("XMP:Instructions") or "").startswith(PRINTED_MARK)
+    meta.city = str(data.get("XMP:City") or data.get("IPTC:City") or "").strip()
+    meta.state = str(data.get("XMP:State") or data.get("IPTC:Province-State") or "").strip()
+    meta.country = str(data.get("XMP:Country") or data.get("IPTC:Country-PrimaryLocationName") or "").strip()
+    try:
+        lat, lon = float(data["Composite:GPSLatitude"]), float(data["Composite:GPSLongitude"])
+        meta.gps = (lat, lon) if (lat, lon) != (0.0, 0.0) else None
+    except (KeyError, TypeError, ValueError):
+        meta.gps = None
     return meta
 
 
@@ -194,6 +210,24 @@ def keyword_args(path: str, add: list[str] = (), remove: list[str] = ()) -> list
             # "-=" then "+=" is ExifTool's idiom for "add if not already there".
             args += [f"-{tag}-={kw}", f"-{tag}+={kw}"]
     if "IPTC:Keywords" in tags and (add or remove):
+        args.append("-IPTC:CodedCharacterSet=UTF8")
+    return args
+
+
+def location_args(path: str, city: str | None = None, state: str | None = None,
+                  country: str | None = None) -> list[str]:
+    """Media Manager: City / State / Country (None = left as it is, "" = emptied), in XMP-photoshop (every
+    format) and IPTC (JPEG/TIFF), as Lightroom and Windows keep them."""
+    args = ["-P"]
+    iptc = ext(path) in IPTC_EXTS
+    for value, xmp_tag, iptc_tag in ((city, "City", "City"), (state, "State", "Province-State"),
+                                     (country, "Country", "Country-PrimaryLocationName")):
+        if value is None:
+            continue
+        args.append(f"-XMP-photoshop:{xmp_tag}={value.strip()}")
+        if iptc:
+            args.append(f"-IPTC:{iptc_tag}={value.strip()}")
+    if iptc and len(args) > 1:
         args.append("-IPTC:CodedCharacterSet=UTF8")
     return args
 

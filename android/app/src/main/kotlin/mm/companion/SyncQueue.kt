@@ -38,6 +38,10 @@ fun Change.toJson(): JSONObject = JSONObject().apply {
         }
         Change.Delete -> put("type", "delete")
         is Change.Move -> { put("type", "move"); put("folder", c.folderId); put("folderName", c.folderName) }
+        is Change.Location -> {
+            put("type", "location"); c.city?.let { put("city", it) }; c.state?.let { put("state", it) }
+            c.country?.let { put("country", it) }
+        }
     }
 }
 
@@ -58,6 +62,8 @@ fun changeFromJson(o: JSONObject): Change = when (o.getString("type")) {
     }
     "delete" -> Change.Delete
     "move" -> Change.Move(o.getString("folder"), o.optString("folderName"))
+    "location" -> Change.Location(if (o.has("city")) o.getString("city") else null,
+        if (o.has("state")) o.getString("state") else null, if (o.has("country")) o.getString("country") else null)
     else -> throw IllegalArgumentException(o.toString())
 }
 

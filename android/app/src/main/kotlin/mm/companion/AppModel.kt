@@ -665,6 +665,41 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------------------------------------------------------- location (City, State, Country)
+    /** From GPS: each photo's own town, state and country, from where it was taken (Android's place lookup). */
+    fun locationFromGps(targets: List<Photo> = selection) {
+        val photos = targets.filter { it.canChange && !it.isVideo }
+        if (photos.isEmpty()) return
+        busy = true
+        viewModelScope.launch {
+            var done = 0
+            var noGps = 0
+            val problems = mutableListOf<String>()
+            withContext(Dispatchers.IO) {
+                val geocoder = android.location.Geocoder(app(), java.util.Locale.getDefault())
+                val seen = HashMap<String, android.location.Address?>()
+                for (p in photos) {
+                    try {
+                        if (!local(p)) { problems.add("${p.name}: not downloaded yet"); continue }
+                        val ll = androidx.exifinterface.media.ExifInterface(p.path).latLong
+                        if (ll == null) { noGps++; continue }
+                        val key = "%.3f,%.3f".format(ll[0], ll[1])  // (about 100 m: one look-up per place)
+                        @Suppress("DEPRECATION")
+                        val a = seen.getOrPut(key) { runCatching { geocoder.getFromLocation(ll[0], ll[1], 1)?.firstOrNull() }.getOrNull() }
+                        if (a == null) { problems.add("${p.name}: no place found (is the phone online?)"); continue }
+                        val change = Change.Location(a.locality ?: a.subAdminArea ?: "", a.adminArea ?: "", a.countryName ?: "")
+                        store.write(p, applyTags(store.read(p), change))
+                        fields[p.id] = store.fields(p)
+                        record(p, change)
+                        done++
+                    } catch (e: Exception) { problems.add("${p.name}: ${e.message}") }
+                }
+            }
+            finish(done, problems)
+            if (noGps > 0) message += " · $noGps without a GPS position"
+        }
+    }
+
     // ---------------------------------------------------------------- keyword sets (made here too, for the PC)
     /** The set the Tags panel shows. */
     var keywordSet by mutableStateOf("")

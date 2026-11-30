@@ -42,6 +42,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -206,6 +207,28 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
             }
         }
         // ---------------------------------------------------------------- name
+        // ---------------------------------------------------------------- location
+        Section("Location")
+        val sameOr = { pick: (mm.core.XmpFields) -> String ->
+            val vals = fields.map { it?.let(pick) ?: "" }.distinct()
+            if (vals.size == 1) vals[0] to false else "" to true  // (value, the photos differ)
+        }
+        val used = { pick: (mm.core.XmpFields) -> String -> model.fields.values.map(pick).filter { it.isNotBlank() }.distinct().sorted() }
+        for ((label, pick) in listOf<Pair<String, (mm.core.XmpFields) -> String>>("City" to { it.city }, "State" to { it.state },
+            "Country" to { it.country })) {
+            val (value, differ) = sameOr(pick)
+            LocationField(label, value, differ, used(pick), key = sel.joinToString { it.id.toString() }) { typed ->
+                model.apply(when (label) {
+                    "City" -> Change.Location(city = typed)
+                    "State" -> Change.Location(state = typed)
+                    else -> Change.Location(country = typed)
+                })
+            }
+        }
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { model.locationFromGps() }, enabled = !model.busy) { Text("From GPS") }
+            OutlinedButton(onClick = { model.apply(Change.Location("", "", "")) }, enabled = !model.busy) { Text("Clear") }
+        }
         Section("Name")
         val plan = remember(sel, model.message, model.changes) { model.renamePreview() }
         val changing = plan.filter { it.second != null }
@@ -317,4 +340,28 @@ private fun EditSetDialog(set: String, keywords: List<String>, canDelete: Boolea
         },
         confirmButton = { TextButton(onClick = { addTyped(); onSave(name, kws) }, enabled = name.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } })
+}
+
+/** One place field: saved (for every selected photo) on Done or when it loses focus; places used before offered. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LocationField(label: String, value: String, differ: Boolean, used: List<String>, key: String, onSave: (String) -> Unit) {
+    var text by remember(key, value) { mutableStateOf(value) }
+    var focused by remember { mutableStateOf(false) }
+    fun save() {
+        val t = text.trim()
+        if (t != value && !(differ && t.isEmpty())) onSave(t)
+    }
+    Column(Modifier.padding(bottom = 6.dp)) {
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().onFocusChanged {
+            if (focused && !it.isFocused) save()
+            focused = it.isFocused
+        }, singleLine = true, label = { Text(label) }, placeholder = { if (differ) Text("Different") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }))
+        val offer = used.filter { focused && it != text && (text.isBlank() || it.startsWith(text.trim(), true)) }.take(4)
+        if (offer.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (o in offer) Text(o, fontSize = 13.sp, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF3A3E45)).clickable { text = o; onSave(o) }.padding(horizontal = 11.dp, vertical = 5.dp))
+        }
+    }
 }

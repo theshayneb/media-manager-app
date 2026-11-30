@@ -72,6 +72,7 @@ private fun kind(c: Change) = when (c) {
     is Change.Edit -> "edit"
     Change.Delete -> "delete"
     is Change.Move -> "move"
+    is Change.Location -> "location"
 }
 
 /** "5 keyword changes", or "Keywords, date taken, rename". */

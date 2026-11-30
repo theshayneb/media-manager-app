@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.15
+
+- Photos › Details: a Location section (City, State, Country), after Date taken. Type into a box and press Enter
+  to set it for every selected photo (places used in the folder are suggested; "Different" when they differ).
+  From GPS looks up where each photo was taken (OpenStreetMap; only the position is sent, only when pressed);
+  Clear empties them. Saved in XMP-photoshop and, for JPEG/TIFF, IPTC (City, Province-State, Country).
+  The Android app (0.1.34) edits the same fields.
+
 ## 0.7.14
 
 - Keyword sets from the phone: sets made, changed, renamed or deleted in the Android app (0.1.33) come to Photos'

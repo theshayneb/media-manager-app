@@ -16,9 +16,11 @@ sealed class Change {
     data class Edit(val adjustments: Map<String, Int>, val crop: List<Double>? = null, val turn: List<Int>? = null) : Change()
     object Delete : Change()                                         // to the Trash / OneDrive's recycle bin
     data class Move(val folderId: String, val folderName: String) : Change()  // to another OneDrive folder
+    // City, State, Country (IPTC + XMP photoshop); null = left as it is, "" = emptied
+    data class Location(val city: String? = null, val state: String? = null, val country: String? = null) : Change()
 
     /** Keywords, labels and flags: done to the photo's XMP/IPTC by [applyTags]. */
-    val isTag get() = this is Keywords || this is Label || this is Flag || this is ClearLabels
+    val isTag get() = this is Keywords || this is Label || this is Flag || this is ClearLabels || this is Location
 }
 
 /** Photos whose tags can be changed here: JPEG (XMP + IPTC) and PNG, e.g. screenshots (XMP). */
@@ -32,7 +34,9 @@ fun readFields(bytes: ByteArray): XmpFields {
     val fields = Xmp.parse(jpeg.xmp).fields()
     val keywords = linkedMapOf<String, String>()
     (fields.keywords + jpeg.iptcKeywords).forEach { keywords.putIfAbsent(it.lowercase(), it) }
-    return fields.copy(keywords = keywords.values.toList())
+    return fields.copy(keywords = keywords.values.toList(),  // the place: XMP's, else IPTC's
+        city = fields.city.ifEmpty { jpeg.iptcText(IPTC_CITY) }, state = fields.state.ifEmpty { jpeg.iptcText(IPTC_STATE) },
+        country = fields.country.ifEmpty { jpeg.iptcText(IPTC_COUNTRY) })
 }
 
 /** Apply a keyword / label / flag change to a JPEG's or PNG's bytes (what ExifTool does on the PC). */
@@ -47,9 +51,18 @@ fun applyTags(bytes: ByteArray, change: Change): ByteArray {
     val jpeg = Jpeg.parse(bytes)
     val xmp = Xmp.parse(jpeg.xmp)
     changeTags(xmp, jpeg.iptcKeywords, change)?.let { jpeg.setIptcKeywords(it) }
+    if (change is Change.Location) {  // IPTC too (its lengths: City 32, Province-State 32, Country 64 bytes)
+        change.city?.let { jpeg.setIptcText(IPTC_CITY, it.trim(), 32) }
+        change.state?.let { jpeg.setIptcText(IPTC_STATE, it.trim(), 32) }
+        change.country?.let { jpeg.setIptcText(IPTC_COUNTRY, it.trim(), 64) }
+    }
     jpeg.xmp = xmp.serialize()
     return jpeg.toBytes()
 }
+
+const val IPTC_CITY = 90
+const val IPTC_STATE = 95
+const val IPTC_COUNTRY = 101
 
 /** Changes xmp; returns the new keyword list when keywords changed (for IPTC too). */
 private fun changeTags(xmp: Xmp, iptcKeywords: List<String>, change: Change): List<String>? {
@@ -66,6 +79,11 @@ private fun changeTags(xmp: Xmp, iptcKeywords: List<String>, change: Change): Li
         is Change.Flag -> if (change.flag == "Star") xmp.rating = if (change.on) 5 else 0
                           else xmp.bookmarked = change.on
         Change.ClearLabels -> { xmp.label = ""; xmp.rating = 0; xmp.bookmarked = false }
+        is Change.Location -> {
+            change.city?.let { xmp.city = it.trim() }
+            change.state?.let { xmp.state = it.trim() }
+            change.country?.let { xmp.country = it.trim() }
+        }
         else -> throw IllegalArgumentException("Not a tag change: $change")
     }
     return null
@@ -95,5 +113,7 @@ fun XmpFields.applying(change: Change): XmpFields = when (change) {
     is Change.Label -> copy(label = change.label)
     is Change.Flag -> if (change.flag == "Star") copy(rating = if (change.on) 5 else 0) else copy(bookmarked = change.on)
     Change.ClearLabels -> copy(label = "", rating = 0, bookmarked = false)
+    is Change.Location -> copy(city = change.city?.trim() ?: city, state = change.state?.trim() ?: state,
+        country = change.country?.trim() ?: country)
     else -> this
 }

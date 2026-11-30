@@ -94,17 +94,32 @@ class Jpeg(val segments: MutableList<Segment>, val rest: ByteArray) {
     }
 
     /** Replace the IPTC keywords (kept the same as XMP's, as the Windows app does); other IPTC kept. */
-    fun setIptcKeywords(keywords: List<String>) {
+    fun setIptcKeywords(keywords: List<String>) =
+        replaceIptc(25, keywords.map { it.toByteArray(Charsets.UTF_8).take(64).toByteArray() })
+
+    /** An IPTC text (record 2): 90 City, 95 Province-State, 101 Country-PrimaryLocationName. */
+    fun iptcText(dataset: Int): String {
+        val block = iptcBlock() ?: return ""
+        val charset = if (utf8()) Charsets.UTF_8 else Charsets.ISO_8859_1
+        return iptcDatasets(block).firstOrNull { it.record == 2 && it.dataset == dataset }
+            ?.let { String(it.value, charset).trim() } ?: ""
+    }
+
+    /** Set (or with "", remove) an IPTC text; other IPTC kept. */
+    fun setIptcText(dataset: Int, value: String, maxBytes: Int) =
+        replaceIptc(dataset, if (value.isEmpty()) emptyList() else listOf(value.toByteArray(Charsets.UTF_8).take(maxBytes).toByteArray()))
+
+    private fun replaceIptc(dataset: Int, values: List<ByteArray>) {
         val segAt = segments.indexOfFirst { it.marker == APP13 && it.startsWith(PS_ID) }
         val resources = if (segAt >= 0) irb(segments[segAt].data).toMutableList() else mutableListOf()
         val old = resources.firstOrNull { it.first == 0x0404 }?.second
-        if (old == null && keywords.isEmpty()) return
+        if (old == null && values.isEmpty()) return
         val datasets = (old?.let { iptcDatasets(it) } ?: emptyList())
-            .filterNot { (it.record == 2 && it.dataset == 25) || (it.record == 1 && it.dataset == 90) }
+            .filterNot { (it.record == 2 && it.dataset == dataset) || (it.record == 1 && it.dataset == 90) }
             .toMutableList()
         datasets.add(0, IptcDataset(1, 90, UTF8_ESC))
         val insertAt = datasets.indexOfFirst { it.record == 2 }.let { if (it < 0) datasets.size else it }
-        datasets.addAll(insertAt, keywords.map { IptcDataset(2, 25, it.toByteArray(Charsets.UTF_8).take(64).toByteArray()) })
+        datasets.addAll(insertAt, values.map { IptcDataset(2, dataset, it) })
         val block = ByteArrayOutputStream().apply { datasets.forEach { write(it.encode()) } }.toByteArray()
         val i = resources.indexOfFirst { it.first == 0x0404 }
         if (i >= 0) resources[i] = 0x0404 to block else resources.add(0x0404 to block)

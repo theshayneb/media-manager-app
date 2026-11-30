@@ -46,3 +46,35 @@ class ShadowsTest {
         kotlin.test.assertTrue(mid - 128 <= 4, "mid-grey moved to $mid")
     }
 }
+
+class LocationTest {
+    private fun jpeg(): ByteArray {
+        val img = java.awt.image.BufferedImage(20, 10, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        return java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(img, "jpg", it) }.toByteArray()
+    }
+
+    @Test fun cityStateCountryInXmpAndIptc() {
+        var b = applyTags(jpeg(), Change.Keywords(add = listOf("queens")))
+        b = applyTags(b, Change.Location("Queens", "New York", "United States"))
+        val f = readFields(b)
+        assertEquals(Triple("Queens", "New York", "United States"), Triple(f.city, f.state, f.country))
+        assertEquals(listOf("queens"), f.keywords)  // the keywords are kept
+        val j = Jpeg.parse(b)
+        assertEquals("Queens", j.iptcText(IPTC_CITY))
+        assertEquals("United States", j.iptcText(IPTC_COUNTRY))
+        assertEquals(listOf("queens"), j.iptcKeywords)
+        // only the city changed; then all emptied
+        b = applyTags(b, Change.Location(city = "Brooklyn"))
+        assertEquals(Triple("Brooklyn", "New York", "United States"), readFields(b).let { Triple(it.city, it.state, it.country) })
+        b = applyTags(b, Change.Location("", "", ""))
+        assertEquals(Triple("", "", ""), readFields(b).let { Triple(it.city, it.state, it.country) })
+        assertEquals("", Jpeg.parse(b).iptcText(IPTC_CITY))
+        assertEquals(XmpFields(city = "Rome"), XmpFields().applying(Change.Location(city = " Rome ")))
+    }
+
+    @Test fun pngGetsXmpOnly() {
+        val img = java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(img, "png", it) }.toByteArray()
+        assertEquals("Paris", readFields(applyTags(png, Change.Location(city = "Paris"))).city)
+    }
+}

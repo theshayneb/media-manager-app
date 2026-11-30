@@ -812,6 +812,7 @@ PANELS = {
     "labels": "Labels",
     "keywords": "Keywords",
     "dates": "Date taken",
+    "location": "Location",  # Media Manager: City / State / Country
     "rename": "Rename",
 }
 
@@ -832,6 +833,9 @@ class Sidebar(QWidget):
         self.keywords = KeywordPanel(ctl)
         self.dates = DatePanel(ctl)
         self.rename = RenamePanel(ctl)
+        from .location_panel import LocationPanel  # Media Manager
+
+        self.location = LocationPanel(ctl)
         self.sections: dict[str, Section] = {}
         collapsed = set(ctl.settings.collapsed_panels)
         for key, title in PANELS.items():
@@ -851,5 +855,5 @@ class Sidebar(QWidget):
         self.ctl.settings.hidden_panels = hidden
 
     def refresh(self, items: list[Item]) -> None:
-        for panel in (self.info, self.labels, self.keywords, self.dates, self.rename):
+        for panel in (self.info, self.labels, self.keywords, self.dates, self.location, self.rename):
             panel.refresh(items)

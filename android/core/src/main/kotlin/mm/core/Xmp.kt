@@ -35,6 +35,9 @@ data class XmpFields(
     val rating: Int = 0,
     val bookmarked: Boolean = false,
     val history: String = "",
+    val city: String = "",      // photoshop:City / IPTC City
+    val state: String = "",     // photoshop:State / IPTC Province-State
+    val country: String = "",   // photoshop:Country / IPTC Country-PrimaryLocationName
 ) {
     val starred get() = rating > 0
     val edited get() = history.startsWith(EDITED_MARK)
@@ -169,7 +172,17 @@ class Xmp private constructor(private val doc: Document) {
         get() = simple(Ns.PHOTOSHOP, "History") ?: ""
         set(value) = setSimple(Ns.PHOTOSHOP, "photoshop", "History", value)
 
-    fun fields() = XmpFields(keywords, label, rating, bookmarked, history)
+    var city: String
+        get() = simple(Ns.PHOTOSHOP, "City") ?: ""
+        set(value) = setSimple(Ns.PHOTOSHOP, "photoshop", "City", value.ifEmpty { null })
+    var state: String
+        get() = simple(Ns.PHOTOSHOP, "State") ?: ""
+        set(value) = setSimple(Ns.PHOTOSHOP, "photoshop", "State", value.ifEmpty { null })
+    var country: String
+        get() = simple(Ns.PHOTOSHOP, "Country") ?: ""
+        set(value) = setSimple(Ns.PHOTOSHOP, "photoshop", "Country", value.ifEmpty { null })
+
+    fun fields() = XmpFields(keywords, label, rating, bookmarked, history, city, state, country)
 
     /** The packet, ready to go in a photo (with the xpacket wrapper and some padding for later edits). */
     fun serialize(): String {
