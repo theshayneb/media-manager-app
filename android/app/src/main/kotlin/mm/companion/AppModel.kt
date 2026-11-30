@@ -691,7 +691,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                         val country = (a.countryName ?: "").let { c ->
                             if (c.trim().lowercase() in setOf("united states", "united states of america")) "USA" else c
                         }
-                        val change = Change.Location(a.locality ?: a.subAdminArea ?: "", a.adminArea ?: "", country)
+                        // all lower case, as the user has always typed them (as the PC's From GPS)
+                        val change = Change.Location((a.locality ?: a.subAdminArea ?: "").lowercase(),
+                            (a.adminArea ?: "").lowercase(), country.lowercase())
                         store.write(p, applyTags(store.read(p), change))
                         fields[p.id] = store.fields(p)
                         record(p, change)

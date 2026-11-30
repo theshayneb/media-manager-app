@@ -28,7 +28,8 @@ def place_of(address: dict) -> tuple[str, str, str]:
         city = city[8:]
     state = address.get("state") or address.get("region") or address.get("county") or ""
     country = address.get("country", "")
-    return city, state, COUNTRY_NAMES.get(country.strip().lower(), country)
+    country = COUNTRY_NAMES.get(country.strip().lower(), country)
+    return city.lower(), state.lower(), country.lower()  # all lower case, as the user has always typed them
 
 
 def lookup(lat: float, lon: float, timeout: float = 10) -> tuple[str, str, str] | None:

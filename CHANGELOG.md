@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.17
+
+- Location › From GPS writes the places in lower case ("queens", "new york", "usa"), as you've always typed them;
+  on the phone too (0.1.36). Typed places are kept exactly as typed.
+
 ## 0.7.16
 
 - Location › From GPS writes "USA" for the United States (as you've always typed it), on the phone too (0.1.35).
