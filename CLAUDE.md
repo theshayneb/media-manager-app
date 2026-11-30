@@ -82,6 +82,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   Keyword sets both ways: the phone's set changes (`PhoneSets.kt`, phone-keyword-sets.json) → `phone_sets.py` /
   `MediaWindow.check_phone_sets` (every minute) → Photos' keyword_sets; companion.json's "phone_applied" = done up to.
 - Each part keeps its own settings file, so the user's existing Photo/Music settings carry over.
+  `backup.py`: every part's settings copied to OneDrive\Documents\Phone\Media Manager\PC settings at close, restored
+  at start when the PC has none. Android: `PhoneBackup.kt` (phone-settings.json, written at sync, read once after sign-in).
+  The APK must be signed with the same key every build (secrets ANDROID_KEYSTORE_BASE64/PASSWORD), else every update
+  needs an uninstall (all phone settings lost).
 - Tests: `python -m pytest` (`tests/photo`, `tests/music`, `tests/shell`); GUI tests run offscreen.
   ffmpeg in `vendor/ffmpeg` or on PATH, ExifTool in `vendor/exiftool`.
 - Ruff covers everything except the copied `photo_manager` (and its tests).

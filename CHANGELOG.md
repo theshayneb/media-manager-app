@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.18
+
+- Your settings, a copy in OneDrive (Documents › Phone › Media Manager › PC settings): Photos', Music's and Media
+  Manager's settings and the Steam/video import lists, copied when Media Manager closes. On a PC that has none
+  of them yet (a new PC, Windows set up again) they're put back at start. (A newly downloaded version on the same
+  PC already keeps its settings: they live in %APPDATA%, not next to the program.)
+
 ## 0.7.17
 
 - Location › From GPS writes the places in lower case ("queens", "new york", "usa"), as you've always typed them;

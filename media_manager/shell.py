@@ -874,5 +874,8 @@ class MediaWindow(QMainWindow):
             self.media.save()
         except OSError:
             pass
+        from . import backup, companion
+
+        backup.back_up(companion.onedrive_folder())  # every part's settings, a copy in OneDrive (for a new PC)
         self.tray.hide()
         super().closeEvent(event)

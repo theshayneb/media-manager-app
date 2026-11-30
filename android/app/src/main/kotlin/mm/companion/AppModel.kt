@@ -117,6 +117,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 if (done.getOrDefault(false)) {
                     signedIn = true
                     signInCode = null
+                    restoreSettings()  // a fresh install: this phone's settings, from OneDrive
                     syncNow()
                     return@launch
                 }
@@ -658,6 +659,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) {
                 runCatching { drive.companion()?.let { Shared(app()).save(it) } }
                 sendSets()
+                if (cloud.online()) runCatching { drive.writeText(PhoneBackup.FILE, PhoneBackup.toJson(app())) }
             }
             shared = Shared(app())
             Sync.schedule(app())
@@ -704,6 +706,24 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             finish(done, problems)
             if (noGps > 0) message += " · $noGps without a GPS position"
         }
+    }
+
+    // ---------------------------------------------------------------- settings, a copy in OneDrive
+    private suspend fun restoreSettings() {
+        val prefs = app().getSharedPreferences("backup", 0)
+        if (prefs.getBoolean("restored", false)) return
+        val text = withContext(Dispatchers.IO) { runCatching { drive.readText(PhoneBackup.FILE) }.getOrNull() }
+        if (text != null) {
+            withContext(Dispatchers.IO) { runCatching { PhoneBackup.restore(app(), text) } }
+            favorites = loadFavorites()
+            wifiOnly = cloud.wifiOnly
+            collapsed = app().getSharedPreferences("grid", 0).getStringSet("collapsed", emptySet())!!.toSet()
+            shared = Shared(app())
+            refreshPending()
+            message = "Your settings are back (from OneDrive)"
+            reload()
+        }
+        prefs.edit().putBoolean("restored", true).apply()
     }
 
     // ---------------------------------------------------------------- keyword sets (made here too, for the PC)

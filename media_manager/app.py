@@ -26,6 +26,10 @@ def build_window():  # type: ignore[no-untyped-def]
     from .settings import MediaSettings
     from .shell import MediaWindow
 
+    from . import backup, companion
+
+    # A new PC (or Windows set up again): the settings backed up in OneDrive, before they're read.
+    backup.restore_if_new(companion.onedrive_folder())
     photo_settings = PhotoSettings.load()
     music_settings = MusicSettings.load()
     apply_theme(music_settings.theme)
