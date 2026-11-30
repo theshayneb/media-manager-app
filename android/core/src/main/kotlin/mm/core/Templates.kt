@@ -139,3 +139,19 @@ fun renamePlan(items: List<Triple<String, LocalDateTime?, String>>, pattern: Str
         candidate
     }
 }
+
+/** A regex that fully matches a name (without extension) made by the rename pattern, "_1" etc. included;
+ *  null if the pattern has no date (then no name is flagged). As photo_manager templates.rename_pattern_regex. */
+fun renamePatternRegex(pattern: String): Regex? = try {
+    Regex("(?:${compilePattern(pattern.replace("{name}", "*")).pattern})(?:_\\d+)?", RegexOption.IGNORE_CASE)
+} catch (e: TemplateError) { null }
+
+fun followsPattern(filename: String, regex: Regex?): Boolean =
+    regex == null || regex.matches(filename.substringBeforeLast('.'))
+
+/** What a photo is missing (the "!"): its name in the rename format, keywords, a location. As grid.missing_data. */
+fun missingData(filename: String, fields: XmpFields, nameRegex: Regex?): List<String> = buildList {
+    if (!followsPattern(filename, nameRegex)) add("Name not in your rename format")
+    if (fields.keywords.isEmpty()) add("Keywords: none")
+    if (fields.city.isEmpty() && fields.state.isEmpty() && fields.country.isEmpty()) add("Location: no City, State or Country")
+}

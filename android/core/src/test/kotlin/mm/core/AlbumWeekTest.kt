@@ -78,3 +78,13 @@ class LocationTest {
         assertEquals("Paris", readFields(applyTags(png, Change.Location(city = "Paris"))).city)
     }
 }
+
+class MissingDataTest {
+    @Test fun whatIsMissing() {
+        val re = renamePatternRegex("{MM}-{DD}-{YYYY} {hh}-{mm}-{ss} {AMPM}")
+        assertEquals(emptyList(), missingData("11-21-2026 02-53-12 PM.jpg", XmpFields(keywords = listOf("q"), city = "queens"), re))
+        assertEquals(emptyList(), missingData("11-21-2026 02-53-12 PM_1.jpg", XmpFields(keywords = listOf("q"), country = "usa"), re))
+        assertEquals(listOf("Name not in your rename format"), missingData("PXL_20261121_195312.jpg", XmpFields(keywords = listOf("q"), state = "x"), re))
+        assertEquals(listOf("Keywords: none", "Location: no City, State or Country"), missingData("11-21-2026 02-53-12 pm.jpg", XmpFields(), re))
+    }
+}

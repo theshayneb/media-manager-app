@@ -528,7 +528,26 @@ def emoji_font(pixel_size: int) -> QFont:
     return font
 
 
-def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: float = 1.0) -> None:
+MISSING_COLOR = QColor("#f59e0b")  # Media Manager: the "!" on a photo missing data
+
+
+def missing_data(item: "Item", name_regex) -> list[str]:  # type: ignore[no-untyped-def]
+    """Media Manager: what a photo is missing — its name in the rename format, keywords, a location
+    (City / State / Country). Only photos whose details are known (read) are checked."""
+    if item.kind != "image" or item.meta is None:
+        return []
+    out = []
+    if name_regex is not None and not follows_pattern(item.name, name_regex):
+        out.append("Name not in your rename format")
+    if not item.meta.keywords:
+        out.append("Keywords: none")
+    if not (getattr(item.meta, "city", "") or getattr(item.meta, "state", "") or getattr(item.meta, "country", "")):
+        out.append("Location: no City, State or Country")
+    return out
+
+
+def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: float = 1.0,
+                missing: bool = False) -> None:
     """⭐ for Star and 🔖 for Bookmark (the same emoji as the Labels buttons), top-left;
     ✨ bottom-right on a photo saved from Media Manager's Edit window."""
     if meta is None:
@@ -540,6 +559,7 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
     pad = 3 * s
     # Bottom-right, right to left: ✨ (edited), 🖨 (printed from Media Manager's Print sheet).
     marks = (["✨"] if getattr(meta, "edited", False) else []) + (["🖨"] if getattr(meta, "printed", False) else [])
+    marks += ["!"] if missing else []  # Media Manager: missing data (an orange !)
     for n, mark in enumerate(marks):
         step = n * (size + 2 * pad + 3 * s)
         circle = QRectF(target.right() - 4 * s - size - 2 * pad - step, target.bottom() - 4 * s - size - 2 * pad,
@@ -547,10 +567,17 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 140))
+        painter.setBrush(MISSING_COLOR if mark == "!" else QColor(0, 0, 0, 140))
         painter.drawEllipse(circle)
-        painter.setFont(emoji_font(round(size * 0.8)))
-        painter.setPen(QColor("white"))
+        if mark == "!":
+            bold = QFont()
+            bold.setPixelSize(round(size * 0.85))
+            bold.setBold(True)
+            painter.setFont(bold)
+            painter.setPen(QColor("#1e1e1e"))
+        else:
+            painter.setFont(emoji_font(round(size * 0.8)))
+            painter.setPen(QColor("white"))
         painter.drawText(circle, Qt.AlignmentFlag.AlignCenter, mark)
         painter.restore()
     if not (meta.starred or meta.bookmarked):
@@ -605,6 +632,18 @@ class ThumbDelegate(QStyledItemDelegate):
         self.display_format = dates.DEFAULT_DISPLAY_FORMAT
         self.show_type_badges = True
         self.name_regex = None  # files whose names don't match get highlighted
+
+    def helpEvent(self, event, view, option, index) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
+        """Media Manager: hovering over a photo missing data says what's missing."""
+        item = index.data(ItemRole)
+        if isinstance(item, Item) and self.name_regex is not None:
+            missing = missing_data(item, self.name_regex)
+            if missing:
+                from PySide6.QtWidgets import QToolTip
+
+                QToolTip.showText(event.globalPos(), "Missing:\n• " + "\n• ".join(missing) + "\n\n" + item.path, view)
+                return True
+        return super().helpEvent(event, view, option, index)
 
     def is_misnamed(self, item: Item) -> bool:
         return self.name_regex is not None and not follows_pattern(item.name, self.name_regex)
@@ -694,18 +733,18 @@ class ThumbDelegate(QStyledItemDelegate):
                 painter.setPen(QColor("white"))
                 painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, length)
 
-        paint_flags(painter, target, item.meta)
+        missing = bool(missing_data(item, self.name_regex)) if self.name_regex is not None else False
+        paint_flags(painter, target, item.meta, missing=missing)
 
         if self.show_type_badges:
             paint_type_badge(painter, target, item.path, item.kind, option.font)
 
         text_color = palette.highlightedText().color() if selected else palette.text().color()
         text_rect = QRect(rect.x() + 4, box.bottom() + 6, rect.width() - 8, 20)
-        misnamed = self.is_misnamed(item)
-        painter.setPen(MISNAMED_COLOR if misnamed and not selected else text_color)
+        # (Media Manager: a misnamed photo gets the ! in its corner, not an orange "⚠ name")
+        painter.setPen(text_color)
         painter.setFont(QFont(option.font))
-        shown = ("⚠ " + item.name) if misnamed else item.name
-        name = option.fontMetrics.elidedText(shown, Qt.TextElideMode.ElideMiddle, text_rect.width())
+        name = option.fontMetrics.elidedText(item.name, Qt.TextElideMode.ElideMiddle, text_rect.width())
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
 
         lines = self._info_lines(item)

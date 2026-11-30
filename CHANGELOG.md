@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.19
+
+- Photos: an orange ! in a photo's corner (beside ✨ and 🖨) when it's missing data: its name isn't in your
+  rename format, it has no keywords, or no location (City / State / Country). Hover over the photo to see what's
+  missing. It replaces the orange "⚠ name". View › "Mark photos missing data" turns it on or off; Filter ›
+  "! Missing data" shows only those. The Android app (0.1.38) marks them the same way.
+
 ## 0.7.18
 
 - Your settings, a copy in OneDrive (Documents › Phone › Media Manager › PC settings): Photos', Music's and Media

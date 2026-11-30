@@ -708,6 +708,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------------------------------------------------------- missing data (the orange !)
+    private var nameRegexFor: String? = null
+    private var nameRegex: Regex? = null
+
+    /** What the photo is missing: its name in the rename format, keywords, a location (mm.core.missingData). */
+    fun missing(p: Photo, f: XmpFields): List<String> {
+        val pattern = shared.renamePattern
+        if (pattern != nameRegexFor) { nameRegex = mm.core.renamePatternRegex(pattern); nameRegexFor = pattern }
+        return mm.core.missingData(p.name, f, nameRegex)
+    }
+
     // ---------------------------------------------------------------- settings, a copy in OneDrive
     private suspend fun restoreSettings() {
         val prefs = app().getSharedPreferences("backup", 0)

@@ -199,6 +199,15 @@ private fun Tile(model: AppModel, p: Photo) {
                     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)))
             }
         }
+        // missing data (name not in the rename format, no keywords, no location): an orange ! beside ✨
+        if (!p.isVideo && f != null && p.canChange && model.missing(p, f).isNotEmpty()) {
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = if (f.edited) 25.dp else 4.dp, bottom = 7.dp).size(17.dp)
+                .clip(CircleShape).background(Color(0xFFF59E0B)), contentAlignment = Alignment.Center) {
+                Text("!", fontSize = 11.sp, lineHeight = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E1E1E),
+                    textAlign = TextAlign.Center, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)))
+            }
+        }
         if (p.id in model.waitingIds && !sel) {  // a change not in OneDrive yet
             Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(11.dp).clip(CircleShape).background(Color(0x73000000))
                 .padding(1.5.dp).clip(CircleShape).background(Waiting))

@@ -58,7 +58,7 @@ from .dialogs import (
     TemplateDialog,
 )
 from .folders import FavoritesList, FolderTree
-from .grid import GROUPS, INFO_FIELDS, Item, PhotoModel, ThumbGrid, scan_media, type_label
+from .grid import GROUPS, INFO_FIELDS, Item, PhotoModel, ThumbGrid, missing_data, scan_media, type_label
 from .panels import PANELS, Sidebar
 from .preview import PreviewPane
 from .theme import THEMES, apply_theme
@@ -126,7 +126,7 @@ class MainWindow(QMainWindow):
         self.preview.active_changed.connect(self._compare_active)
         self.compare_paths: list[str] = []
         self.filters = {"types": set(), "labels": set(), "needs_rename": False, "no_keywords": False,
-                        "printed": False, "not_printed": False}
+                        "printed": False, "not_printed": False, "missing": False}
         self.stack = QStackedWidget()
         self.stack.addWidget(self.grid)
         self.stack.addWidget(self.preview)
@@ -352,7 +352,7 @@ class MainWindow(QMainWindow):
         badges.setCheckable(True)
         badges.setChecked(self.settings.type_badges)
         badges.toggled.connect(self._toggle_badges)
-        misnamed = view.addAction("Highlight names not in rename format")
+        misnamed = view.addAction("Mark photos missing data")  # Media Manager: name, keywords, location (the !)
         misnamed.setCheckable(True)
         misnamed.setChecked(self.settings.highlight_misnamed)
         misnamed.toggled.connect(self._toggle_misnamed)
@@ -791,6 +791,8 @@ class MainWindow(QMainWindow):
         menu.addSection("Other")
         check("Needs rename", f["needs_rename"], lambda _c=False: toggle("needs_rename", None))
         check("No keywords", f["no_keywords"], lambda _c=False: toggle("no_keywords", None))
+        # Media Manager: the photos with the ! (name, keywords or location missing)
+        check("! Missing data", f.get("missing", False), lambda _c=False: toggle("missing", None))
         # Media Manager: printed from its Print sheet (the 🖨 mark) or not yet.
         check("🖨 Printed", f.get("printed", False), lambda _c=False: toggle("printed", None))
         check("Not printed", f.get("not_printed", False), lambda _c=False: toggle("not_printed", None))
@@ -801,11 +803,11 @@ class MainWindow(QMainWindow):
     def _filter_active(self) -> bool:
         f = self.filters
         return bool(f["types"] or f["labels"] or f["needs_rename"] or f["no_keywords"] or f.get("printed")
-                    or f.get("not_printed"))
+                    or f.get("not_printed") or f.get("missing"))
 
     def clear_filter(self) -> None:
         self.filters = {"types": set(), "labels": set(), "needs_rename": False, "no_keywords": False,
-                        "printed": False, "not_printed": False}
+                        "printed": False, "not_printed": False, "missing": False}
         self.apply_filter()
 
     def _passes_filter(self, item: Item) -> bool:
@@ -832,6 +834,8 @@ class MainWindow(QMainWindow):
         if f.get("printed") and not f.get("not_printed") and not printed:
             return False
         if f.get("not_printed") and not f.get("printed") and printed:
+            return False
+        if f.get("missing") and not missing_data(item, rename_pattern_regex(self.settings.rename_pattern)):
             return False
         return True
 

@@ -98,6 +98,15 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
     Column(Modifier.fillMaxSize().background(Panel).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (showNote) Note(model)
         if (reading && sel.isNotEmpty()) Text("Reading the photos' tags…", color = Dim, fontSize = 12.sp)
+        // what's missing (the orange ! on the photo): for one photo, the list; for several, how many have it
+        val missing = sel.mapNotNull { p -> model.fields[p.id]?.takeIf { p.canChange }?.let { model.missing(p, it) } }
+        if (sel.size == 1 && missing.firstOrNull()?.isNotEmpty() == true) {
+            Text("Missing: " + missing[0].joinToString(" · "), color = Color(0xFFF59E0B), fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp))
+        } else if (sel.size > 1 && missing.count { it.isNotEmpty() } > 0) {
+            Text("${missing.count { it.isNotEmpty() }} of ${sel.size} are missing data", color = Color(0xFFF59E0B),
+                fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        }
         // ---------------------------------------------------------------- label, star, bookmark
         Section("Label")
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -39,6 +39,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And Details › Location (user's request, approved mock-up): `ui/location_panel.py` (PANELS "location"), Meta
   city/state/country/gps (READ_TAGS), `metadata.location_args`, `core/places.py` (From GPS: OpenStreetMap Nominatim,
   1/s). Android: Change.Location, `Jpeg.iptcText`/`setIptcText` (2:90/95/101), Xmp photoshop:City/State/Country.
+  And the missing-data ! (user's request, approved mock-up): `grid.missing_data` (name not in the rename format, no
+  keywords, no location; photos only), drawn by `paint_flags(missing=)`, hover = delegate `helpEvent`, View toggle =
+  settings.highlight_misnamed, Filter "missing". Android: `core` `missingData`/`renamePatternRegex`, `AppModel.missing`.
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI, an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (the Layouts tab with Details: pockets read from layout pictures in
