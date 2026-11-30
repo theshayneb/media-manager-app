@@ -51,12 +51,14 @@ def test_window_applies_phone_sets(tmp_path, monkeypatch):
     (onedrive / phone_sets.FILE).parent.mkdir(parents=True)
     monkeypatch.setenv("OneDrive", str(onedrive))
     monkeypatch.delenv("OneDriveConsumer", raising=False)
-    (onedrive / phone_sets.FILE).write_text(json.dumps({"changes": [{"time": 123, "set": "Phone set", "keywords": ["a", "b"]}]}))
+    change = {"time": 123, "set": "Phone set", "keywords": ["a", "b"]}
+    (onedrive / phone_sets.FILE).write_text(json.dumps({"changes": [change]}))
     win = build_window()
     win.check_phone_sets()
     companion = onedrive / "Documents" / "Phone" / "Media Manager" / "companion.json"
     end = time.time() + 10
-    while time.time() < end and not (companion.exists() and json.loads(companion.read_text()).get("phone_applied") == 123):
+    while time.time() < end and not (
+            companion.exists() and json.loads(companion.read_text()).get("phone_applied") == 123):
         QApplication.processEvents()
         time.sleep(0.05)
     data = json.loads(companion.read_text())

@@ -12,12 +12,14 @@ FILE = Path("Documents") / "Phone" / "Media Manager" / "phone-keyword-sets.json"
 
 
 def read_changes(root: Path) -> list[dict]:
-    """[{"time": ms, "set": name, "keywords": [...] or None (deleted), "renamed_from": old name or ""}], oldest first."""
+    """[{"time": ms, "set": name, "keywords": [...] or None (deleted), "renamed_from": old name or ""}],
+    oldest first."""
     try:
         data = json.loads((root / FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    changes = [c for c in data.get("changes", []) if isinstance(c, dict) and c.get("set") and isinstance(c.get("time"), int)]
+    changes = [c for c in data.get("changes", [])
+               if isinstance(c, dict) and c.get("set") and isinstance(c.get("time"), int)]
     return sorted(changes, key=lambda c: c["time"])
 
 
@@ -38,7 +40,8 @@ def apply(sets: dict[str, list[str]], changes: list[dict], after: int) -> tuple[
             continue
         keywords = [str(k).strip() for k in keywords if str(k).strip()]
         if old and old != name and old in out:  # renamed: in the old one's place
-            out = {(name if k == old else k): (keywords if k == old else v) for k, v in out.items() if k != name or k == old}
+            out = {(name if k == old else k): (keywords if k == old else v)
+                   for k, v in out.items() if k != name or k == old}
         else:
             out[name] = keywords
     return out, newest
