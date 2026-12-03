@@ -92,6 +92,8 @@ class Settings:
     convert_quality: int = 92
     convert_recycle: bool = False
     highlight_misnamed: bool = True
+    # Media Manager: saved places for Details › Location (one click fills City, State, Country)
+    location_places: list = field(default_factory=lambda: [{"city": "fernley", "state": "nevada", "country": "usa"}])
     type_badges: bool = True
     migrations: list[str] = field(default_factory=list)
     window_geometry: str = ""

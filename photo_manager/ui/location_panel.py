@@ -24,6 +24,12 @@ class LocationPanel(QWidget):
         self.items: list = []
         self.shown: dict[str, str | None] = {}  # field -> the selection's common value (None: they differ)
         layout = QVBoxLayout(self)
+        # Saved places: one click fills all three (for photos without GPS); ＋ saves the one in the boxes;
+        # right-click a place to remove it. (The phone has its own, beside Location in its Tags panel.)
+        self.places_row = QHBoxLayout()
+        self.places_row.setSpacing(4)
+        layout.addLayout(self.places_row)
+        self._fill_places()
         grid = QGridLayout()
         self.edits: dict[str, QLineEdit] = {}
         for row, (key, title) in enumerate(FIELDS):
@@ -51,6 +57,56 @@ class LocationPanel(QWidget):
         layout.addWidget(self.note)
         self._relay = _Relay()
         self._relay.found.connect(self._found)
+
+    # -- saved places --
+
+    def _fill_places(self) -> None:
+        while self.places_row.count():
+            item = self.places_row.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for place in self.ctl.settings.location_places:
+            name = place.get("city") or place.get("state") or place.get("country") or "?"
+            btn = QPushButton(name)
+            btn.setToolTip(", ".join(v for v in (place.get("city"), place.get("state"), place.get("country")) if v)
+                           + "\n(right-click to remove)")
+            btn.clicked.connect(lambda _c=False, p=place: self._use_place(p))
+            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            btn.customContextMenuRequested.connect(lambda _pos, p=place: self._remove_place(p))
+            self.places_row.addWidget(btn)
+        add = QPushButton("＋")
+        add.setToolTip("Save the City, State and Country in the boxes as a place")
+        add.setFixedWidth(32)
+        add.clicked.connect(self._add_place)
+        self.places_row.addWidget(add)
+        self.places_row.addStretch(1)
+
+    def _use_place(self, place: dict) -> None:
+        targets = self._targets()
+        if targets:
+            self.ctl.write_metadata([(i.path, location_args(i.path, place.get("city", ""), place.get("state", ""),
+                                                            place.get("country", ""))) for i in targets],
+                                    f"location {place.get('city') or place.get('state') or place.get('country')}")
+
+    def _add_place(self) -> None:
+        place = {k: self.edits[k].text().strip() for k, _t in FIELDS}
+        if not any(place.values()):
+            self.note.setText("Fill in the City (or State / Country) first, then ＋ saves it as a place.")
+            return
+        if place not in self.ctl.settings.location_places:
+            self.ctl.settings.location_places.append(place)
+            self.ctl.settings.save()
+            self._fill_places()
+
+    def _remove_place(self, place: dict) -> None:
+        from PySide6.QtWidgets import QMessageBox
+
+        name = place.get("city") or place.get("state") or place.get("country")
+        if QMessageBox.question(self, "Remove place", f"Remove the “{name}” button?\n(Photos keep their location.)") \
+                == QMessageBox.StandardButton.Yes:
+            self.ctl.settings.location_places.remove(place)
+            self.ctl.settings.save()
+            self._fill_places()
 
     def _targets(self) -> list:
         return [i for i in self.items if metadata_writable(i.path)]

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.21
+
+- Details › Location: saved places above the boxes. One click fills City, State and Country for the selected
+  photos (for photos without GPS); "fernley" (fernley, nevada, usa) is there already. ＋ saves the place in the
+  boxes as a new button; right-click a place to remove it. (The phone has the same, beside Location.)
+
 ## 0.7.20
 
 - Details › Keywords: typing a keyword suggests ones you already have (every keyword set's, and those on the

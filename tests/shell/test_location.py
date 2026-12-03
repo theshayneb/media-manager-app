@@ -48,8 +48,10 @@ def test_panel_shows_common_values_and_writes_for_all(monkeypatch):
     from photo_manager.ui.location_panel import LocationPanel
 
     writes = []
+    settings = SimpleNamespace(location_places=[{"city": "fernley", "state": "nevada", "country": "usa"}],
+                               save=lambda: None)
     ctl = SimpleNamespace(exiftool_ok=True, write_metadata=lambda jobs, what: writes.append(jobs),
-                          model=SimpleNamespace(all_items=[]))
+                          model=SimpleNamespace(all_items=[]), settings=settings)
     panel = LocationPanel(ctl)
     items = [SimpleNamespace(path="a.jpg", meta=Meta(city="Queens", country="United States")),
              SimpleNamespace(path="b.jpg", meta=Meta(city="Brooklyn", country="United States"))]
@@ -64,3 +66,28 @@ def test_panel_shows_common_values_and_writes_for_all(monkeypatch):
     items[0].meta.gps = None
     panel.from_gps()
     assert "GPS" in panel.note.text()
+
+
+def test_saved_places(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from photo_manager.core.metadata import Meta
+    from photo_manager.ui.location_panel import LocationPanel
+
+    writes = []
+    settings = SimpleNamespace(location_places=[{"city": "fernley", "state": "nevada", "country": "usa"}],
+                               save=lambda: None)
+    ctl = SimpleNamespace(exiftool_ok=True, write_metadata=lambda jobs, what: writes.append(jobs),
+                          model=SimpleNamespace(all_items=[]), settings=settings)
+    panel = LocationPanel(ctl)
+    panel.refresh([SimpleNamespace(path="a.jpg", meta=Meta())])
+    panel._use_place(settings.location_places[0])
+    assert writes[0][0][1][:4] == ["-P", "-XMP-photoshop:City=fernley", "-IPTC:City=fernley",
+                                   "-XMP-photoshop:State=nevada"]
+    panel.edits["city"].setText("reno")
+    panel._add_place()
+    assert settings.location_places[-1] == {"city": "reno", "state": "", "country": ""}
+    names = [panel.places_row.itemAt(i).widget().text() for i in range(panel.places_row.count())
+             if panel.places_row.itemAt(i).widget()]
+    assert names == ["fernley", "reno", "＋"]
