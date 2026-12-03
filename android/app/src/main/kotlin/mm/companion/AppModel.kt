@@ -442,9 +442,53 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------------------------------------------------------- the phone's copies of OneDrive photos
+    /** Photos found on the phone that are the same as OneDrive photos just deleted or moved, to offer deleting. */
+    class PhoneCopies(val photos: List<Photo>, val unsure: Int)
+    var phoneCopies by mutableStateOf<PhoneCopies?>(null)
+
+    /**
+     * After deleting or moving OneDrive photos: the same photos on the phone. Matched by name, or (they're usually
+     * renamed by date in OneDrive) by the time they were taken: the photo's own, or the one its name says. When
+     * several phone photos were taken in that same second and none has the name, none is offered (not sure which).
+     */
+    private fun offerPhoneCopies(cloudPhotos: List<Photo>) {
+        viewModelScope.launch {
+            val (found, unsure) = withContext(Dispatchers.IO) {
+                val out = LinkedHashMap<Long, Photo>()
+                var unsure = 0
+                for (c in cloudPhotos) {
+                    val times = listOfNotNull(c.takenMillis.takeIf { it > 0 },
+                        matchAny(shared.templates, c.name)?.second?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli())
+                    val (byName, byTime) = runCatching { store.onPhone(c.name, times, c.isVideo) }.getOrDefault(emptyList<Photo>() to emptyList())
+                    val pick = byName.ifEmpty { if (byTime.size == 1) byTime else emptyList() }
+                    if (pick.isEmpty() && byTime.size > 1) unsure++
+                    pick.forEach { out[it.id] = it }
+                }
+                out.values.toList() to unsure
+            }
+            if (found.isNotEmpty()) phoneCopies = PhoneCopies(found, unsure)
+        }
+    }
+
+    /** The answer to "Also delete from the phone?": yes → Android's own Trash question (OneDrive isn't touched). */
+    fun deletePhoneCopies(yes: Boolean) {
+        val c = phoneCopies ?: return
+        phoneCopies = null
+        if (!yes) return
+        try {
+            val request = android.provider.MediaStore.createTrashRequest(app().contentResolver, c.photos.map { it.uri }, true)
+            afterTrash = null
+            trashRequest = TrashRequest(request.intentSender, c.photos, c.photos.map { "" }, phoneOnly = true)
+        } catch (e: Exception) {
+            message = "Couldn't delete: ${e.message}"
+        }
+    }
+
     /** Delete asks Android (its own "Move to Trash?" question), so it works on every phone and the photos can
      *  be restored from the Trash for 30 days. */
-    class TrashRequest(val sender: android.content.IntentSender, val photos: List<Photo>, val taken: List<String>)
+    class TrashRequest(val sender: android.content.IntentSender, val photos: List<Photo>, val taken: List<String>,
+                       val phoneOnly: Boolean = false)  // (the phone's copies of OneDrive photos already done there)
     var trashRequest by mutableStateOf<TrashRequest?>(null)
 
     /** After a delete Android said yes to (the Edit screen: on to the next photo). */
@@ -480,6 +524,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             refreshPending()
             Sync.schedule(app())
             r.then?.invoke()
+            offerPhoneCopies(r.photos)
         }
     }
 
@@ -504,7 +549,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val gone = withContext(Dispatchers.IO) {
                 r.photos.indices.filter { !File(r.photos[it].path).exists() }.onEach { i ->
-                    record(r.photos[i], Change.Delete, taken = r.taken[i])  // the OneDrive copy too, if it's there
+                    // the OneDrive copy too, if it's there (not for the phone's copies of photos deleted or moved
+                    // in OneDrive: those are done there already)
+                    if (!r.phoneOnly) record(r.photos[i], Change.Delete, taken = r.taken[i])
                 }
             }
             message = if (gone.size == r.photos.size) "Sent ${gone.size} to the Trash"
@@ -576,6 +623,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             refreshPending()
             Sync.schedule(app())
             then?.invoke()
+            offerPhoneCopies(moving)
         }
     }
 

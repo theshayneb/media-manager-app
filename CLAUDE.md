@@ -75,7 +75,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   year/month folders, keeps lists, thumbnails and opened photos in the app's cache (works offline), changes the
   cached copy and queues the change by item id (`onedrive-items`); only Camera Roll is browsed/edited (the user's choice); 📁 Move (selection bar + Edit,
   `MoveDialog.kt`, + New folder) only INTO Pictures › 2026 / 2027 and their folders (`CloudPhotos.MOVE_TO`; their folder
-  names read when ▸ opened, `OneDrive.subfolders`; nothing in them listed or downloaded) = Change.Move, done by the sync (`OneDrive.move`); Settings › Wi-Fi only (Sync: UNMETERED). ⧉ Compare (2–4 selected, `CompareScreen.kt`: sideways, `bestLayout`, one shared zoom,
+  names read when ▸ opened, `OneDrive.subfolders`; nothing in them listed or downloaded) = Change.Move, done by the sync (`OneDrive.move`); after a OneDrive delete/move, the phone's copies (by name, else by date taken / the date in the name;
+  `PhotoStore.onPhone`, `AppModel.offerPhoneCopies`) are offered for the phone's Trash (TrashRequest.phoneOnly: no OneDrive change); Settings › Wi-Fi only (Sync: UNMETERED). ⧉ Compare (2–4 selected, `CompareScreen.kt`: sideways, `bestLayout`, one shared zoom,
   the bar acts on the active photo). Videos (phone: MediaStore Images + Video tables, `PhotoStore.TABLES`; OneDrive: video/
   mimes, streamed via `OneDrive.streamUrl`): ▶ length on tiles, `VideoScreen.kt` (VideoView, timeline, ±10 s, Rename/
   Move/Delete, swipe = `openItem` across photos and videos); tags/dates aren't written into videos on the phone. Look (user's approved redesign mock-up): album week headers (`core` AlbumWeek.kt = the PC's

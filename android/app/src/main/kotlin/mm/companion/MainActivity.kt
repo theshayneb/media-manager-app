@@ -106,6 +106,20 @@ fun App(model: AppModel) {
         model.trashRequest?.let { trash.launch(IntentSenderRequest.Builder(it.sender).build()) }
     }
     model.moving?.let { MoveDialog(model, it) }
+    // After deleting or moving OneDrive photos: the same photos found on the phone, offered for deleting too.
+    model.phoneCopies?.let { c ->
+        val n = c.photos.size
+        AlertDialog(onDismissRequest = { model.deletePhoneCopies(false) },
+            title = { Text("Also delete from the phone?") },
+            text = {
+                Text((if (n == 1) "This photo is also on this phone (${c.photos[0].name})." else "$n of these photos are also on this phone.") +
+                    " Delete ${if (n == 1) "it" else "them"} here too? They go to the phone's Trash, where they can be restored " +
+                    "for 30 days. OneDrive's copies aren't touched." +
+                    if (c.unsure > 0) "\n\n${c.unsure} more couldn't be matched for sure (several photos taken in the same second), so they're left as they are." else "")
+            },
+            confirmButton = { TextButton(onClick = { model.deletePhoneCopies(true) }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { model.deletePhoneCopies(false) }) { Text("Keep on phone") } })
+    }
     // Deleting OneDrive photos: asked here (they go to OneDrive's recycle bin).
     model.cloudDelete?.let { d ->
         val n = d.photos.size

@@ -101,6 +101,29 @@ class PhotoStore(private val context: Context) {
         return out.sortedByDescending { if (it.takenMillis > 0) it.takenMillis else it.modified * 1000 }
     }
 
+    /** Photos (or videos) on the phone with this name, or taken within a second and a half of this time. */
+    fun onPhone(name: String, takenMillis: List<Long>, video: Boolean): Pair<List<Photo>, List<Photo>> {
+        val table = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val cols = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.MIME_TYPE)
+        fun query(where: String, args: Array<String>): List<Photo> {
+            val out = mutableListOf<Photo>()
+            resolver.query(table, cols, where, args, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val path = c.getString(1) ?: continue
+                    if ("/Media Manager originals/" in path) continue  // (an edit's original, already in the Trash)
+                    out.add(Photo(c.getLong(0), path, c.getString(2) ?: "", c.getLong(3), c.getLong(4), c.getString(5) ?: ""))
+                }
+            }
+            return out
+        }
+        val byName = query("${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+        val byTime = takenMillis.filter { it > 0 }.distinct().flatMap { t ->
+            query("${MediaStore.MediaColumns.DATE_TAKEN} BETWEEN ? AND ?", arrayOf((t - 1500).toString(), (t + 1500).toString()))
+        }.distinctBy { it.id }
+        return byName to byTime
+    }
+
     fun thumbnail(photo: Photo, size: Int = 256): Bitmap? =
         try { resolver.loadThumbnail(photo.uri, Size(size, size), null) } catch (e: Exception) { null }
 
