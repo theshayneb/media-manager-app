@@ -13,7 +13,7 @@ import java.io.File
  */
 object PhoneBackup {
     const val FILE = "Documents/Phone/Media Manager/phone-settings.json"
-    private val PREFS = listOf("folders", "onedrive", "grid", "edit", "keyword-sets", "original-names", "onedrive-items", "steam")
+    private val PREFS = listOf("folders", "onedrive", "grid", "edit", "keyword-sets", "original-names", "onedrive-items", "steam", "places")
     private val SECRET = setOf("refresh", "access", "expires", "account", "pending")  // OneDrive's sign-in: never copied
 
     fun toJson(context: Context): String {

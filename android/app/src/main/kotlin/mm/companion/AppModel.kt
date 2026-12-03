@@ -715,6 +715,36 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------- location (City, State, Country)
+    /** Saved places, one tap fills all three (for photos without GPS). Kept in the phone's settings copy too. */
+    data class Place(val city: String, val state: String, val country: String) {
+        val name get() = city.ifEmpty { state.ifEmpty { country } }
+    }
+
+    var places by mutableStateOf(loadPlaces())
+
+    private fun loadPlaces(): List<Place> {
+        val text = app().getSharedPreferences("places", 0).getString("list", null)
+            ?: return listOf(Place("fernley", "nevada", "usa"))  // (the user's first one)
+        return runCatching {
+            val a = org.json.JSONArray(text)
+            (0 until a.length()).map { a.getJSONObject(it) }.map { Place(it.optString("city"), it.optString("state"), it.optString("country")) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun savePlaces(list: List<Place>) {
+        places = list
+        app().getSharedPreferences("places", 0).edit().putString("list", org.json.JSONArray(list.map {
+            org.json.JSONObject().put("city", it.city).put("state", it.state).put("country", it.country)
+        }).toString()).apply()
+    }
+
+    fun addPlace(p: Place) {
+        if (p.name.isBlank()) { message = "Fill in the City (or State / Country) first, then save it as a place"; return }
+        if (places.none { it == p }) savePlaces(places + p)
+    }
+
+    fun removePlace(p: Place) = savePlaces(places - p)
+
     /** From GPS: each photo's own town, state and country, from where it was taken (Android's place lookup). */
     fun locationFromGps(targets: List<Photo> = selection) {
         val photos = targets.filter { it.canChange && !it.isVideo }
@@ -774,6 +804,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (text != null) {
             withContext(Dispatchers.IO) { runCatching { PhoneBackup.restore(app(), text) } }
             favorites = loadFavorites()
+            places = loadPlaces()
             wifiOnly = cloud.wifiOnly
             collapsed = app().getSharedPreferences("grid", 0).getStringSet("collapsed", emptySet())!!.toSet()
             shared = Shared(app())

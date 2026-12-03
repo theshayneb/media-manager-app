@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -260,7 +262,27 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
         }
         // ---------------------------------------------------------------- name
         // ---------------------------------------------------------------- location
-        Section("Location")
+        // Location, and the saved places beside it: one tap fills City, State and Country (long-press one to remove it)
+        var removing by remember { mutableStateOf<AppModel.Place?>(null) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Section("Location")
+            Row(Modifier.padding(start = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                for (place in model.places) PlaceChip(place.name, onClick = {
+                    model.apply(Change.Location(place.city, place.state, place.country))
+                }, onLongClick = { removing = place })
+                val now = { pick: (mm.core.XmpFields) -> String -> fields.map { it?.let(pick) ?: "" }.distinct().singleOrNull() ?: "" }
+                PlaceChip("＋", onClick = { model.addPlace(AppModel.Place(now { it.city }, now { it.state }, now { it.country })) },
+                    onLongClick = {})
+            }
+        }
+        removing?.let { place ->
+            AlertDialog(onDismissRequest = { removing = null }, title = { Text("Remove “${place.name}”?") },
+                text = { Text("${listOf(place.city, place.state, place.country).filter { it.isNotEmpty() }.joinToString(", ")}\n\n" +
+                    "Only the button goes; photos keep their location.") },
+                confirmButton = { TextButton(onClick = { model.removePlace(place); removing = null }) { Text("Remove") } },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } })
+        }
         val sameOr = { pick: (mm.core.XmpFields) -> String ->
             val vals = fields.map { it?.let(pick) ?: "" }.distinct()
             if (vals.size == 1) vals[0] to false else "" to true  // (value, the photos differ)
@@ -416,4 +438,14 @@ private fun LocationField(label: String, value: String, differ: Boolean, used: L
                 .background(Color(0xFF3A3E45)).clickable { text = o; onSave(o) }.padding(horizontal = 11.dp, vertical = 5.dp))
         }
     }
+}
+
+/** A saved place (or ＋ to save the one in the boxes). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun PlaceChip(text: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Text(text, fontSize = 13.sp, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp))
+        .border(1.dp, Color(0xFF5A5F67), RoundedCornerShape(14.dp))
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        .padding(horizontal = 11.dp, vertical = 4.dp))
 }
