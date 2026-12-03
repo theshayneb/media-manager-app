@@ -86,6 +86,7 @@ fun DetailsScreen(model: AppModel) {
 }
 
 private val SHOWN_DAY = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy, h:mm a")
+private val SHOWN_SECONDS = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy, h:mm:ss a")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -211,6 +212,29 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
         val known = dates.filterNotNull()
         val context = LocalContext.current
         var dateMenu by remember { mutableStateOf(false) }
+        var askSeconds by remember { mutableStateOf<LocalDateTime?>(null) }  // date and time chosen; the seconds next
+        askSeconds?.let { chosen ->
+            var sec by remember(chosen) { mutableStateOf(chosen.second) }
+            AlertDialog(onDismissRequest = { askSeconds = null },
+                title = { Text("Seconds") },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Text(chosen.withSecond(sec).format(SHOWN_SECONDS), color = Dim, fontSize = 13.sp)
+                        androidx.compose.ui.viewinterop.AndroidView({ ctx ->
+                            android.widget.NumberPicker(ctx).apply {
+                                minValue = 0; maxValue = 59; value = sec; wrapSelectorWheel = true
+                                setFormatter { "%02d".format(it) }
+                                setOnValueChangedListener { _, _, v -> sec = v }
+                            }
+                        }, Modifier.padding(top = 8.dp))
+                    }
+                },
+                confirmButton = { TextButton(onClick = {
+                    askSeconds = null
+                    model.apply(Change.DateTaken(chosen.withSecond(sec).format(EXIF_DATE)))
+                }) { Text("Set") } },
+                dismissButton = { TextButton(onClick = { askSeconds = null }) { Text("Cancel") } })
+        }
         ValueRow(when {
             sel.isEmpty() -> ""
             known.isEmpty() -> "No date taken"
@@ -225,7 +249,8 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
                         val start = known.firstOrNull() ?: LocalDateTime.now()
                         DatePickerDialog(context, { _, y, m, d ->
                             TimePickerDialog(context, { _, h, min ->
-                                model.apply(Change.DateTaken(LocalDateTime.of(y, m + 1, d, h, min, 0).format(EXIF_DATE)))
+                                // then the seconds (Android's time picker has none): its own small step
+                                askSeconds = LocalDateTime.of(y, m + 1, d, h, min, start.second)
                             }, start.hour, start.minute, false).show()
                         }, start.year, start.monthValue - 1, start.dayOfMonth).show()
                     })
