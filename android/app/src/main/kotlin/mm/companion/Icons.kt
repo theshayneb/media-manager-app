@@ -2,7 +2,10 @@ package mm.companion
 
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,3 +44,14 @@ object Line {
 @Composable
 fun LineIcon(icon: ImageVector, description: String, tint: Color = Color(0xFFD8DADD), modifier: Modifier = Modifier) =
     Icon(icon, description, modifier, tint = tint)
+
+/** A toolbar icon; long-press shows its name (the Edit screen's top bar, and the grid's while photos are selected). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun Tool(icon: ImageVector, name: String, onClick: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.layout.Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
+        .combinedClickable(onClick = onClick,
+            onLongClick = { android.widget.Toast.makeText(context, name, android.widget.Toast.LENGTH_SHORT).show() }),
+        contentAlignment = androidx.compose.ui.Alignment.Center) { LineIcon(icon, name) }
+}

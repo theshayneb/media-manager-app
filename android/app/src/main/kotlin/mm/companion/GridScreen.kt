@@ -86,7 +86,6 @@ fun GridScreen(model: AppModel) {
                     if (!shut) items(group, key = { it.id }) { p -> Tile(model, p) }
                 }
             }
-            if (model.selected.isNotEmpty() && !wide) BottomBar(model)
         }
     }
 }
@@ -114,7 +113,12 @@ private fun TopBar(model: AppModel) {
     Column(Modifier.fillMaxWidth().background(Background)) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (model.selected.isNotEmpty()) {
-                TextButton(onClick = { model.selected.clear() }) { Text("✕  ${model.selected.size} selected", color = Color.White, fontSize = 18.sp) }
+                // Photos selected: what to do with them, at the top as on the Edit screen (line icons; long-press: name)
+                TextButton(onClick = { model.selected.clear() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Text("✕ ${model.selected.size}", color = Color.White, fontSize = 18.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                SelectionTools(model)
             } else {
                 Box {
                     Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { open = true }.padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -150,8 +154,10 @@ private fun TopBar(model: AppModel) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { model.refresh() }) { LineIcon(Line.Refresh, "Refresh") }
-            IconButton(onClick = { model.screen = Screen.Settings }) { LineIcon(Line.Settings, "Settings") }
+            if (model.selected.isEmpty()) {
+                IconButton(onClick = { model.refresh() }) { LineIcon(Line.Refresh, "Refresh") }
+                IconButton(onClick = { model.screen = Screen.Settings }) { LineIcon(Line.Settings, "Settings") }
+            }
         }
         // 📱 the phone's folders, or ☁ OneDrive's Camera Roll: always in sight
         if (model.selected.isEmpty()) Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
@@ -227,23 +233,11 @@ private fun Tile(model: AppModel, p: Photo) {
 }
 
 @Composable
-private fun BottomBar(model: AppModel) {
-    // line icons, as on the photo's own screen
-    Row(Modifier.fillMaxWidth().background(Panel).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceAround) {
-        for ((icon, label) in listOf(Line.Tag to "Label", Line.Hash to "Keywords", Line.Calendar to "Date", Line.Pencil to "Rename")) {
-            BarButton(icon, label) { model.screen = Screen.Details }
-        }
-        if (model.selected.size >= 2) BarButton(Line.Compare, "Compare") { model.startCompare() }  // sideways, side by side
-        if (model.inCloud) BarButton(Line.Folder, "Move") { model.moving = MoveRequest(model.selection) }
-        BarButton(Line.Delete, "Delete") { model.delete() }  // Android asks "Move to Trash?" itself
+private fun SelectionTools(model: AppModel) {
+    for ((icon, label) in listOf(Line.Tag to "Label", Line.Hash to "Keywords", Line.Calendar to "Date", Line.Pencil to "Rename")) {
+        Tool(icon, label) { model.screen = Screen.Details }
     }
-}
-
-@Composable
-private fun BarButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        LineIcon(icon, label, modifier = Modifier.size(24.dp))
-        Text(label, fontSize = 11.sp, color = Color.White, modifier = Modifier.padding(top = 2.dp))
-    }
+    if (model.selected.size >= 2) Tool(Line.Compare, "Compare") { model.startCompare() }  // sideways, side by side
+    if (model.inCloud) Tool(Line.Folder, "Move") { model.moving = MoveRequest(model.selection) }
+    Tool(Line.Delete, "Delete") { model.delete() }  // Android asks "Move to Trash?" itself
 }

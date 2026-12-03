@@ -483,14 +483,3 @@ private fun keepRatio(box: List<Double>, ratio: Float?, rect: Rect, corner: Int)
     if (t < 0 || b > 1) return box
     return listOf(l, t, r, b)
 }
-
-/** A toolbar icon; long-press shows its name. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun Tool(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, onClick: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Box(Modifier.size(42.dp).clip(CircleShape)
-        .combinedClickable(onClick = onClick,
-            onLongClick = { android.widget.Toast.makeText(context, name, android.widget.Toast.LENGTH_SHORT).show() }),
-        contentAlignment = Alignment.Center) { LineIcon(icon, name) }
-}

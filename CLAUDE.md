@@ -79,7 +79,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   the bar acts on the active photo). Videos (phone: MediaStore Images + Video tables, `PhotoStore.TABLES`; OneDrive: video/
   mimes, streamed via `OneDrive.streamUrl`): ▶ length on tiles, `VideoScreen.kt` (VideoView, timeline, ±10 s, Rename/
   Move/Delete, swipe = `openItem` across photos and videos); tags/dates aren't written into videos on the phone. Look (user's approved redesign mock-up): album week headers (`core` AlbumWeek.kt = the PC's
-  album_week), Phone/OneDrive switch, yellow dot = change waiting, label strip, line icons (`Icons.kt`), Tags panel
+  album_week), Phone/OneDrive switch, yellow dot = change waiting, label strip, line icons (`Icons.kt`; `Tool` = icon + long-press name; selection actions in the grid's top bar, user's choice), Tags panel
   keyword chips filled = all selected have it / outlined = some (tap: onto all, or off all), Settings: sync first, one row per photo. `media_manager/companion.py` writes OneDrive\Documents\Phone\Media Manager\companion.json.
   `media_manager/phone_steam.py`: the phone's Steam "Import now" (steam-request.json → the PC runs Photos' Steam import
   without its dialog, checked every minute by `MediaWindow.check_phone_steam` → steam-result.json).
