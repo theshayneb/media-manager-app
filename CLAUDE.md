@@ -39,7 +39,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And Details › Location (user's request, approved mock-up): `ui/location_panel.py` (PANELS "location"), Meta
   city/state/country/gps (READ_TAGS), `metadata.location_args`, `core/places.py` (From GPS: OpenStreetMap Nominatim,
   1/s). Android: Change.Location, `Jpeg.iptcText`/`setIptcText` (2:90/95/101), Xmp photoshop:City/State/Country.
-  PC: saved places above the boxes (settings.location_places; right-click removes). Android also: saved places beside Location (`AppModel.places`, prefs "places"; tap fills all three, ＋ saves, long-press removes).
+  PC: saved places above the boxes (settings.location_places; right-click removes). Synced with the phone: whole list, later change wins
+  (settings.location_places_changed ↔ companion.json places_changed; phone-places.json ↔ `PhonePlaces`, `check_phone_sets`). Android also: saved places beside Location (`AppModel.places`, prefs "places"; tap fills all three, ＋ saves, long-press removes).
   And the missing-data ! (user's request, approved mock-up): `grid.missing_data` (name not in the rename format, no
   keywords, no location; photos only), drawn by `paint_flags(missing=)`, hover = delegate `helpEvent`, View toggle =
   settings.highlight_misnamed, Filter "missing". Android: `core` `missingData`/`renamePatternRegex`, `AppModel.missing`.

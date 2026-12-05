@@ -94,6 +94,7 @@ class Settings:
     highlight_misnamed: bool = True
     # Media Manager: saved places for Details › Location (one click fills City, State, Country)
     location_places: list = field(default_factory=lambda: [{"city": "fernley", "state": "nevada", "country": "usa"}])
+    location_places_changed: int = 0  # when they last changed (ms): the later of the PC's and the phone's wins
     type_badges: bool = True
     migrations: list[str] = field(default_factory=list)
     window_geometry: str = ""

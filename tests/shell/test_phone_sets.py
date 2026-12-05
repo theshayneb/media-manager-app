@@ -53,6 +53,7 @@ def test_window_applies_phone_sets(tmp_path, monkeypatch):
     monkeypatch.delenv("OneDriveConsumer", raising=False)
     change = {"time": 123, "set": "Phone set", "keywords": ["a", "b"]}
     (onedrive / phone_sets.FILE).write_text(json.dumps({"changes": [change]}))
+    (onedrive / phone_sets.PLACES_FILE).write_text(json.dumps({"changed": 99, "places": [{"city": "reno"}]}))
     win = build_window()
     win.check_phone_sets()
     companion = onedrive / "Documents" / "Phone" / "Media Manager" / "companion.json"
@@ -64,4 +65,15 @@ def test_window_applies_phone_sets(tmp_path, monkeypatch):
     data = json.loads(companion.read_text())
     assert data["phone_applied"] == 123 and data["keyword_sets"]["Phone set"] == ["a", "b"]
     assert win.photos.settings.keyword_sets["Phone set"] == ["a", "b"]
+    assert win.photos.settings.location_places == [{"city": "reno", "state": "", "country": ""}]
+    assert data["places_changed"] == 99 or json.loads(companion.read_text())["places_changed"] == 99
     win.close()
+
+
+def test_phone_places(tmp_path):
+    assert phone_sets.read_places(tmp_path) is None
+    (tmp_path / phone_sets.PLACES_FILE).parent.mkdir(parents=True)
+    (tmp_path / phone_sets.PLACES_FILE).write_text(json.dumps(
+        {"changed": 55, "places": [{"city": "fernley", "state": "nevada", "country": "usa"}, {"city": "reno"}]}))
+    assert phone_sets.read_places(tmp_path) == ([{"city": "fernley", "state": "nevada", "country": "usa"},
+                                                {"city": "reno", "state": "", "country": ""}], 55)

@@ -44,6 +44,10 @@ class Shared(private val context: Context) {
             return PhoneSets(context).applyTo(out, phoneApplied)
         }
 
+    /** The PC's saved places (a JSON list) and when they last changed there (ms). */
+    val placesJson: String? get() = json.optJSONArray("location_places")?.toString()
+    val placesChanged: Long get() = json.optLong("places_changed", 0)
+
     /** The phone's set changes the PC has done (their time, ms). */
     val phoneApplied: Long get() = json.optLong("phone_applied", 0)
     val currentSet: String get() = json.optString("current_keyword_set", "")
@@ -97,6 +101,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val sets = PhoneSets(applicationContext)
             sets.forgetUpTo(Shared(applicationContext).phoneApplied)
             sets.exchange(drive, Shared(applicationContext).phoneApplied)  // merged with OneDrive's: nothing lost
+        }
+        runCatching {  // saved places: the PC's if newer; the phone's to OneDrive
+            PhonePlaces.adopt(applicationContext, Shared(applicationContext))
+            PhonePlaces.toJson(applicationContext)?.let { drive.writeText(PhonePlaces.FILE, it) }
         }
         runCatching { drive.writeText(PhoneBackup.FILE, PhoneBackup.toJson(applicationContext)) }  // the settings' copy
         val queue = SyncQueue(applicationContext)

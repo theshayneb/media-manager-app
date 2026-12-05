@@ -735,7 +735,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         places = list
         app().getSharedPreferences("places", 0).edit().putString("list", org.json.JSONArray(list.map {
             org.json.JSONObject().put("city", it.city).put("state", it.state).put("country", it.country)
-        }).toString()).apply()
+        }).toString()).putLong("changed", System.currentTimeMillis()).apply()
+        viewModelScope.launch(Dispatchers.IO) { sendSets() }  // to the PC (with the keyword sets)
     }
 
     fun addPlace(p: Place) {
@@ -834,6 +835,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         sets.forgetUpTo(Shared(app()).phoneApplied)
         if (!cloud.online()) return
         runCatching { sets.exchange(drive, Shared(app()).phoneApplied) }  // (merged with OneDrive's: nothing lost)
+        runCatching {  // saved places: the PC's if they changed later; this phone's to OneDrive
+            if (PhonePlaces.adopt(app(), Shared(app()))) viewModelScope.launch { places = loadPlaces() }
+            PhonePlaces.toJson(app())?.let { drive.writeText(PhonePlaces.FILE, it) }
+        }
         runCatching { drive.writeText(PhoneBackup.FILE, PhoneBackup.toJson(app())) }  // and the settings' copy
     }
 

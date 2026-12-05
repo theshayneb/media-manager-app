@@ -681,7 +681,23 @@ class MediaWindow(QMainWindow):
                     self.photos.status.setText("Keyword sets updated from the phone")
             self._write_companion()
 
-        self.phone_bg.run(lambda: phone_sets.read_changes(root), got)
+        def read():  # type: ignore[no-untyped-def]
+            return phone_sets.read_changes(root), phone_sets.read_places(root)
+
+        def got_both(result, error) -> None:  # type: ignore[no-untyped-def]
+            changes, places = result if result else ([], None)
+            # The phone's saved places, if they changed after the PC's
+            settings = self.photos.settings
+            if places and places[1] > settings.location_places_changed:
+                settings.location_places, settings.location_places_changed = places
+                settings.save()
+                from photo_manager.ui.location_panel import LocationPanel
+
+                for panel in self.photos.findChildren(LocationPanel):
+                    panel._fill_places()
+            got(changes, error)
+
+        self.phone_bg.run(read, got_both)
 
     def trim_song(self) -> None:
         """Music › Trim…: the selected song's start and/or end cut off, with fades; the original to the Recycle Bin."""

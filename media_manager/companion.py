@@ -31,6 +31,9 @@ def companion_data(photo_settings, media_settings) -> dict:  # type: ignore[no-u
         "week_start": getattr(photo_settings, "week_start", "sunday"),
         "last_edit": media_settings.last_edit,
         "phone_applied": getattr(media_settings, "phone_sets_applied", 0),  # the phone's set changes the PC has
+        # saved places (Details › Location) and when they last changed: the later of the PC's and the phone's wins
+        "location_places": getattr(photo_settings, "location_places", []),
+        "places_changed": getattr(photo_settings, "location_places_changed", 0),
     }
 
 

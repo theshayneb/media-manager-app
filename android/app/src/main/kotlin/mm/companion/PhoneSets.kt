@@ -69,3 +69,31 @@ class PhoneSets(context: Context) {
         const val FILE = "Documents/Phone/Media Manager/phone-keyword-sets.json"
     }
 }
+
+/**
+ * Saved places (beside Location), both ways: the phone's in OneDrive (phone-places.json, with when they changed),
+ * the PC's in companion.json ("location_places", "places_changed"). The later change wins (media_manager phone_sets).
+ */
+object PhonePlaces {
+    const val FILE = "Documents/Phone/Media Manager/phone-places.json"
+
+    private fun prefs(context: Context) = context.getSharedPreferences("places", Context.MODE_PRIVATE)
+
+    fun changed(context: Context) = prefs(context).getLong("changed", 0)
+
+    /** What goes to OneDrive (null if they've never been changed here). */
+    fun toJson(context: Context): String? {
+        val p = prefs(context)
+        val list = p.getString("list", null) ?: return null
+        if (p.getLong("changed", 0) == 0L) return null
+        return JSONObject().put("changed", p.getLong("changed", 0)).put("places", JSONArray(list)).toString()
+    }
+
+    /** The PC's, if they changed after this phone's: kept here instead. True if they were. */
+    fun adopt(context: Context, shared: Shared): Boolean {
+        val pc = shared.placesJson ?: return false
+        if (shared.placesChanged <= changed(context)) return false
+        prefs(context).edit().putString("list", pc).putLong("changed", shared.placesChanged).apply()
+        return true
+    }
+}

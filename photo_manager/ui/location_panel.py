@@ -95,7 +95,7 @@ class LocationPanel(QWidget):
             return
         if place not in self.ctl.settings.location_places:
             self.ctl.settings.location_places.append(place)
-            self.ctl.settings.save()
+            self._places_changed()
             self._fill_places()
 
     def _remove_place(self, place: dict) -> None:
@@ -105,8 +105,16 @@ class LocationPanel(QWidget):
         if QMessageBox.question(self, "Remove place", f"Remove the “{name}” button?\n(Photos keep their location.)") \
                 == QMessageBox.StandardButton.Yes:
             self.ctl.settings.location_places.remove(place)
-            self.ctl.settings.save()
+            self._places_changed()
             self._fill_places()
+
+    def _places_changed(self) -> None:
+        """Saved now; to the phone through OneDrive (companion.json) within a minute."""
+        import time
+
+        self.ctl.settings.location_places_changed = int(time.time() * 1000)
+        self.ctl.settings.save()
+        self._fill_places()
 
     def _targets(self) -> list:
         return [i for i in self.items if metadata_writable(i.path)]

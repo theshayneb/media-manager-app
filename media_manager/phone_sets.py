@@ -45,3 +45,18 @@ def apply(sets: dict[str, list[str]], changes: list[dict], after: int) -> tuple[
         else:
             out[name] = keywords
     return out, newest
+
+
+# ------------------------------------------------------------------ saved places (Details › Location), both ways
+PLACES_FILE = Path("Documents") / "Phone" / "Media Manager" / "phone-places.json"
+
+
+def read_places(root: Path) -> tuple[list[dict], int] | None:
+    """The phone's saved places and when they last changed (ms), or None if it hasn't sent any."""
+    try:
+        data = json.loads((root / PLACES_FILE).read_text(encoding="utf-8"))
+        places = [{k: str(p.get(k, "")) for k in ("city", "state", "country")}
+                  for p in data.get("places", []) if isinstance(p, dict)]
+        return places, int(data.get("changed", 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.22
+
+- Saved places (Details › Location) sync with the phone (Android 0.1.45), like keyword sets: a place added or
+  removed on either one reaches the other through OneDrive (the PC within a minute while it runs; the phone at its
+  next sync). If both change their list before they meet, the later change wins.
+
 ## 0.7.21
 
 - Details › Location: saved places above the boxes. One click fills City, State and Country for the selected
