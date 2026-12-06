@@ -147,7 +147,7 @@ def test_auto_and_white_balance():
     assert auto(dark)["shadows"] > 0
     assert auto(Image.new("RGB", (32, 32), (128, 128, 128))) == {
         "yellow": 0, "red": 0, "contrast": 0, "shadows": 0, "highlights": 0, "sharpness": 0, "clarity": 0,
-        "brightness": 0}
+        "brightness": 0, "noise": 0}
 
 
 def test_sliders_are_stronger():
@@ -283,3 +283,22 @@ def test_save_with_rotate(tmp_path, monkeypatch):
     out = save_edit(str(src), Adjustments(), turn=Turn().rotated())
     with Image.open(out) as im:
         assert im.size == (40, 60) and min(_red_at(im.convert("RGB")))[0] > 25
+
+
+def test_noise_reduction_smooths_grain():
+    import random
+
+    from PIL import ImageStat
+
+    random.seed(1)
+    grainy = Image.new("RGB", (120, 90), (110, 110, 110))
+    px = grainy.load()
+    for y in range(90):
+        for x in range(120):
+            v = 110 + random.randint(-30, 30)
+            px[x, y] = (v, v + random.randint(-10, 10), v)
+    before = ImageStat.Stat(grainy).stddev[0]
+    after = ImageStat.Stat(apply(grainy, Adjustments(noise=70))).stddev[0]
+    assert after < before * 0.6  # much smoother
+    assert abs(ImageStat.Stat(apply(grainy, Adjustments(noise=70))).mean[0] - 110) < 3  # not darker or lighter
+    assert apply(grainy, Adjustments()) is grainy

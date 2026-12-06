@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.28
+
+- Edit › Detail: Noise reduction (None ↔ Smoother) smooths the grain and colour speckles that brightening
+  brings out, keeping edges. It's done before Clarity and Sharpness, so they don't make the grain stronger.
+  "Same as last edit" includes it. (PC only; the phone's edits don't have it.)
+
 ## 0.7.27
 
 - Edit › Print size: the crop box starts as big as the chosen shape allows (touching two sides of the photo,

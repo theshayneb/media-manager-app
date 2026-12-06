@@ -39,6 +39,7 @@ class Adjustments:
     highlights: int = 0  # Darker (-) <-> Brighter (+)
     sharpness: int = 0   # 0 (none) .. 100
     clarity: int = 0     # Softer (-) <-> More punch (+): contrast in the mid-tones over larger areas
+    noise: int = 0       # Noise reduction, 0 (none) .. 100: smooths the grain brightening brings out
     # Saturation, less colour (-) <-> more colour (+): all colours, then one colour each (see SATURATION).
     sat_all: int = 0
     sat_red: int = 0
@@ -57,7 +58,7 @@ class Adjustments:
         return not any((self.yellow, self.red, self.brightness, self.contrast, self.shadows, self.highlights))
 
     def detail_unchanged(self) -> bool:
-        return not (self.sharpness or self.clarity)
+        return not (self.sharpness or self.clarity or self.noise)
 
     def saturation_unchanged(self) -> bool:
         return not any(v for k, v in vars(self).items() if k.startswith("sat_"))
@@ -268,6 +269,7 @@ def auto(image: Image.Image) -> dict[str, int]:
     middle = ImageStat.Stat(look, look.point(lambda v: 255 if 40 <= v <= 215 else 0)).stddev[0] \
         if look.point(lambda v: 255 if 40 <= v <= 215 else 0).getbbox() else 0
     out["clarity"] = 25 if middle < 35 else 12
+    out["noise"] = 0  # (left to the user: how much grain is too much is a matter of taste)
     if spread < 30:  # a near-flat picture is left alone
         out["sharpness"] = out["clarity"] = 0
     return out
@@ -311,6 +313,11 @@ def detail(image: Image.Image, a: Adjustments, cache: dict | None = None) -> Ima
 
     cache = cache if cache is not None else {}
     long_side = max(image.size)
+    if a.noise:  # first, so Clarity and Sharpness don't make the grain stronger
+        if cache.get("noise_for") != a.noise:
+            cache["noise_for"], cache["denoised"] = a.noise, reduce_noise(image, a.noise)
+            cache.pop("blur", None)  # (Clarity's blurred copy is of the denoised picture)
+        image = cache["denoised"]
     if a.clarity:
         if "blur" not in cache:
             cache["blur"] = image.filter(ImageFilter.GaussianBlur(max(4.0, long_side / 60)))
@@ -327,13 +334,32 @@ def detail(image: Image.Image, a: Adjustments, cache: dict | None = None) -> Ima
     return image
 
 
+def reduce_noise(image: Image.Image, amount: int) -> Image.Image:
+    """Noise reduction (0..100): OpenCV's non-local means (smooths grain and colour speckles, keeps edges); its
+    sizes follow the picture's size, as Sharpness's do. Without OpenCV: a gentle median filter."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        from PIL import ImageFilter
+
+        return Image.blend(image, image.filter(ImageFilter.MedianFilter(3)), min(1.0, amount / 60))
+    strength = 2 + amount / 100 * 14            # 2 (a touch) .. 16 (strong)
+    scale = max(1.0, max(image.size) / 2000)
+    template = 7
+    search = 15 if scale <= 1.5 else 21
+    bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
+    out = cv2.fastNlMeansDenoisingColored(bgr, None, strength, strength * 1.2, template, search)
+    return Image.fromarray(cv2.cvtColor(out, cv2.COLOR_BGR2RGB))
+
+
 def apply(image: Image.Image, a: Adjustments, cache: dict | None = None) -> Image.Image:
     """All the adjustments. cache (the Edit window's) keeps the work before Clarity/Sharpness while only
     those move, so dragging them stays quick."""
     if a.unchanged():
         return image
     alpha = image.getchannel("A") if image.mode == "RGBA" else None
-    key = tuple(v for k, v in vars(a).items() if k not in ("sharpness", "clarity"))
+    key = tuple(v for k, v in vars(a).items() if k not in ("sharpness", "clarity", "noise"))
     if cache is not None and cache.get("key") == key and cache.get("source") is image:
         rgb = cache["base"]
     else:

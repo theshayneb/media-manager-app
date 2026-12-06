@@ -51,6 +51,7 @@ SLIDERS = [
 DETAIL = [
     ("sharpness", "Sharpness", "None", "More", ("#555555", "#bbbbbb")),
     ("clarity", "Clarity", "Softer", "More punch", ("#666666", "#cccccc")),
+    ("noise", "Noise reduction", "None", "Smoother", ("#888888", "#cccccc")),  # the grain brightening brings out
 ]
 
 
@@ -448,8 +449,8 @@ class EditView(QWidget):
             check = self._check(key, name)
             title, number = QLabel(name), self._number()
             slider = self._slider(key, name, colours)
-            if key == "sharpness":
-                slider.setRange(0, 100)  # no "less sharp" end
+            if key in ("sharpness", "noise"):
+                slider.setRange(0, 100)  # no "less sharp" / "noisier" end
             reset = self._reset(key, name, slider)
             auto_btn = QToolButton(text="A")
             auto_btn.setAutoRaise(True)
