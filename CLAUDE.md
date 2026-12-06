@@ -71,6 +71,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   answers; `suggestions`: learned from one-face photos with the person's keyword, cosine ≥ 0.38, one person per face),
   `scan.py` (OneDrive Pictures, skips online-only files, keywords via its own ExifTool), `window.py` (People: background
   scans at start + every 30 min; PeopleWindow; Tag = keyword_args via photos.write_metadata). media.face_people.
+- `qr_print.py` (a video's QR print: 1200 px = 2 × 2 in at DPI, Print size's BORDER, segno, error "q"), `onedrive.py` (the
+  PC's Microsoft Graph: device-code sign-in, DPAPI-protected onedrive.dat in config_dir, `share_link` = anonymous view
+  link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items).
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

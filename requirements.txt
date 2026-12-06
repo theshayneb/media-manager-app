@@ -4,3 +4,4 @@ pillow-heif>=0.18
 mutagen>=1.47
 send2trash>=1.8
 opencv-python-headless>=4.8  # Photos › People (face finding)
+segno>=1.6  # QR codes for videos (Photos › QR code for print)

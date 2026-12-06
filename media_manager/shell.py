@@ -645,6 +645,9 @@ class MediaWindow(QMainWindow):
         self.watch_timer.start(WATCH_EVERY_MS)
         QTimer.singleShot(3000, self.check_new_videos)
         self._start_people()
+        from .qr_window import make_qr
+
+        self.photos.make_qr = lambda path: make_qr(self, path)  # Photos › right-click a video › QR code for print…
         # The phone's "Import now" for Steam screenshots (a request left in OneDrive): checked every minute.
         self._phone_steam_busy = False
         self.phone_bg = Background(1)

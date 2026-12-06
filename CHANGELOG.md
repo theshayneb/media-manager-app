@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.26
+
+- Photos: right-click a video › "QR code for print…": a 2 × 2 in square at 600 DPI with Print size's white border,
+  saved into the print folder ("Clip - QR 2x2.jpg") dated to the video's week. The code is the video's OneDrive
+  link that anyone can open to watch it (no account needed); it stays the same, and follows the video when it's
+  renamed or moved within OneDrive. The first time, sign in to OneDrive on this PC with a code (as on the phone).
+
 ## 0.7.25
 
 - Fixed: a keyword set made on the phone (Nevada) could be lost on the PC, and then on the phone too. The PC

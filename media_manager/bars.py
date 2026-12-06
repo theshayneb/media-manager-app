@@ -251,6 +251,12 @@ def _explore(path: str) -> None:
 
 
 # ------------------------------------------------------------------ Photos
+def _is_video(path: str) -> bool:
+    from photo_manager.core.media import kind
+
+    return kind(path) == "video"
+
+
 def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-untyped-def]
     bar = next(b for b in photos.findChildren(QToolBar) if b.objectName() == "main-toolbar")
     acts = list(bar.actions())
@@ -306,7 +312,10 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     sheet.triggered.connect(lambda: getattr(photos, "open_print_sheet", lambda: None)())
     photos.extra_menu_items = lambda paths: [
         ("Edit…", lambda: edit_selected(photos), "Shift+E", len(paths) == 1 and can_edit(paths[0])),
-        ("Print sheet…", lambda: getattr(photos, "open_print_sheet", lambda: None)(), "Ctrl+P", bool(paths))]
+        ("Print sheet…", lambda: getattr(photos, "open_print_sheet", lambda: None)(), "Ctrl+P", bool(paths))] + (
+        # one video: its OneDrive link as a 2 × 2 in QR print (the shell sets make_qr); not shown for photos
+        [("QR code for print…", lambda: getattr(photos, "make_qr", lambda _p: None)(paths[0]), "", True)]
+        if len(paths) == 1 and _is_video(paths[0]) else [])
 
     search = QLineEdit()
     search.setPlaceholderText("Search names…")
