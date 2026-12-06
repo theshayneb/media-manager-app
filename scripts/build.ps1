@@ -4,10 +4,12 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 if (-not (Test-Path "vendor\exiftool\exiftool.exe")) { & "$PSScriptRoot\get-exiftool.ps1" }
 if (-not (Test-Path "vendor\ffmpeg\ffmpeg.exe")) { & "$PSScriptRoot\get-ffmpeg.ps1" }
+& "$PSScriptRoot\get-face-models.ps1"  # (skips what's there)
 python -m PyInstaller --noconfirm --clean --windowed --name MediaManager `
     --collect-all pillow_heif `
     --add-data "vendor\exiftool;exiftool" `
     --add-data "vendor\ffmpeg;ffmpeg" `
+    --add-data "vendor\faces;faces" `
     --add-data "media_manager\assets;media_manager\assets" `
     --add-data "photo_manager\assets;photo_manager\assets" `
     --add-data "music_manager\assets;music_manager\assets" `

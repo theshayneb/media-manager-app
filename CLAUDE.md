@@ -66,6 +66,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `apply_fixes`/`colour_check` (colours picked with the eyedropper, settings.check_colours: Shade and Strength letters).
   Not built yet, on purpose: the half-width insert,
   dragging photos into pockets, and a pocket starting Print size with its size.
+- `faces/` (Photos › 👤 People, the user's approved mock-up): `engine.py` (OpenCV YuNet + SFace, models in vendor/faces
+  from scripts/get-face-models.ps1, bundled as faces/), `store.py` (SQLite in cache_dir()/faces.db: photos, faces,
+  answers; `suggestions`: learned from one-face photos with the person's keyword, cosine ≥ 0.38, one person per face),
+  `scan.py` (OneDrive Pictures, skips online-only files, keywords via its own ExifTool), `window.py` (People: background
+  scans at start + every 30 min; PeopleWindow; Tag = keyword_args via photos.write_metadata). media.face_people.
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

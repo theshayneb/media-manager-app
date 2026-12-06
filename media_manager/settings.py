@@ -38,6 +38,9 @@ class MediaSettings:
                                    # the iP8700 series' Matte Photo Paper one the first time)
     last_print_week: str = ""   # Print size's Week chosen last ("2026-46"): where a card without a date goes
     minimize_to_tray: bool = True  # the minimize button hides the window to the tray
+    # Photos › 👤 People: the keywords that are people (the user's list); their faces are learned from them
+    face_people: list = field(default_factory=lambda: ["mom", "me", "josh", "teela", "aunt c", "kandy", "kahner",
+                                                        "leikkona", "pharos", "kirothia", "brooklyn", "rowan"])
     phone_sets_applied: int = 0  # the phone's keyword set changes done here up to this time (ms; phone_sets.py)
     last_edit: dict = field(default_factory=dict)  # the sliders of the last photo saved ("Same as last edit")
     window_geometry: str = ""

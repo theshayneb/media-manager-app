@@ -316,10 +316,14 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     _add_photo_search(photos, search)
 
     shared_icons(rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), refresh)
+    people = QAction("👤 People", photos)  # face suggestions (the shell sets open_people and the count)
+    people.setToolTip("People: photos that look like someone you tag, for you to say yes or no")
+    people.triggered.connect(lambda: getattr(photos, "open_people", lambda: None)())
+    photos.people_action = people
     steam = texts.get("Steam import…")
     if steam is not None:
         label_as(steam, "Steam import")  # its button, between Convert and Open (the user's request)
-    items = [texts.get("View"), texts.get("Convert"), edit, sheet, steam, texts.get("Open"), "|",
+    items = [texts.get("View"), texts.get("Convert"), edit, sheet, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo, label("Group:"), photos.group_combo, photos.filter_btn,
              label("Size:"), slider, spacer(), folder, photos.fav_action, view_btn, refresh, gear]

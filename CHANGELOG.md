@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.24
+
+- Photos › 👤 People: faces in your Pictures folder are looked for in the background (on this PC only; photos that
+  are only in OneDrive, not on this PC, are skipped so nothing is downloaded). Each person is a keyword you use
+  (mom, me, josh, teela, aunt c, kandy, kahner, leikkona, pharos, kirothia, brooklyn, rowan; "＋ Learn someone
+  else…" adds more); their face is learned from photos with their keyword and one face. The People window shows,
+  per person, the photos that look like them but don't have their keyword, best first, with the face outlined:
+  ✓ Yes / ✕ No, then Tag writes the keyword to the yes ones. Nothing is tagged without your yes; no's are
+  remembered. The number on the button is how many are waiting. (OpenCV's YuNet and SFace models.)
+
 ## 0.7.23
 
 - Movies & TV › Rename for Plex writes titles in Title Case, Chicago style (as the titles Plex shows):

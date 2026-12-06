@@ -28,6 +28,7 @@ jobs:
         run: |
           ./scripts/get-exiftool.ps1
           ./scripts/get-ffmpeg.ps1
+          ./scripts/get-face-models.ps1
           Add-Content $env:GITHUB_PATH (Resolve-Path vendor\ffmpeg).Path
 
       - name: Tests (photos, music, movies & TV, and the combined window)

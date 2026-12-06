@@ -81,12 +81,22 @@ def self_test(out_path: str) -> int:
         from PIL import ImageCms  # Print sheet's printer profile
 
         result["icc"] = bool(ImageCms.createProfile("sRGB"))
+        from .faces.engine import Engine, available  # Photos › People
+
+        result["faces"] = available()
+        if result["faces"]:
+            from PIL import Image as _Image
+
+            with tempfile.TemporaryDirectory() as tmp:
+                blank = str(Path(tmp) / "blank.jpg")
+                _Image.new("RGB", (320, 240), (128, 128, 128)).save(blank)
+                result["faces_run"] = Engine().faces(blank) == []  # runs (and finds no face in a grey picture)
         window = build_window()
         window.close()
         result["icon"] = ICON.exists()
         result["ok"] = bool(ffmpeg and result["exiftool"] and result["convert_ok"] and result["heic"]
                             and result["media"] and result["icon"] and result["print"]
-                            and result["icc"])
+                            and result["icc"] and result["faces"] and result.get("faces_run"))
     except Exception as exc:  # noqa: BLE001
         result["error"] = repr(exc)
         result["ok"] = False

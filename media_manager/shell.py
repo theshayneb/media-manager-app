@@ -644,6 +644,7 @@ class MediaWindow(QMainWindow):
         self.watch_timer.timeout.connect(self.check_new_videos)
         self.watch_timer.start(WATCH_EVERY_MS)
         QTimer.singleShot(3000, self.check_new_videos)
+        self._start_people()
         # The phone's "Import now" for Steam screenshots (a request left in OneDrive): checked every minute.
         self._phone_steam_busy = False
         self.phone_bg = Background(1)
@@ -653,6 +654,41 @@ class MediaWindow(QMainWindow):
         self.phone_timer.start(60_000)
         QTimer.singleShot(5000, self.check_phone_steam)
         QTimer.singleShot(6000, self.check_phone_sets)
+
+    def _start_people(self) -> None:
+        """Photos › 👤 People: faces looked for in the background, suggestions to say yes or no to."""
+        from .faces.engine import available
+
+        action = getattr(self.photos, "people_action", None)
+        self.people = None
+        if not available():
+            if action is not None:
+                action.setVisible(False)  # (no face models: run from the source without vendor/faces)
+            return
+        from .faces.store import Store
+        from .faces.window import People, PeopleWindow
+        from .settings import cache_dir
+
+        self.people = People(self.media, self.photos, Store(cache_dir() / "faces.db"))
+        self.people_window = None
+
+        def show_count() -> None:
+            n = self.people.waiting
+            if action is not None:
+                action.setText(f"👤 People ({n:,})" if n else "👤 People")
+            status = self.people.status()
+            if status:
+                self.photos.status.setText(status)
+
+        def open_people() -> None:
+            if self.people_window is None:
+                self.people_window = PeopleWindow(self.people, self)
+            self.people_window.show()
+            self.people_window.raise_()
+            self.people_window.activateWindow()
+
+        self.people.changed.connect(show_count)
+        self.photos.open_people = open_people
 
     def check_phone_sets(self) -> None:
         """The phone's keyword set changes (OneDrive) into Photos' keyword sets; then companion.json, so the phone
@@ -879,6 +915,8 @@ class MediaWindow(QMainWindow):
         self._remember_widths()
         self._write_companion()
         self.watch_timer.stop()
+        if getattr(self, "people", None) is not None:
+            self.people.stop()  # the looking-through stops (it carries on next time)
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that
         # is still downloading kept 0.6.12 open, frozen, after its window was closed).
         for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg):
