@@ -43,7 +43,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (settings.location_places_changed ↔ companion.json places_changed; phone-places.json ↔ `PhonePlaces`, `check_phone_sets`). Android also: saved places beside Location (`AppModel.places`, prefs "places"; tap fills all three, ＋ saves, long-press removes).
   And the missing-data ! (user's request, approved mock-up): `grid.missing_data` (name not in the rename format, no
   keywords, no location; photos only), drawn by `paint_flags(missing=)`, hover = delegate `helpEvent`, View toggle =
-  settings.highlight_misnamed, Filter "missing". Android: `core` `missingData`/`renamePatternRegex`, `AppModel.missing`.
+  settings.highlight_misnamed, Filter "missing" (not in the print folder: `grid.MISSING_SKIP`, set by the shell). Android: `core` `missingData`/`renamePatternRegex`, `AppModel.missing`.
   And keyword suggestions while typing (`ui/keyword_completer.py`, set in KeywordPanel.refresh); Android: chips under + Add.
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI, an even 63 px border taken off the photo part, copies to settings.print_folder) and
@@ -74,6 +74,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
 - `qr_print.py` (a video's QR print: 1200 px = 2 × 2 in at DPI, Print size's BORDER, segno, error "q"), `onedrive.py` (the
   PC's Microsoft Graph: device-code sign-in, DPAPI-protected onedrive.dat in config_dir, `share_link` = anonymous view
   link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items).
+- `autorefresh.py`: new files show without F5 (watcher + every 30 s; Photos' own sync_folder, Music/Movies reload only
+  when the file list changed, Music not while editing). Photos' `PhotoModel.load_folder` keeps unchanged files' Items.
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

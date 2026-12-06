@@ -253,8 +253,19 @@ class PhotoModel(QAbstractListModel):
     def load_folder(self, folder: str) -> None:
         self._pool.clear()
         self.generation += 1
-        items = [Item(path, k, st.st_size, st.st_mtime)
-                 for path, k, st in scan_media(folder, subfolders=self.group_by == "folder")]
+        # Media Manager: what's already known about an unchanged file (its dates, keywords, thumbnail) is kept, so
+        # F5 or coming back doesn't put everything in "No date taken" until it's read again.
+        old = {os.path.normcase(i.path): i for i in self.all_items}
+        items = []
+        for path, k, st in scan_media(folder, subfolders=self.group_by == "folder"):
+            known = old.get(os.path.normcase(path))
+            if known is not None and known.size == st.st_size and known.mtime == st.st_mtime:
+                if known.thumb_state == "pending":  # (its thumbnail work was just cancelled)
+                    known.thumb_state = "none"
+                known.path = path
+                items.append(known)
+            else:
+                items.append(Item(path, k, st.st_size, st.st_mtime))
         self.folder = folder
         self.all_items = items
         self.regroup()
@@ -531,11 +542,20 @@ def emoji_font(pixel_size: int) -> QFont:
 MISSING_COLOR = QColor("#f59e0b")  # Media Manager: the "!" on a photo missing data
 
 
+# Media Manager: folders whose photos are never marked as missing data (the print folder: Print size copies,
+# not the "real" photos). A function, so a changed print folder counts at once.
+MISSING_SKIP = lambda: []  # noqa: E731
+
+
 def missing_data(item: "Item", name_regex) -> list[str]:  # type: ignore[no-untyped-def]
     """Media Manager: what a photo is missing — its name in the rename format, keywords, a location
     (City / State / Country). Only photos whose details are known (read) are checked."""
     if item.kind != "image" or item.meta is None:
         return []
+    path = os.path.normcase(os.path.abspath(item.path))
+    for folder in MISSING_SKIP():
+        if folder and path.startswith(os.path.normcase(os.path.abspath(folder)) + os.sep):
+            return []
     out = []
     if name_regex is not None and not follows_pattern(item.name, name_regex):
         out.append("Name not in your rename format")

@@ -450,6 +450,8 @@ class MediaWindow(QMainWindow):
         part = {"photos": self.photos, "music": self.music, "movies": self.movies}[kind]
         self._remember_widths()
         self.stack.setCurrentWidget(part)
+        if getattr(self, "autorefresh", None) is not None:
+            self.autorefresh.soon.start()  # (anything new in the section just opened)
         self.selected_dock.setVisible(kind == "music")
         self.tags_dock.setVisible(kind == "music")
         self.details_dock.setVisible(kind == "photos")
@@ -645,6 +647,14 @@ class MediaWindow(QMainWindow):
         self.watch_timer.start(WATCH_EVERY_MS)
         QTimer.singleShot(3000, self.check_new_videos)
         self._start_people()
+        # New files show up by themselves (no F5), in every section
+        from .autorefresh import AutoRefresh
+
+        self.autorefresh = AutoRefresh(self)
+        # No "missing data" marks in the print folder (Print size copies, not the real photos)
+        from photo_manager.ui import grid as photo_grid
+
+        photo_grid.MISSING_SKIP = lambda: [self.media.print_folder]
         from .qr_window import make_qr
 
         self.photos.make_qr = lambda path: make_qr(self, path)  # Photos › right-click a video › QR code for print…

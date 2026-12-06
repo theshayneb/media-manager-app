@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.29
+
+- New files show up by themselves in Photos, Music and Movies & TV, no F5: the open folder is watched, and looked at
+  every 30 seconds too (e.g. for a new subfolder). Only a real change reloads a list, keeping the selection and
+  scroll; Music never reloads while tags are being edited or a job is running.
+- Fixed: after F5 or coming back to Photos, every photo was in "No date taken" and the thumbnails bunched up in the
+  top-left for a few seconds. What's known about an unchanged file (dates, keywords, thumbnail) is now kept.
+- No "missing data" ! in the print folder (Project Life): those are Print size copies, not the real photos.
+
 ## 0.7.28
 
 - Edit › Detail: Noise reduction (None ↔ Smoother) smooths the grain and colour speckles that brightening
