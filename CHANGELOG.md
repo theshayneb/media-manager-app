@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.25
+
+- Fixed: a keyword set made on the phone (Nevada) could be lost on the PC, and then on the phone too. The PC
+  kept "the phone's changes are done up to here" in a different settings file from the keyword sets, so when an
+  older copy of the keyword sets was saved over the new ones, the PC still thought the change was done. It's now
+  kept with the keyword sets, so they can only go back together, and the phone's change is simply done again.
+  The phone's changes still waiting in OneDrive (Nevada among them) are done again once, at the first start.
+
 ## 0.7.24
 
 - Photos › 👤 People: faces in your Pictures folder are looked for in the background (on this PC only; photos that

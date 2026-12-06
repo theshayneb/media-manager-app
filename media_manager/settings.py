@@ -41,7 +41,7 @@ class MediaSettings:
     # Photos › 👤 People: the keywords that are people (the user's list); their faces are learned from them
     face_people: list = field(default_factory=lambda: ["mom", "me", "josh", "teela", "aunt c", "kandy", "kahner",
                                                         "leikkona", "pharos", "kirothia", "brooklyn", "rowan"])
-    phone_sets_applied: int = 0  # the phone's keyword set changes done here up to this time (ms; phone_sets.py)
+    phone_sets_applied: int = 0  # (0.7.14–0.7.24; now in Photos' settings, with the keyword sets)
     last_edit: dict = field(default_factory=dict)  # the sliders of the last photo saved ("Same as last edit")
     window_geometry: str = ""
     template_folded: list = field(default_factory=list)  # Photo Templates' size groups folded shut

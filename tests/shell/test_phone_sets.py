@@ -67,6 +67,17 @@ def test_window_applies_phone_sets(tmp_path, monkeypatch):
     assert win.photos.settings.keyword_sets["Phone set"] == ["a", "b"]
     assert win.photos.settings.location_places == [{"city": "reno", "state": "", "country": ""}]
     assert data["places_changed"] == 99 or json.loads(companion.read_text())["places_changed"] == 99
+    # An older copy of Photos' settings saved over these (e.g. another Media Manager still open): the set and the
+    # "done up to" go back together, so the phone's change is simply done again (Bug 28).
+    settings = win.photos.settings
+    del settings.keyword_sets["Phone set"]
+    settings.phone_sets_applied = 0
+    win.check_phone_sets()
+    end = time.time() + 10
+    while time.time() < end and "Phone set" not in settings.keyword_sets:
+        QApplication.processEvents()
+        time.sleep(0.05)
+    assert settings.keyword_sets["Phone set"] == ["a", "b"]
     win.close()
 
 

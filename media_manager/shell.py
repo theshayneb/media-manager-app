@@ -704,14 +704,13 @@ class MediaWindow(QMainWindow):
         def got(changes, error) -> None:  # type: ignore[no-untyped-def]
             settings = self.photos.settings
             if not error and changes:
-                sets, newest = phone_sets.apply(settings.keyword_sets, changes, self.media.phone_sets_applied)
-                if newest > self.media.phone_sets_applied:
+                sets, newest = phone_sets.apply(settings.keyword_sets, changes, settings.phone_sets_applied)
+                if newest > settings.phone_sets_applied:
                     settings.keyword_sets = sets
                     if settings.current_keyword_set not in sets:
                         settings.current_keyword_set = next(iter(sets), "")
+                    settings.phone_sets_applied = newest  # (with the sets: saved together)
                     settings.save()
-                    self.media.phone_sets_applied = newest
-                    self.media.save()
                     for panel in self.photos.findChildren(KeywordPanel):
                         panel._reload_sets()
                     self.photos.status.setText("Keyword sets updated from the phone")
