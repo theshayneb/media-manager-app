@@ -10,7 +10,7 @@ from media_manager.movies.naming import companion_target, episode_name, plex_nam
     ("Show.Name.S01E02.Episode.Title.720p.WEB.mkv", "Show Name - S01E02 - Episode Title.mkv"),
     ("Doctor.Who.2005.S10E01.The.Pilot.1080p.mkv", "Doctor Who (2005) - S10E01 - The Pilot.mkv"),
     ("Show Name 1x02.mkv", "Show Name - S01E02.mkv"),
-    ("show_name_s3e7_hdtv_x264-grp.mp4", "show name - S03E07.mp4"),
+    ("show_name_s3e7_hdtv_x264-grp.mp4", "Show Name - S03E07.mp4"),  # (Title Case since 0.7.23)
 ])
 def test_episode_names(name, expected):
     assert episode_name(name) == expected
@@ -72,3 +72,23 @@ def test_rename_never_overwrites(tmp_path):
     plan = files.rename_plan(files.list_videos(str(tmp_path)), "movies")
     dests = [d for _v, d, _n in plan if d]
     assert dests and all(os.path.basename(d) != "A Film (2010).mkv" for d in dests)
+
+
+@pytest.mark.parametrize("name, kind, expected", [
+    ("gone.with.the.wind.1939.1080p.mkv", "movies", "Gone with the Wind (1939).mkv"),
+    ("Gone With the Wind (1939).mkv", "movies", "Gone with the Wind (1939).mkv"),
+    ("back.to.the.future.1985.mkv", "movies", "Back to the Future (1985).mkv"),
+    ("the.man.from.uncle.2015.mkv", "movies", "The Man from Uncle (2015).mkv"),
+    ("a.quiet.place.part.ii.2020.mkv", "movies", "A Quiet Place Part II (2020).mkv"),
+    ("spider-man.no.way.home.2021.mkv", "movies", "Spider-Man No Way Home (2021).mkv"),
+    ("up.2009.mkv", "movies", "Up (2009).mkv"),
+    ("2001.a.space.odyssey.1968.mkv", "movies", "2001 A Space Odyssey (1968).mkv"),
+    ("Ocean's Eleven (2001).mkv", "movies", "Ocean's Eleven (2001).mkv"),
+    ("what.we.do.in.the.shadows.s01e03.manhattan.night.club.mkv", "tv",
+     "What We Do in the Shadows - S01E03 - Manhattan Night Club.mkv"),
+    ("law.and.order.svu.s12e01.locum.mkv", "tv", "Law and Order SVU - S12E01 - Locum.mkv"),
+    ("The.Office.US.S02E01.The.Dundies.mkv", "tv", "The Office US - S02E01 - The Dundies.mkv"),
+    ("Grey's.Anatomy.S01E01.A.Hard.Day's.Night.mkv", "tv", "Grey's Anatomy - S01E01 - A Hard Day's Night.mkv"),
+])
+def test_title_case_chicago(name, kind, expected):
+    assert plex_name(name, kind) == expected

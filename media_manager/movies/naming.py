@@ -29,6 +29,49 @@ _EPISODE = re.compile(r"^(?P<show>.*?)[\s._-]*(?:[Ss](?P<s>\d{1,2})[\s._-]*[Ee](
                       r"(?:[\s._-]*-?[Ee]\d{1,3})*|(?P<s2>\d{1,2})[xX](?P<e2>\d{2,3}))(?P<rest>.*)$")
 
 
+# ------------------------------------------------------------------ Title Case (Chicago style, the user's choice)
+# Lowercase unless first or last (or first after " - "): articles, and/but/or/nor/for/so/yet, and every preposition.
+_SMALL = set("""a an the and but or nor for so yet as at by from in into of off on onto out over per to up upon
+via with within without through about between against among around before after under until versus vs v
+like near past than toward towards across along behind below beneath beside besides beyond during except
+inside outside since throughout underneath""".split())
+# Written in capitals (when the name gives no capitals of its own): Roman numerals and common abbreviations.
+_UPPER = set("""ii iii iv vi vii viii ix xi xii xiii xiv xv xvi xvii xviii xix xx
+us usa uk svu ncis fbi cia csi tv nyc la dc ufo uss ai""".split())
+
+
+def _cap(word: str) -> str:
+    """"spider-man" -> "Spider-Man", "ocean's" -> "Ocean's"."""
+    return "-".join(p[:1].upper() + p[1:].lower() for p in word.split("-"))
+
+
+def title_case(text: str, mixed: bool | None = None) -> str:
+    """Chicago-style Title Case: "gone with the wind" -> "Gone with the Wind". Where the name has its own capitals,
+    words in capitals (SVU, WALL·E) and words with a capital inside (McDonald, iCarly) are kept as they are."""
+    if mixed is None:  # (whether the original name has capitals of its own: then its words in capitals are kept)
+        mixed = any(c.isupper() for c in text) and any(c.islower() for c in text)
+    out = []
+    for segment in text.split(" - "):
+        words = segment.split(" ")
+        done = []
+        for i, word in enumerate(words):
+            core = word.strip("()[]\"'")
+            low = core.lower()
+            if not core or not any(c.isalpha() for c in core) or re.fullmatch(r"[Ss]\d+[Ee]\d+.*", core):
+                done.append(word)  # (2019), 1917, S01E02
+            elif mixed and len(core) > 1 and (core.isupper() or any(c.isupper() for c in core[1:])):
+                done.append(word)  # SVU, WALL·E, McDonald, iCarly: as written
+            elif low in _UPPER:
+                done.append(word.replace(core, core.upper()))
+            elif 0 < i < len(words) - 1 and low in _SMALL and any(c.isalpha() for c in words[i - 1]):
+                # (after a number, as in "2001 A Space Odyssey", it starts the rest of the title: capital)
+                done.append(word.replace(core, low))
+            else:
+                done.append(word.replace(core, _cap(core)))
+        out.append(" ".join(done))
+    return " - ".join(out)
+
+
 def is_video(path: str | Path) -> bool:
     return Path(path).suffix.lower() in VIDEO_EXTENSIONS
 
@@ -52,12 +95,13 @@ def episode_name(filename: str) -> str | None:
         return None
     season = int(m.group("s") or m.group("s2"))
     episode = int(m.group("e") or m.group("e2"))
-    show = _words(m.group("show") or "")
+    mixed = _has_own_capitals(stem)
+    show = title_case(_words(m.group("show") or ""), mixed)
     show = re.sub(r"\s*\(?\b(19|20)\d{2}\b\)?$", lambda y: f" ({y.group(0).strip(' ()')})", show).strip()
     if not show:
         return None
     title = _words(m.group("rest") or "")
-    title = re.sub(r"^\s*-\s*", "", title)
+    title = title_case(re.sub(r"^\s*-\s*", "", title), mixed)
     name = f"{show} - S{season:02d}E{episode:02d}"
     return f"{name} - {title}{ext}" if title else f"{name}{ext}"
 
@@ -66,7 +110,19 @@ def plex_name(filename: str, kind: str) -> str | None:
     """The Plex-style name for a file in a Movies ("movies") or TV ("tv") folder; None = keep the name."""
     if kind == "tv":
         return episode_name(filename)
-    return movie_name(filename) if not episode_name(filename) else None
+    if episode_name(filename):
+        return None
+    name = movie_name(filename)
+    if name is None:
+        return None
+    m = re.match(r"^(?P<title>.*?)(?P<rest> \(\d{4}\).*)$", name)
+    mixed = _has_own_capitals(os.path.splitext(filename)[0])
+    return title_case(m.group("title"), mixed) + m.group("rest") if m else name
+
+
+def _has_own_capitals(stem: str) -> bool:
+    """Whether a name was written with capitals of its own (not all small, not all capitals)."""
+    return any(c.isupper() for c in stem) and any(c.islower() for c in stem)
 
 
 def companions(path: str) -> list[str]:

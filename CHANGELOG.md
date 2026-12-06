@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.23
+
+- Movies & TV › Rename for Plex writes titles in Title Case, Chicago style (as the titles Plex shows):
+  "gone.with.the.wind.1939" -> "Gone with the Wind (1939)"; articles, and/but/or and prepositions stay small
+  unless first or last. Roman numerals and abbreviations (II, IV, US, SVU, NCIS, FBI…) in capitals; words the
+  name already has in capitals (SVU, WALL·E) or with a capital inside (McDonald) are kept. Its preview shows the
+  new names before anything is renamed.
+
 ## 0.7.22
 
 - Saved places (Details › Location) sync with the phone (Android 0.1.45), like keyword sets: a place added or
