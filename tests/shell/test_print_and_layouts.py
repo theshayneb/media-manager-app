@@ -110,11 +110,14 @@ def test_print_size_in_the_edit_view(tmp_path):
     assert view.printing and view.print_bar.isVisibleTo(view) and not view.crop_bar.isVisibleTo(view)
     box = view.cropper.box
     assert abs(box.width() / box.height() - print_size.BY_NAME["3x4"].ratio(True)) < 0.01
+    w, h = view.cropper.full_size
+    assert abs(box.height() - h) < 0.01 and abs(box.center().x() - w / 2) < 0.01  # as big as it goes (tall on wide)
     assert [b.text() for b in view.size_buttons.values()] == ["3x4 (tall)", "6x4 (wide)", "3x8 (tall)", "6x8 (tall)"]
     view.size_buttons["6x4"].click()  # 6x4 (wide)
     view.print_border.setChecked(False)
     box = view.cropper.box
     assert abs(box.width() / box.height() - 3520 / 2340) < 0.01
+    assert abs(box.width() - w) < 0.01 or abs(box.height() - h) < 0.01  # biggest again for the new shape
     assert "3520 × 2340 px" in view.print_info.text()
     view.apply_print()
     assert asked and asked[0][2:] == ("6x4", False, "") and not view.printing

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.27
+
+- Edit › Print size: the crop box starts as big as the chosen shape allows (touching two sides of the photo,
+  centred), and again when you pick another size, so you only ever make it smaller.
+
 ## 0.7.26
 
 - Photos: right-click a video › "QR code for print…": a 2 × 2 in square at 600 DPI with Print size's white border,

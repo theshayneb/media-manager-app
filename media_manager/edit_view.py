@@ -635,6 +635,20 @@ class EditView(QWidget):
                                 + (f" (photo {w} × {h} + border)" if border else ""))
         if self.printing:
             self.cropper.set_ratio(size.ratio(border))
+            self._biggest_box(size.ratio(border))
+
+    def _biggest_box(self, ratio: float) -> None:
+        """Print size starts as big as the shape allows (touching two sides of the photo, centred), so the box only
+        ever needs making smaller (the user's request)."""
+        w, h = self.cropper.full_size
+        if not w or not h or ratio <= 0:
+            return
+        bw, bh = w, w / ratio
+        if bh > h:
+            bh, bw = h, h * ratio
+        self.cropper.box = QRectF((w - bw) / 2, (h - bh) / 2, bw, bh)
+        self.cropper.changed.emit()
+        self.cropper.update()
 
     def start_print(self) -> None:
         if not self.crop_btn.isEnabled() or self.cropping:
