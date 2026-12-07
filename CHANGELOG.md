@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.35
+
+- Details › Labels: the "None" button (removes all labels) shows a line eraser instead of the tiny ⊘.
+
 ## 0.7.34
 
 - Top bars: smaller icons (16 px), closer together.

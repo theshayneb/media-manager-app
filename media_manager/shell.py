@@ -29,7 +29,7 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, scrub, trim
+from . import __version__, bars, icons, scrub, trim
 from .movies import watch
 from .movies.window import KINDS, MoviesWindow
 from .settings import MediaSettings
@@ -256,6 +256,11 @@ class MediaWindow(QMainWindow):
         move = QPushButton("Move to…")
         move.setToolTip("Move the selected photos to another folder (Ctrl+M)")
         move.clicked.connect(lambda: self.photos.move_selected())
+        # Labels' "None" (remove all labels): a line eraser instead of the tiny ⊘ (the user's request)
+        clear = self.photos.sidebar.labels.clear
+        clear.setText("")
+        icons.put(clear, "eraser", 15)
+        clear.setToolTip(clear.toolTip() or "None: remove all labels (color, star and bookmark)")
         sidebar = self.photos.sidebar.layout()
         sidebar.insertSpacing(sidebar.count() - 1, 8)
         sidebar.insertWidget(sidebar.count() - 1, move)
@@ -648,7 +653,6 @@ class MediaWindow(QMainWindow):
         QTimer.singleShot(3000, self.check_new_videos)
         self._start_people()
         # New files show up by themselves (no F5), in every section
-        from . import icons
         from .autorefresh import AutoRefresh
 
         self.autorefresh = AutoRefresh(self)
