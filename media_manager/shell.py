@@ -865,6 +865,7 @@ class MediaWindow(QMainWindow):
         if {k: len(v) for k, v in self.new_videos.items()} != before:
             self.fill()
         if news and self.tray.isVisible():
+            self.tray_note = "videos"  # which note a click is about (the updater shows one too)
             self.tray.showMessage("New videos", "\n".join(news), QSystemTrayIcon.MessageIcon.Information, 10_000)
 
     def _videos_seen(self, folder: str, current: list) -> None:
@@ -875,6 +876,8 @@ class MediaWindow(QMainWindow):
 
     def _open_new_videos(self) -> None:
         """The "New videos" note was clicked: show the (first) folder with new videos."""
+        if self.tray_note != "videos":
+            return
         self.show_from_tray()
         folder = next(iter(self.new_videos), None)
         item = self._item("movies", "movie:" + folder) if folder else None
@@ -903,8 +906,12 @@ class MediaWindow(QMainWindow):
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self._tray_clicked)
         self._was_maximized = False
+        self.tray_note = ""  # the last note shown by the clock: "videos" or "update"
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray.show()
+        from . import updater
+
+        self.updater = updater.Updater(self)  # in-app updates (only in the installed app)
 
     def quit_app(self) -> None:
         """Quit, also while hidden in the tray (closing a hidden window doesn't end the app by itself)."""

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.40
+
+- Updates itself: a little after it starts (and once a day) it checks for a newer version; if there is one, a note
+  pops up by the clock. Click it (or "Update to …" in the tray icon's menu) and it downloads the new version, closes,
+  and starts again. "Check for updates" in the tray menu checks right away. This is the last version to install by hand.
+
 ## 0.7.39
 
 - People: "✕ No to all shown", beside "✓ Yes to all shown".

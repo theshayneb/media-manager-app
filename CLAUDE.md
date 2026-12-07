@@ -78,6 +78,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   top bar's QR code button `photos.qr_action`, on for one selected video: no right-click needed, the user's request).
 - `autorefresh.py`: new files show without F5 (watcher + every 30 s; Photos' own sync_folder, Music/Movies reload only
   when the file list changed, Music not while editing). Photos' `PhotoModel.load_folder` keeps unchanged files' Items.
+- `updater.py`: in-app updates (the user's choice: automatic, with a note). Frozen app only: 15 s after start + daily,
+  GitHub releases/latest → tray note (`shell.tray_note` says which note a click is about) + tray "Update to X"; the zip is
+  unpacked to %TEMP% and `update.ps1` waits for this PID, robocopies over the install folder, restarts.
 - `icons.py`: the line icons (the phone's drawings, SVG paths drawn in the theme's text colour, redrawn on a theme
   change; `put`, `Watcher`: right-click menus get icons by item name, `MENU_ICONS`). Bars (user's "Option B"): own actions
   icon + word, shared ones icon only (`bars.label_as`/`line_icons`); FolderButton = folder icon ▾, path on hover + atop its menu.
