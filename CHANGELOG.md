@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.36
+
+- Photos: the View drop-down moved into the ⚙ Settings menu (at the top, as "View ▸").
+
 ## 0.7.35
 
 - Details › Labels: the "None" button (removes all labels) shows a line eraser instead of the tiny ⊘.

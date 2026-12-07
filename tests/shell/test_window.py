@@ -228,6 +228,10 @@ def test_top_bars_share_one_layout(tmp_path):
     assert win.music.delete_action.text() == "🗑 Delete"  # menus keep the full name
     assert photos.index("Print") < photos.index("QR code") < photos.index("Steam")
     assert not win.photos.qr_action.isEnabled()  # until one video is selected
+    gear_menus = [b.menu() for b in win.photos.findChildren(QToolButton) if b.menu() is not None
+                  and b.toolTip().startswith("Settings")]
+    assert "View ▾" not in photos and any(a.menu() is not None and a.text() == "View"
+                                          for m in gear_menus for a in m.actions())  # View is in ⚙ (user)
     assert win.photos.menuBar().isHidden()
     assert win._item("photos", "browse") is None
     win.close()

@@ -339,12 +339,15 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         for a in _all_actions(m):
             photos.addAction(a)  # shortcuts keep working with the menu row hidden
     photos.menuBar().hide()
-    view_btn = menu_button("▦ View ▾", menus["View"], "Thumbnails, grouping, panels and theme") \
-        if "View" in menus else None
-    gear = menu_button(GEAR, menus["Tools"], "Settings: Steam and video imports", "settings") \
+    gear = menu_button(GEAR, menus["Tools"], "Settings: view, Steam and video imports", "settings") \
         if "Tools" in menus else None
-    if view_btn is not None:
-        view_btn.setText("View ▾")
+    if gear is not None and "View" in menus:  # View's choices live in ⚙ (the user's request), at the top
+        tools = menus["Tools"]
+        view = menus["View"]
+        view.setTitle("View")
+        first = tools.actions()[0] if tools.actions() else None
+        tools.insertMenu(first, view)
+        tools.insertSeparator(first)
 
     folder_menu = QMenu(photos)
     folder_menu.aboutToShow.connect(lambda: _fill_photo_folder_menu(photos, folder_menu, up))
@@ -426,7 +429,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     items = [texts.get("View"), texts.get("Convert"), edit, sheet, qr, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo, label("Group:"), photos.group_combo, photos.filter_btn,
-             size, slider, large, spacer(), folder, photos.fav_action, view_btn, refresh, gear]
+             size, slider, large, spacer(), folder, photos.fav_action, refresh, gear]
     rearrange(photos, bar, [i for i in items if i is not None])
     return folder, search
 
