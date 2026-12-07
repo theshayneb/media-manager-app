@@ -45,6 +45,19 @@ def _hint(text: str) -> QLabel:
     return label
 
 
+def _hide_when_empty(label: QLabel) -> QLabel:
+    """Media Manager (the user's request): an empty line takes no room in the Details panel."""
+    set_text = label.setText
+
+    def shown(text: str) -> None:
+        set_text(text)
+        label.setVisible(bool(text))
+
+    label.setText = shown  # type: ignore[method-assign]
+    label.setVisible(bool(label.text()))
+    return label
+
+
 def _repolish(widget: QWidget) -> None:
     widget.style().unpolish(widget)
     widget.style().polish(widget)
@@ -79,6 +92,8 @@ class InfoPanel(QWidget):
         self.name.setWordWrap(True)
         self.name.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.details = _hint("")
+        _hide_when_empty(self.name)
+        _hide_when_empty(self.details)
         layout.addWidget(self.preview)
         layout.addWidget(self.name)
         layout.addWidget(self.details)
@@ -244,7 +259,7 @@ class DatePanel(QWidget):
         row.addWidget(self.edit, 1)
         row.addWidget(self.apply_btn)
         layout.addLayout(row)
-        self.parsed = _hint("")
+        self.parsed = _hide_when_empty(_hint(""))
         layout.addWidget(self.parsed)
 
         self.file_dates = QCheckBox("Also set Windows dates")
@@ -470,7 +485,7 @@ class RenamePanel(QWidget):
         self.preview.setColumnWidth(0, 120)
         self.preview.setFixedHeight(60)
         layout.addWidget(self.preview)
-        self.example = _hint("")
+        self.example = _hide_when_empty(_hint(""))
         layout.addWidget(self.example)
         self.button = QPushButton("Rename")
         self.button.clicked.connect(self.apply)

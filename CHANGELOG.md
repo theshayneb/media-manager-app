@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.33
+
+- Details: no more empty gaps under Preview, under Date taken's Set row, or in Rename. Those lines only take room
+  while they say something.
+
 ## 0.7.32
 
 - Details: the section headings (Labels, Keywords, Date taken, Location, Rename) are a little smaller.
