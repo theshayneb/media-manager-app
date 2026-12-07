@@ -185,31 +185,46 @@ def _bar_texts(part):
 
 
 def test_top_bars_share_one_layout(tmp_path):
-    """Option A order, Option C icons: shared buttons are icons (named on hover), the rest are words."""
-    from PySide6.QtWidgets import QToolBar
+    """Option A order, line icons ("Option B"): shared buttons are icons only (named on hover), a section's own
+    actions icon + word, the folder button a folder icon ▾ with the whole path on hover and atop its menu."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QToolBar, QToolButton
+
+    from media_manager.bars import FolderButton
 
     QApplication.instance() or QApplication([])
     from media_manager.app import build_window
 
     _music_folders(tmp_path)
     win = build_window()
-    names = {"✏️": "Rename", "➡️": "Move to", "🗑": "Delete", "📁": "Show in Explorer", "⟳": "Refresh"}
+    shared = ["Rename", "Move to", "Delete", "Show in Explorer", "Refresh"]
     for part in (win.music, win.photos, win.movies):
-        texts = _bar_texts(part)
-        shared = [t for t in texts if t in names]
-        assert shared == list(names), texts
-        assert texts[-1] == "⚙" and any(t.startswith("📂") for t in texts), texts
         bar = next(b for b in part.findChildren(QToolBar) if not b.isHidden())
+        icon_only, words = [], []
         for a in bar.actions():
             w = bar.widgetForAction(a)
-            if w is not None and hasattr(w, "text") and w.text() in names:
-                assert w.toolTip().startswith(names[w.text()]), (w.text(), w.toolTip())
-        # no icons in front of words (Keep, Play, Convert…)
-        assert not any(t[0] in "✔▶🗑▦☰" and len(t) > 2 for t in texts), texts
+            if not isinstance(w, QToolButton) or isinstance(w, FolderButton):
+                continue
+            assert not w.icon().isNull() or w.menu() is not None, w.text()
+            if w.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly and not w.icon().isNull():
+                icon_only.append(w.toolTip())
+            else:
+                words.append(w.text())
+        found = [n for t in icon_only for n in shared if t.startswith((n + ":", n + " "))]
+        assert found == shared, icon_only
+        assert not any(t[:1] in "✔▶🗑▦☰👤📂⚙⟳" for t in words), words
+        folder = next(w for w in part.findChildren(FolderButton))
+        assert folder.text() == "▾" and not folder.icon().isNull()
+        folder.set_path(str(tmp_path))
+        assert folder.toolTip() == str(tmp_path)
+        folder.menu().aboutToShow.emit()
+        assert folder.menu().actions()[0] is folder.header and folder.header_label.text() == str(tmp_path)
     music = _bar_texts(win.music)
-    assert "Convert" in music and "Keep" in music and "Convert to MP3" not in music
-    assert music.index("Keep") < music.index("✏️") < music.index("📁") < music.index("⟳")
-    assert "Play" in _bar_texts(win.movies)
+    assert "Convert" in music and "Keep" in music and "Volume" in music and "Convert to MP3" not in music
+    assert music.index("Keep") < music.index("Rename") < music.index("Show in Explorer") < music.index("Refresh")
+    assert "Play" in _bar_texts(win.movies) and "Rename for Plex" in _bar_texts(win.movies)
+    photos = _bar_texts(win.photos)
+    assert photos.index("View") < photos.index("Edit") < photos.index("Print") < photos.index("Open")
     assert win.music.delete_action.text() == "🗑 Delete"  # menus keep the full name
     assert win.photos.menuBar().isHidden()
     assert win._item("photos", "browse") is None
@@ -370,7 +385,7 @@ def test_steam_import_kept_this_week_and_flat_bars(tmp_path):
     _music_folders(tmp_path)
     win = build_window()
     photos = _bar_texts(win.photos)
-    assert photos.index("Convert") < photos.index("Steam import") < photos.index("Open")
+    assert photos.index("Convert") < photos.index("Steam") < photos.index("Open")
     texts = [w.text() for w in win.music.checkup.findChildren(QLabel)]
     assert not any("KEPT THIS WEEK" in t or "Songs kept" in t for t in texts)
     for part in (win.music, win.photos, win.movies):
@@ -396,7 +411,7 @@ def test_edit_button_window_tray_and_quiet_steam(tmp_path, monkeypatch):
     _music_folders(tmp_path)
     win = build_window()
     photos = _bar_texts(win.photos)
-    assert photos.index("Convert") < photos.index("Edit") < photos.index("Steam import")
+    assert photos.index("Convert") < photos.index("Edit") < photos.index("Steam")
     from PySide6.QtGui import QAction
 
     edit = next(a for a in win.photos.findChildren(QAction) if a.iconText() == "Edit")

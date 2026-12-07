@@ -212,7 +212,7 @@ class MoviesWindow(QMainWindow):
     def _build_toolbar(self) -> None:
         bar = QToolBar("Movies")
         bar.setMovable(False)
-        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(bar)
 
         def act(text: str, slot, keys: str | None = None, tip: str = "") -> QAction:  # type: ignore[no-untyped-def]
@@ -226,10 +226,11 @@ class MoviesWindow(QMainWindow):
             bar.addAction(a)
             return a
 
-        from ..bars import GEAR, FolderButton, flatten, label_as, menu_button, shared_icons
+        from .. import icons
+        from ..bars import GEAR, FolderButton, label_as, line_icons, menu_button, shared_icons
 
         play = act("Play", self.play_selected, "Return")
-        act("Rename for Plex", self.rename_plex, None,
+        plex = act("Rename for Plex", self.rename_plex, None,
             "“Title (Year)” for movies, “Show - S01E02 - Title” for episodes")
         bar.addSeparator()
         rename = act("Rename", self.rename_one, "F2", "Rename one video")
@@ -255,12 +256,14 @@ class MoviesWindow(QMainWindow):
         bar.addWidget(self.where)
         refresh = act("Refresh", self.reload, "F5")
         shared_icons(rename, move, delete, explorer, refresh)
-        label_as(play, "Play")
+        label_as(play, "Play", "play")
+        label_as(plex, "Rename for Plex", "plex")
+        icons.search_box(self.search)
         gear_menu = QMenu(self)
         gear_menu.addAction("Remove this folder from the Folders list",
                             lambda: self.remove_folder(self.entry.get("path", "")) if self.entry else None)
-        bar.addWidget(menu_button(GEAR, gear_menu, "Settings: folder options"))
-        flatten(bar)
+        bar.addWidget(menu_button(GEAR, gear_menu, "Settings: folder options", "settings"))
+        line_icons(bar)
 
     # ------------------------------------------------------------ folders
     def add_folder(self, kind: str) -> None:

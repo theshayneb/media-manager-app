@@ -76,6 +76,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items).
 - `autorefresh.py`: new files show without F5 (watcher + every 30 s; Photos' own sync_folder, Music/Movies reload only
   when the file list changed, Music not while editing). Photos' `PhotoModel.load_folder` keeps unchanged files' Items.
+- `icons.py`: the line icons (the phone's drawings, SVG paths drawn in the theme's text colour, redrawn on a theme
+  change; `put`, `Watcher`: right-click menus get icons by item name, `MENU_ICONS`). Bars (user's "Option B"): own actions
+  icon + word, shared ones icon only (`bars.label_as`/`line_icons`); FolderButton = folder icon ▾, path on hover + atop its menu.
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

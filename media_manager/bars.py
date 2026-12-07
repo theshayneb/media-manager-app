@@ -1,7 +1,11 @@
 """The top bars, laid out the same way in every section (the user's "Option A"):
 
     [section's own buttons] | Rename · Move to · Delete · Show in Explorer | Search [filters]
-                                                        ... 📂 folder ▾ [view ▾] ⟳ Refresh ⚙ ▾
+                                                        ... folder ▾ [view ▾] Refresh ⚙ ▾
+
+Line icons (the user's "Option B", icons.py): a section's own actions are icon + word, the shared ones
+(Rename, Move to, Delete, Show in Explorer, Refresh) icon only; menus are words with ▾. The folder button is a
+folder icon + ▾: the whole path is on hover and at the top of its menu.
 
 Photos and Music keep their own buttons, search boxes and shortcuts: they are only put in this order
 (and a few are added). Movies & TV builds its bar this way itself.
@@ -15,6 +19,7 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QFileDialog,
     QInputDialog,
     QLabel,
@@ -27,25 +32,35 @@ from PySide6.QtWidgets import (
     QToolBar,
     QToolButton,
     QWidget,
+    QWidgetAction,
 )
 
-GEAR = "⚙"
-# The user's "Option C": the buttons every section shares are small icons (their names show on hover);
-# each section's own buttons are words without icons.
-ICONS = {"Rename": "✏️", "Move to": "➡️", "Delete": "🗑", "Show in Explorer": "📁", "Refresh": "⟳", "Settings": "⚙"}
+from . import icons
+
+GEAR = "▾"  # after the settings icon
+# The buttons every section shares: icons only (their names show on hover).
+ICONS = {"Rename": "rename", "Move to": "move", "Delete": "delete", "Show in Explorer": "folder",
+         "Refresh": "refresh"}
 
 
-def label_as(item, name: str, icon: str | None = None) -> None:  # type: ignore[no-untyped-def]
-    """Show a toolbar action/button as icon (or plain name), keeping its menu text and a tooltip that names it.
-    For an action only its icon text changes, so menus using the same action still show its full name."""
-    shown = icon or name
+def label_as(item, name: str, icon: str | None = None, word: str | None = None) -> None:  # type: ignore[no-untyped-def]
+    """A toolbar action/button: its line icon and word (word "" = icon only), keeping its menu text and a
+    tooltip that names it. For an action only its icon text changes, so menus using the same action still
+    show its full name."""
+    shown = name if word is None else word
     tip = item.toolTip() or ""
     if not tip.casefold().startswith(name.casefold()):
         tip = f"{name}: {tip}" if tip and tip != item.text() else name
+    if icon:
+        icons.put(item, icon)
     if isinstance(item, QAction):
-        item.setIconText(shown)
+        item.setIconText(shown or name)
+        item.setProperty("mm_icon_only", shown == "")
     else:
         item.setText(shown)
+        if isinstance(item, QToolButton):
+            item.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if shown == "" else
+                                    Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     item.setToolTip(tip)
 
 
@@ -53,30 +68,53 @@ def shared_icons(rename, move, delete, explorer, refresh) -> None:  # type: igno
     for item, name in ((rename, "Rename"), (move, "Move to"), (delete, "Delete"), (explorer, "Show in Explorer"),
                        (refresh, "Refresh")):
         if item is not None:
-            label_as(item, name, ICONS[name])
+            label_as(item, name, ICONS[name], "")
 
 
 class FolderButton(QToolButton):
-    """"📂 <folder> ▾": the folder being shown; its menu opens, adds or shows folders."""
+    """Folder icon ▾: the folder being shown (its whole path on hover and at the top of the menu); its menu
+    opens, adds or shows folders."""
 
     def __init__(self, menu: QMenu, parent: QWidget | None = None):
         super().__init__(parent)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        icons.put(self, "folder")
+        self.setText("▾")
         self.setMenu(menu)
+        self.header = QWidgetAction(self)
+        self.header_label = QLabel()
+        self.header_label.setContentsMargins(10, 5, 10, 5)
+        self.header_label.setStyleSheet("font-weight: bold;")
+        self.header_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.header.setDefaultWidget(self.header_label)
+        self.header_line = QAction(self)
+        self.header_line.setSeparator(True)
+        menu.aboutToShow.connect(self._put_header)  # after the menu's own filling (connected before this)
         self.path = ""
         self.set_path("")
 
     def set_path(self, path: str) -> None:
         self.path = path
-        name = path or "No folder"
-        shown = self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, 170)
-        self.setText(f"📂 {shown} ▾")
         self.setToolTip(path or "Choose a folder")
+        self.header_label.setText(path or "No folder")
+
+    def _put_header(self) -> None:
+        menu = self.menu()
+        for a in (self.header, self.header_line):
+            if a in menu.actions():
+                menu.removeAction(a)
+        first = menu.actions()[0] if menu.actions() else None
+        menu.insertAction(first, self.header)
+        menu.insertAction(first, self.header_line)
 
 
-def menu_button(text: str, menu: QMenu, tip: str = "") -> QToolButton:
+def menu_button(text: str, menu: QMenu, tip: str = "", icon: str | None = None) -> QToolButton:
     b = QToolButton()
+    if icon:
+        icons.put(b, icon)
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     b.setText(text)
     b.setToolTip(tip)
     b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -127,6 +165,16 @@ def rearrange(window: QMainWindow, bar: QToolBar, items: list) -> None:
     for a in old:
         if id(a) not in used and not a.isSeparator() and id(a) not in widget_actions:
             window.addAction(a)  # keeps its shortcut
+    line_icons(bar)
+
+
+def line_icons(bar: QToolBar) -> None:
+    """Icon + word for the bar's actions; icon only for those label_as made icon-only."""
+    bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    for a in bar.actions():
+        w = bar.widgetForAction(a)
+        if a.property("mm_icon_only") and isinstance(w, QAbstractButton) and hasattr(w, "setToolButtonStyle"):
+            w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
     flatten(bar)
 
 
@@ -176,10 +224,12 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     if settings is not None:
         settings.setText("Settings…")
         gear_menu.addAction(settings)
-    gear = menu_button(GEAR, gear_menu, "Settings")
+    gear = menu_button(GEAR, gear_menu, "Settings", "settings")
 
-    label_as(music.keep_action, "Keep")
-    label_as(music.convert_action, "Convert")
+    label_as(music.keep_action, "Keep", "keep")
+    label_as(music.convert_action, "Convert", "convert")
+    label_as(music.gain_action, "Measure volume", "gain", "Volume")
+    icons.search_box(music.search)
     shared_icons(rename, move_btn, music.delete_action, explorer, refresh)
     layout_set_text = music.layout_btn.setText
     music.layout_btn.setText = lambda text: layout_set_text(text.lstrip("▦☰ "))  # words only
@@ -288,7 +338,8 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     photos.menuBar().hide()
     view_btn = menu_button("▦ View ▾", menus["View"], "Thumbnails, grouping, panels and theme") \
         if "View" in menus else None
-    gear = menu_button(GEAR, menus["Tools"], "Settings: Steam and video imports") if "Tools" in menus else None
+    gear = menu_button(GEAR, menus["Tools"], "Settings: Steam and video imports", "settings") \
+        if "Tools" in menus else None
     if view_btn is not None:
         view_btn.setText("View ▾")
 
@@ -324,18 +375,43 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     search.setMinimumWidth(120)
     _add_photo_search(photos, search)
 
+    icons.search_box(search)
     shared_icons(rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), refresh)
-    people = QAction("👤 People", photos)  # face suggestions (the shell sets open_people and the count)
+    people = QAction("People", photos)  # face suggestions (the shell sets open_people and the count)
     people.setToolTip("People: photos that look like someone you tag, for you to say yes or no")
     people.triggered.connect(lambda: getattr(photos, "open_people", lambda: None)())
     photos.people_action = people
     steam = texts.get("Steam import…")
     if steam is not None:
-        label_as(steam, "Steam import")  # its button, between Convert and Open (the user's request)
+        label_as(steam, "Steam import", "import", "Steam")  # its button, between Convert and Open (the user's request)
+    for action, name, icon, word in ((texts.get("View"), "View", "view", None),
+                                     (texts.get("Convert"), "Convert", "convert", None), (edit, "Edit", "edit", None),
+                                     (sheet, "Print sheet", "print", "Print"), (people, "People", "people", None),
+                                     (texts.get("Open"), "Open", "open", None)):
+        if action is not None:
+            label_as(action, name, icon, word)
+    fav = photos.fav_action  # ☆/★ → a line star, filled when this folder is in the Folders list
+    label_as(fav, "Folders list", "star", "")
+
+    def fav_icon() -> None:
+        name = "star_on" if "★" in fav.text() else "star"
+        if fav.property("mm_star") != name:
+            fav.setProperty("mm_star", name)
+            icons.put(fav, name)
+
+    fav.changed.connect(fav_icon)
+    fav_icon()
+    size, large = label("Size:"), None
+    if size is not None and slider is not None:
+        size.setToolTip("Thumbnail size")
+        icons.put(size, "small", 14)
+        large = QLabel()
+        large.setToolTip("Thumbnail size")
+        icons.put(large, "large", 18)
     items = [texts.get("View"), texts.get("Convert"), edit, sheet, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo, label("Group:"), photos.group_combo, photos.filter_btn,
-             label("Size:"), slider, spacer(), folder, photos.fav_action, view_btn, refresh, gear]
+             size, slider, large, spacer(), folder, photos.fav_action, view_btn, refresh, gear]
     rearrange(photos, bar, [i for i in items if i is not None])
     return folder, search
 

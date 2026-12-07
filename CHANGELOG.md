@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.30
+
+- Line icons (the phone app's drawings) on every top bar, in Edit and in the right-click menus (your approved
+  mock-up, Option B). A section's own actions are an icon and a short word (View, Convert, Edit, Print, Steam, People,
+  Open; Keep, Convert, Volume; Play, Rename for Plex); Rename, Move to, Delete, Show in Explorer and Refresh are
+  icons only. Menus stay words with ▾. Hover any icon for its name and shortcut. The icons follow the theme.
+- The folder button is a folder icon with ▾: hover shows the whole folder path, and so does the top of its menu.
+- Right-click menus: the same icons as the bars instead of emoji, shortcuts on the right.
+
 ## 0.7.29
 
 - New files show up by themselves in Photos, Music and Movies & TV, no F5: the open folder is watched, and looked at

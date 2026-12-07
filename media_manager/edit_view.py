@@ -32,7 +32,7 @@ from photo_manager.core.crop import ASPECT_RATIOS, can_crop, upright_size
 from photo_manager.core.thumbs import open_image
 from photo_manager.ui.preview import CropCanvas
 
-from . import print_size
+from . import icons, print_size
 from .photo_edit import SATURATION, SAVED_AS_JPG, Adjustments, Turn, apply, auto, white_balance_at
 from .scrub import make_scrubbable
 from .zoom import Zoom, notches
@@ -224,6 +224,7 @@ class EditView(QWidget):
         sv = QVBoxLayout(sliders)
         sv.setContentsMargins(0, 0, 8, 0)
         self.pick_btn = QPushButton("Pick white")
+        icons.put(self.pick_btn, "pick")
         self.pick_btn.setCheckable(True)
         self.pick_btn.setAutoDefault(False)
         self.pick_btn.setToolTip("White balance: then click something in the photo that should be white or grey "
@@ -280,6 +281,7 @@ class EditView(QWidget):
         self.info.setStyleSheet("color: palette(placeholder-text);")
         foot.addWidget(self.info, 1)
         self.before_btn = QPushButton("Hold for Before")
+        icons.put(self.before_btn, "compare")
         self.before_btn.setToolTip("Hold to see the whole original (or hold the space bar)")
         self.before_btn.setAutoDefault(False)
         self.before_btn.pressed.connect(lambda: self._show_before(True))
@@ -302,13 +304,16 @@ class EditView(QWidget):
         top = QHBoxLayout()
         self.caption = QLabel("")
         top.addWidget(self.caption, 1)
-        self.crop_btn = QPushButton("Crop (C)")
+        self.crop_btn = QPushButton("Crop")
+        self.crop_btn.setToolTip("Crop (C)")
+        icons.put(self.crop_btn, "crop")
         self.crop_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.crop_btn.clicked.connect(self.start_crop)
         top.addWidget(self.crop_btn)
         # Flip and rotate, right of Crop: part of the edit (shown now, saved with Save).
         self.turn = Turn()
-        self.flip_btn = QPushButton("⇋ Flip ▾")
+        self.flip_btn = QPushButton("Flip ▾")
+        icons.put(self.flip_btn, "flip")
         self.flip_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         flip_menu = QMenu(self.flip_btn)
         flip_menu.addAction("Flip horizontal (H)", lambda: self.flip(False))
@@ -316,14 +321,16 @@ class EditView(QWidget):
         self.flip_btn.setMenu(flip_menu)
         self.flip_btn.setStyleSheet("QPushButton::menu-indicator { width: 0; }")
         top.addWidget(self.flip_btn)
-        self.rotate_btn = QPushButton("↻ Rotate (R)")
-        self.rotate_btn.setToolTip("Turn the photo 90° clockwise")
+        self.rotate_btn = QPushButton("Rotate")
+        self.rotate_btn.setToolTip("Turn the photo 90° clockwise (R)")
+        icons.put(self.rotate_btn, "rotate")
         self.rotate_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.rotate_btn.clicked.connect(self.rotate)
         top.addWidget(self.rotate_btn)
         # Print size: a scrapbook print copy (the user's Affinity presets + border macros).
-        self.print_btn = QPushButton("🖨 Print size (P)")
-        self.print_btn.setToolTip("Save a print copy at an exact size (600 DPI), with or without a white border")
+        self.print_btn = QPushButton("Print size")
+        self.print_btn.setToolTip("Save a print copy at an exact size (600 DPI), with or without a white border (P)")
+        icons.put(self.print_btn, "print")
         self.print_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.print_btn.clicked.connect(self.start_print)
         top.addWidget(self.print_btn)

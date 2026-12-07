@@ -648,9 +648,11 @@ class MediaWindow(QMainWindow):
         QTimer.singleShot(3000, self.check_new_videos)
         self._start_people()
         # New files show up by themselves (no F5), in every section
+        from . import icons
         from .autorefresh import AutoRefresh
 
         self.autorefresh = AutoRefresh(self)
+        icons.Watcher.start()  # line icons: right-click menus, theme changes
         # No "missing data" marks in the print folder (Print size copies, not the real photos)
         from photo_manager.ui import grid as photo_grid
 
@@ -688,7 +690,7 @@ class MediaWindow(QMainWindow):
         def show_count() -> None:
             n = self.people.waiting
             if action is not None:
-                action.setText(f"👤 People ({n:,})" if n else "👤 People")
+                action.setIconText(f"People {n:,}" if n else "People")
             status = self.people.status()
             if status:
                 self.photos.status.setText(status)

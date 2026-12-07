@@ -81,6 +81,9 @@ def self_test(out_path: str) -> int:
         from PIL import ImageCms  # Print sheet's printer profile
 
         result["icc"] = bool(ImageCms.createProfile("sRGB"))
+        from .icons import icon  # the line icons (QtSvg)
+
+        result["icons"] = not icon("delete").pixmap(20, 20).toImage().isNull()
         from .faces.engine import Engine, available  # Photos › People
 
         result["faces"] = available()
@@ -96,7 +99,7 @@ def self_test(out_path: str) -> int:
         result["icon"] = ICON.exists()
         result["ok"] = bool(ffmpeg and result["exiftool"] and result["convert_ok"] and result["heic"]
                             and result["media"] and result["icon"] and result["print"]
-                            and result["icc"] and result["faces"] and result.get("faces_run"))
+                            and result["icc"] and result["icons"] and result["faces"] and result.get("faces_run"))
     except Exception as exc:  # noqa: BLE001
         result["error"] = repr(exc)
         result["ok"] = False
