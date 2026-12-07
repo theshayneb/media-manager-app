@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.31
+
+- Photos: a QR code button in the top bar (after Print), so a video's QR print needs no right-click. It's on when
+  one video is selected.
+
 ## 0.7.30
 
 - Line icons (the phone app's drawings) on every top bar, in Edit and in the right-click menus (your approved

@@ -73,7 +73,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   scans at start + every 30 min; PeopleWindow; Tag = keyword_args via photos.write_metadata). media.face_people.
 - `qr_print.py` (a video's QR print: 1200 px = 2 × 2 in at DPI, Print size's BORDER, segno, error "q"), `onedrive.py` (the
   PC's Microsoft Graph: device-code sign-in, DPAPI-protected onedrive.dat in config_dir, `share_link` = anonymous view
-  link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items).
+  link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items, and the
+  top bar's QR code button `photos.qr_action`, on for one selected video: no right-click needed, the user's request).
 - `autorefresh.py`: new files show without F5 (watcher + every 30 s; Photos' own sync_folder, Music/Movies reload only
   when the file list changed, Music not while editing). Photos' `PhotoModel.load_folder` keeps unchanged files' Items.
 - `icons.py`: the line icons (the phone's drawings, SVG paths drawn in the theme's text colour, redrawn on a theme

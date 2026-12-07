@@ -226,6 +226,8 @@ def test_top_bars_share_one_layout(tmp_path):
     photos = _bar_texts(win.photos)
     assert photos.index("View") < photos.index("Edit") < photos.index("Print") < photos.index("Open")
     assert win.music.delete_action.text() == "🗑 Delete"  # menus keep the full name
+    assert photos.index("Print") < photos.index("QR code") < photos.index("Steam")
+    assert not win.photos.qr_action.isEnabled()  # until one video is selected
     assert win.photos.menuBar().isHidden()
     assert win._item("photos", "browse") is None
     win.close()
@@ -828,3 +830,38 @@ def test_the_app_ends_without_a_console(monkeypatch):
     monkeypatch.setattr(app_module, "ICON", app_module.Path("no-icon-here.png"))
     app_module.main(["MediaManager"])
     assert ended == [0]
+
+
+def test_qr_button_for_one_video(tmp_path):
+    """Photos' QR code button (no right-click needed): on for exactly one selected video."""
+    QApplication.instance() or QApplication([])
+    from media_manager.app import build_window
+
+    _music_folders(tmp_path)
+    pics = tmp_path / "pics"
+    pics.mkdir()
+    (pics / "v.mp4").write_bytes(b"\0" * 100)
+    from PIL import Image
+
+    Image.new("RGB", (10, 10)).save(pics / "p.jpg")
+    win = build_window()
+    win.show()
+    win.show_kind("photos")
+    _wait(lambda: False, 0.5)  # Photo Manager opens its last folder at start-up
+    photos = win.photos
+    photos.open_folder(str(pics))
+    assert _wait(lambda: len(photos.model.all_items) == 2)
+    asked = []
+    photos.make_qr = asked.append
+    grid = photos.grid
+    for row in range(photos.model.rowCount()):
+        if photos.model.item_at(row) is None:
+            continue  # a group heading
+        grid.selectionModel().clearSelection()
+        index = photos.model.index(row, 0)
+        grid.selectionModel().select(index, grid.selectionModel().SelectionFlag.Select)
+        QApplication.processEvents()
+        video = grid.selected_paths()[0]
+        assert photos.qr_action.isEnabled() == video.endswith(".mp4")
+        photos.qr_action.trigger()
+    assert [p.endswith("v.mp4") for p in asked] == [True]

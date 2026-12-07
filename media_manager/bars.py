@@ -390,6 +390,18 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
                                      (texts.get("Open"), "Open", "open", None)):
         if action is not None:
             label_as(action, name, icon, word)
+    qr = QAction("QR code for print", photos)  # also a button: no right-click needed (user)
+    qr.setToolTip("QR code for print: the selected video's OneDrive link as a 2 × 2 in print (select one video)")
+    label_as(qr, "QR code for print", "qr", "QR code")
+
+    def one_video() -> str:
+        paths = photos.grid.selected_paths()
+        return paths[0] if len(paths) == 1 and _is_video(paths[0]) else ""
+
+    qr.triggered.connect(lambda: one_video() and getattr(photos, "make_qr", lambda _p: None)(one_video()))
+    photos.grid.selectionModel().selectionChanged.connect(lambda *_: qr.setEnabled(bool(one_video())))
+    qr.setEnabled(False)
+    photos.qr_action = qr
     fav = photos.fav_action  # ☆/★ → a line star, filled when this folder is in the Folders list
     label_as(fav, "Folders list", "star", "")
 
@@ -408,7 +420,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         large = QLabel()
         large.setToolTip("Thumbnail size")
         icons.put(large, "large", 18)
-    items = [texts.get("View"), texts.get("Convert"), edit, sheet, steam, people, texts.get("Open"), "|",
+    items = [texts.get("View"), texts.get("Convert"), edit, sheet, qr, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo, label("Group:"), photos.group_combo, photos.filter_btn,
              size, slider, large, spacer(), folder, photos.fav_action, view_btn, refresh, gear]
