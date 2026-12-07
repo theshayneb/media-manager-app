@@ -211,7 +211,9 @@ class FaceCard(QFrame):
         self.answer = None if self.answer is yes else yes
         self.yes.setChecked(self.answer is True)
         self.no.setChecked(self.answer is False)
-        self.setStyleSheet("FaceCard { border: 2px solid #30a050; }" if self.answer is True else "")
+        # Yes = green, No = red (the user's request), nothing = no border
+        colour = {True: "#30a050", False: "#c9473b"}.get(self.answer)
+        self.setStyleSheet(f"FaceCard {{ border: 2px solid {colour}; }}" if colour else "")
         self.answered.emit()
 
 

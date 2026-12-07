@@ -107,6 +107,7 @@ def test_window_tags_the_yes_ones(tmp_path):
     assert win.head.text() == "Is this mom?" and len(win.cards) == 2
     win.cards[0]._set(True)
     win.cards[1]._set(False)
+    assert "#30a050" in win.cards[0].styleSheet() and "#c9473b" in win.cards[1].styleSheet()  # yes green, no red
     assert win.tag.text() == "Tag 1 photo"
     first = win.cards[0].s.path
     win._tag()

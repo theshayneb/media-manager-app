@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.38
+
+- People: a face you said No to gets a red outline, as a Yes gets a green one.
+
 ## 0.7.37
 
 - Photos: label views. Save a label as its own Folders-list entry (the folder button's menu › "Save a label as a
