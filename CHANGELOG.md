@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.39
+
+- People: "✕ No to all shown", beside "✓ Yes to all shown".
+
 ## 0.7.38
 
 - People: a face you said No to gets a red outline, as a Yes gets a green one.

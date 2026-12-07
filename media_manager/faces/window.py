@@ -253,6 +253,9 @@ class PeopleWindow(QWidget):
         self.all_yes = QPushButton("✓ Yes to all shown")
         self.all_yes.clicked.connect(self._all_yes)
         foot.addWidget(self.all_yes)
+        self.all_no = QPushButton("✕ No to all shown")
+        self.all_no.clicked.connect(self._all_no)
+        foot.addWidget(self.all_no)
         foot.addStretch(1)
         self.counts = QLabel()
         self.counts.setStyleSheet("color: #9a9ea6;")
@@ -330,11 +333,17 @@ class PeopleWindow(QWidget):
         self.tag.setText(f"Tag {yes} photo{'s' if yes != 1 else ''}" if yes else ("Save the no's" if no else "Tag"))
         self.tag.setEnabled(bool(yes or no))
         self.all_yes.setEnabled(bool(self.cards))
+        self.all_no.setEnabled(bool(self.cards))
 
     def _all_yes(self) -> None:
         for c in self.cards:
             if c.answer is not True:
                 c._set(True)
+
+    def _all_no(self) -> None:
+        for c in self.cards:
+            if c.answer is not False:
+                c._set(False)
 
     def _tag(self) -> None:
         """The yes ones get the person's keyword (as Details › Keywords adds it); every answer is remembered."""
