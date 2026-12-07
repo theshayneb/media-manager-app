@@ -705,7 +705,7 @@ def test_no_big_preview_for_photos_crop_delete_and_move_in_edit(tmp_path, monkey
     assert win.move_btn.text() == "Move to…"
     layout = photos.sidebar.layout()
     assert layout.indexOf(win.move_btn) > layout.indexOf(photos.sidebar.sections["rename"])
-    assert 'section="true"' in win.details_dock.styleSheet() and "11pt" in win.details_dock.styleSheet()
+    assert 'section="true"' in win.details_dock.styleSheet() and "10pt" in win.details_dock.styleSheet()
     win.close()
 
 

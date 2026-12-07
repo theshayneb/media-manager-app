@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.32
+
+- Details: the section headings (Labels, Keywords, Date taken, Location, Rename) are a little smaller.
+- Details › Location: no empty gap under From GPS / Clear (its note line only shows while it says something).
+
 ## 0.7.31
 
 - Photos: a QR code button in the top bar (after Print), so a video's QR print needs no right-click. It's on when

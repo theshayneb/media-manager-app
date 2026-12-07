@@ -65,7 +65,7 @@ def test_panel_shows_common_values_and_writes_for_all(monkeypatch):
     assert [p for p, _ in writes[0]] == ["a.jpg", "b.jpg"] and "-XMP-photoshop:State=New York" in writes[0][0][1]
     items[0].meta.gps = None
     panel.from_gps()
-    assert "GPS" in panel.note.text()
+    assert "GPS" in panel.note.text() and not panel.note.isHidden()
 
 
 def test_saved_places(monkeypatch):

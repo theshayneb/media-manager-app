@@ -250,8 +250,8 @@ class MediaWindow(QMainWindow):
         # Photo Manager styles its chips and label buttons on its window; the panel keeps those styles here.
         self.details_dock.setStyleSheet(
             self.photos.styleSheet()
-            # The section headings (Labels, Keywords, Date taken, Rename…) a little bigger (the user's request).
-            + '\nQToolButton[section="true"] { font-size: 11pt; padding: 6px 4px; }')
+            # The section headings (Labels, Keywords, Date taken, Rename…): 10pt (the user's request, was 11pt).
+            + '\nQToolButton[section="true"] { font-size: 10pt; padding: 3px 4px; }')
         # A "Move to…" button at the bottom of the panel, under Rename: the same as right-click → Move to….
         move = QPushButton("Move to…")
         move.setToolTip("Move the selected photos to another folder (Ctrl+M)")

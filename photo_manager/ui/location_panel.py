@@ -54,9 +54,14 @@ class LocationPanel(QWidget):
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setProperty("hint", True)
+        self.note.setVisible(False)  # only while it says something (no empty gap under the buttons)
         layout.addWidget(self.note)
         self._relay = _Relay()
         self._relay.found.connect(self._found)
+
+    def _say(self, text: str) -> None:
+        self.note.setText(text)
+        self.note.setVisible(bool(text))
 
     # -- saved places --
 
@@ -91,7 +96,7 @@ class LocationPanel(QWidget):
     def _add_place(self) -> None:
         place = {k: self.edits[k].text().strip() for k, _t in FIELDS}
         if not any(place.values()):
-            self.note.setText("Fill in the City (or State / Country) first, then ＋ saves it as a place.")
+            self._say("Fill in the City (or State / Country) first, then ＋ saves it as a place.")
             return
         if place not in self.ctl.settings.location_places:
             self.ctl.settings.location_places.append(place)
@@ -161,10 +166,10 @@ class LocationPanel(QWidget):
         with_gps = [(i.path, i.meta.gps) for i in targets if i.meta and i.meta.gps]
         no_gps = len(targets) - len(with_gps)
         if not with_gps:
-            self.note.setText("None of these has a GPS position." if targets else "")
+            self._say("None of these has a GPS position." if targets else "")
             return
         self.gps_btn.setEnabled(False)
-        self.note.setText(f"Looking up {len(with_gps)} place{'s' if len(with_gps) != 1 else ''}…")
+        self._say(f"Looking up {len(with_gps)} place{'s' if len(with_gps) != 1 else ''}…")
         relay = self._relay
 
         def work() -> None:
@@ -197,4 +202,4 @@ class LocationPanel(QWidget):
             parts.append(f"{no_gps} without a GPS position")
         if missing:
             parts.append(f"{missing} with no place found")
-        self.note.setText(problem or ", ".join(parts) + ".")
+        self._say(problem or ", ".join(parts) + ".")
