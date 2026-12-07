@@ -65,6 +65,39 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         reload()
         Sync.schedule(app())
         refreshPending()
+        checkForUpdate()
+    }
+
+    // ---------------------------------------------------------------- in-app updates
+    var update by mutableStateOf<mm.core.AppRelease?>(null)
+    var updateLater by mutableStateOf(false)  // "Later" on the note: hidden until the app is opened again
+    var updateProgress by mutableStateOf<Float?>(null)  // downloading: 0..1
+    var updateStatus by mutableStateOf("")
+
+    fun checkForUpdate(always: Boolean = false) = viewModelScope.launch {
+        if (always) updateStatus = "Checking…"
+        val found = withContext(Dispatchers.IO) { runCatching { Updates.check(app(), always) } }
+        update = found.getOrNull()
+        if (always) updateStatus = when {
+            found.isFailure -> "Couldn't reach GitHub: ${found.exceptionOrNull()?.message}"
+            update == null -> "This is the newest version"
+            else -> ""
+        }
+    }
+
+    fun installUpdate() {
+        val release = update ?: return
+        if (updateProgress != null) return
+        updateProgress = 0f
+        updateStatus = ""
+        viewModelScope.launch {
+            val apk = withContext(Dispatchers.IO) {
+                runCatching { Updates.download(app(), release) { p -> viewModelScope.launch { updateProgress = p } } }
+            }
+            updateProgress = null
+            apk.onSuccess { runCatching { Updates.install(app(), it) }.onFailure { e -> updateStatus = "Couldn't open the installer: ${e.message}" } }
+                .onFailure { updateStatus = "The download didn't work: ${it.message}" }
+        }
     }
 
     private fun app() = getApplication<Application>()

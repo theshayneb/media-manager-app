@@ -68,6 +68,7 @@ fun GridScreen(model: AppModel) {
         Column(Modifier.weight(1f)) {
             TopBar(model)
             Note(model)
+            UpdateNote(model)
             // The album's weeks, numbered as on the PC (Week 1 starts January 1).
             val groups = remember(model.photos) {
                 model.photos.groupBy {

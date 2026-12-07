@@ -34,6 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,6 +141,25 @@ fun App(model: AppModel) {
         Screen.Settings -> SettingsScreen(model)
         Screen.Compare -> CompareScreen(model)
         Screen.Video -> model.playing?.let { key(it.id) { VideoScreen(model, it) } } ?: run { model.screen = Screen.Grid }
+    }
+}
+
+/** A newer version is out (checked at start, once a day): Update downloads it and opens Android's installer. */
+@Composable
+fun UpdateNote(model: AppModel) {
+    val release = model.update ?: return
+    if (model.updateLater && model.updateProgress == null && model.updateStatus.isEmpty()) return
+    Row(Modifier.fillMaxWidth().background(Panel).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val progress = model.updateProgress
+        Text(when {
+            progress != null -> "Downloading version ${release.version}… ${(progress * 100).toInt()}%"
+            model.updateStatus.isNotEmpty() -> model.updateStatus
+            else -> "Version ${release.version} is ready"
+        }, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        if (progress == null) {
+            TextButton(onClick = { model.updateLater = true; model.updateStatus = "" }) { Text("Later", color = Color(0xFFD8DADD)) }
+            TextButton(onClick = { model.installUpdate() }) { Text("Update", fontWeight = FontWeight.Bold) }
+        }
     }
 }
 

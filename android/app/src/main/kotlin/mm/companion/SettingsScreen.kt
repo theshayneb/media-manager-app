@@ -215,6 +215,21 @@ fun SettingsScreen(model: AppModel) {
                         label = { Text("App ID") }, singleLine = true)
                 }
             }
+            Heading("Updates")
+            Card {
+                val release = model.update
+                val progress = model.updateProgress
+                Text(when {
+                    progress != null -> "Downloading version ${release?.version}… ${(progress * 100).toInt()}%"
+                    release != null -> "Version ${release.version} is ready (this is ${BuildConfig.VERSION_NAME})"
+                    else -> "Version ${BuildConfig.VERSION_NAME}"
+                }, fontWeight = FontWeight.SemiBold)
+                if (model.updateStatus.isNotEmpty()) Text(model.updateStatus, color = Dim, fontSize = 12.5.sp)
+                Text("Checked by itself once a day; Android asks you to confirm the install.", color = Dim, fontSize = 12.5.sp)
+                if (release != null) Button(onClick = { model.installUpdate() }, enabled = progress == null,
+                    modifier = Modifier.padding(top = 8.dp)) { Text("Update", fontWeight = FontWeight.Bold) }
+                else TextButton(onClick = { model.checkForUpdate(always = true) }) { Text("Check for updates", color = Color(0xFF9CC0FF)) }
+            }
             Text("Media Manager companion ${BuildConfig.VERSION_NAME}", color = Dim, fontSize = 12.sp,
                 modifier = Modifier.padding(start = 18.dp, top = 20.dp))
         }
