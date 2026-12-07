@@ -40,6 +40,7 @@ FIXED = {"photo-open", "movie-add"}  # the "＋ Add…" entries stay where they 
 NEW_COLOUR = "#f0a830"   # a Movies & TV folder with new videos in it
 WATCH_EVERY_MS = 60_000  # how often the Movies & TV folders are checked for new videos
 KEY_ROLE = Qt.ItemDataRole.UserRole + 1
+BAR_ROLE = Qt.ItemDataRole.UserRole + 7  # a label view's colour: a bar down its left side
 
 
 ORDER_MIME = "application/x-media-manager-folder"
@@ -108,6 +109,14 @@ class FolderList(QListWidget):
 
     def paintEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         super().paintEvent(event)
+        bars = [(self.visualItemRect(self.item(r)), self.item(r).data(BAR_ROLE)) for r in range(self.count())
+                if self.item(r).data(BAR_ROLE)]
+        if bars:  # label views: a bar in the label's colour, so they read as "label folders"
+            p = QPainter(self.viewport())
+            for rect, colour in bars:
+                if rect.intersects(event.rect()):
+                    p.fillRect(rect.left() + 7, rect.top() + 4, 4, rect.height() - 8, QColor(colour))
+            p.end()
         if self._line_y is not None:
             p = QPainter(self.viewport())
             p.setPen(QPen(QColor("#4c8dff"), 3))
@@ -395,6 +404,11 @@ class MediaWindow(QMainWindow):
                 item.setData(KIND_ROLE, kind)
                 item.setData(KEY_ROLE, key)
                 item.setToolTip(tip)
+                if key.startswith(photo_views.KEY) and (view := self.photo_views.find(key)):
+                    from photo_manager.ui.grid import LABEL_COLORS
+
+                    colour = LABEL_COLORS.get(view["label"])
+                    item.setData(BAR_ROLE, colour.name() if colour else None)
                 if kind == "movies" and self.new_videos.get(key[6:]):
                     font = item.font()
                     font.setBold(True)
