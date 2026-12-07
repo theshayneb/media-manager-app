@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.34
+
+- Top bars: smaller icons (16 px), closer together.
+
 ## 0.7.33
 
 - Details: no more empty gaps under Preview, under Date taken's Set row, or in Rename. Those lines only take room

@@ -82,7 +82,7 @@ def colour() -> str:
     return QGuiApplication.palette().color(QPalette.ColorRole.WindowText).name()
 
 
-def icon(name: str, size: int = 20) -> QIcon:
+def icon(name: str, size: int = 16) -> QIcon:
     """The line icon called name, in the theme's text colour (sharp at 100–200 % scaling)."""
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{f}" stroke="{c}" '
            'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{p}</svg>').format(
@@ -104,7 +104,7 @@ def icon(name: str, size: int = 20) -> QIcon:
 _GIVEN: list[tuple[weakref.ref, str, int]] = []
 
 
-def put(item, name: str, size: int = 20) -> None:  # type: ignore[no-untyped-def]
+def put(item, name: str, size: int = 16) -> None:  # type: ignore[no-untyped-def]
     """Give an action, button or label its icon; it's drawn again when the theme changes."""
     _set(item, name, size)
     _GIVEN[:] = [g for g in _GIVEN if g[0]() is not item]

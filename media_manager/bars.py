@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -130,7 +130,9 @@ def spacer() -> QWidget:
 
 
 # Qt's style draws a light line along a toolbar's top edge, which the panel titles beside it don't have.
-FLAT_BAR = "QToolBar { border: none; border-bottom: 1px solid #737476; }"
+FLAT_BAR = ("QToolBar { border: none; border-bottom: 1px solid #737476; spacing: 1px; }"
+            # small icons, close together (the user's request)
+            " QToolBar QToolButton { padding: 2px 3px; margin: 0px; }")
 
 
 def flatten(bar: QToolBar) -> None:
@@ -171,6 +173,7 @@ def rearrange(window: QMainWindow, bar: QToolBar, items: list) -> None:
 def line_icons(bar: QToolBar) -> None:
     """Icon + word for the bar's actions; icon only for those label_as made icon-only."""
     bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    bar.setIconSize(QSize(16, 16))
     for a in bar.actions():
         w = bar.widgetForAction(a)
         if a.property("mm_icon_only") and isinstance(w, QAbstractButton) and hasattr(w, "setToolButtonStyle"):
@@ -416,10 +419,10 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     size, large = label("Size:"), None
     if size is not None and slider is not None:
         size.setToolTip("Thumbnail size")
-        icons.put(size, "small", 14)
+        icons.put(size, "small", 12)
         large = QLabel()
         large.setToolTip("Thumbnail size")
-        icons.put(large, "large", 18)
+        icons.put(large, "large", 16)
     items = [texts.get("View"), texts.get("Convert"), edit, sheet, qr, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo, label("Group:"), photos.group_combo, photos.filter_btn,
