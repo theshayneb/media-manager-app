@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.37
+
+- Photos: label views. Save a label as its own Folders-list entry (the folder button's menu › "Save a label as a
+  Folders-list entry…"), e.g. "Mini album" = the Red photos in Project Life. It shows only those photos, with its
+  own grouping, sort and Filter; the folder's own view is left as it was. Right-click the entry to rename, change
+  the label or remove it.
+- Movies & TV folders in the Folders list no longer have a 🎞/📺 icon (like every other entry; hover says which).
+
 ## 0.7.36
 
 - Photos: the View drop-down moved into the ⚙ Settings menu (at the top, as "View ▸").

@@ -82,6 +82,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   change; `put`, `Watcher`: right-click menus get icons by item name, `MENU_ICONS`). Bars (user's "Option B"): own actions
   icon + word, shared ones icon only (`bars.label_as`/`line_icons`); FolderButton = folder icon ▾, path on hover + atop its menu.
   Details › Labels' None button = the eraser icon (set by the shell).
+- `photo_views.py`: Photos' label views (user's approved mock-up): a label saved as a Folders-list entry ("view:<id>",
+  media.photo_views: folder, label, own group/sort); `PhotoViews` wraps photos.open_folder/set_group, its label test
+  is `photos.view_passes` (in bars' search filter); the folder's own Filter/group/sort come back on `leave`.
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

@@ -451,6 +451,8 @@ def _fill_photo_folder_menu(photos, menu: QMenu, up: QAction | None) -> None:  #
         fav = photos.is_favorite(folder)
         menu.addAction("Remove from the Folders list" if fav else "Add to the Folders list",
                        lambda: photos.toggle_favorite(folder))
+        if getattr(photos, "save_label_view", None) is not None:  # (photo_views)
+            menu.addAction("Save a label as a Folders-list entry…", photos.save_label_view)
         menu.addAction("Show this folder in Explorer", lambda: _explore(folder))
 
 
@@ -480,10 +482,13 @@ def _add_photo_search(photos, search: QLineEdit) -> None:  # type: ignore[no-unt
 
     def passes_with_search(item) -> bool:  # type: ignore[no-untyped-def]
         name = item.name.casefold()
-        return all(w in name for w in words()) and (not active() or passes(item))
+        view = getattr(photos, "view_passes", None)  # a label view (photo_views): only its label's photos
+        return (all(w in name for w in words()) and (view is None or view(item))
+                and (not active() or passes(item)))
 
     def apply_with_search() -> None:
-        photos._filter_active = lambda: active() or bool(words())
+        photos._filter_active = lambda: (active() or bool(words())
+                                         or getattr(photos, "view_passes", None) is not None)
         photos._passes_filter = passes_with_search
         try:
             apply()

@@ -29,7 +29,7 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, icons, scrub, trim
+from . import __version__, bars, icons, photo_views, scrub, trim
 from .movies import watch
 from .movies.window import KINDS, MoviesWindow
 from .settings import MediaSettings
@@ -215,6 +215,7 @@ class MediaWindow(QMainWindow):
         # The same top-bar layout in every section.
         self.music_folder = bars.music_bar(self.music, self)
         self.photo_folder, self.photo_search = bars.photo_bar(self.photos)
+        self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
 
         # The panels: Folders and Selected (album art + check-up) here, and Music's Tags panel moved out
         # of Music so all three can be dragged by their titles to any edge of the window.
@@ -343,12 +344,13 @@ class MediaWindow(QMainWindow):
     def entries(self) -> dict[str, list[tuple[str, str, str]]]:
         """{kind: [(key, label, tooltip)]}."""
         photos = [("fav:" + f, os.path.basename(os.path.normpath(f)) or f, f) for f in self.photos.settings.favorites]
+        photos += self.photo_views.entries()  # label views (Mini album…)
         if not photos:
             photos = [("photo-open", "＋ Open a folder…", "Open a photo folder (📂 in the top bar adds it here)")]
         music = [(d["key"], d["label"], self.music.folder(d["key"])) for d in self.music.view_defs()]
         movies = []
         for f in self.media.movie_folders:
-            label = f"{'📺' if f.get('kind') == 'tv' else '🎞'} {f.get('label') or f['path']}"
+            label = f.get("label") or f["path"]  # no film/TV icon (like every other entry; the tooltip says which)
             tip = f"{KINDS.get(f.get('kind', 'movies'))}: {f['path']}"
             new = self.new_videos.get(f["path"], [])
             if new:  # dropped in since you last looked (cleared when the folder is opened)
@@ -434,7 +436,12 @@ class MediaWindow(QMainWindow):
         self.show_kind(kind)
         self.media.last_kind, self.media.last_key = kind, key
         if kind == "photos" and key.startswith("fav:"):
+            self.photo_views.leave()  # (the same folder as a view: its own Filter, grouping and sort again)
             self.photos.open_folder(key[4:])
+        elif kind == "photos" and key.startswith(photo_views.KEY):
+            view = self.photo_views.find(key)
+            if view is not None:
+                self.photo_views.show(view)
         elif kind == "music":
             if self.music.view != key or not self.music.model.tracks:
                 self.music._select_view_item(key)
@@ -622,6 +629,10 @@ class MediaWindow(QMainWindow):
         elif kind == "photos":
             if key.startswith("fav:"):
                 menu.addAction("Remove from Favorites", lambda: self.photos.toggle_favorite(key[4:]))
+                menu.addSeparator()
+            if key.startswith(photo_views.KEY):
+                menu.addAction("Rename or change…", lambda: self.photo_views.change(key))
+                menu.addAction("Remove from the list", lambda: self.photo_views.remove(key))
                 menu.addSeparator()
             menu.addAction("Open a folder…", lambda: bars._open_photo_folder(self.photos))
         elif kind == "movies":

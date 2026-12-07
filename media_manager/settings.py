@@ -48,6 +48,8 @@ class MediaSettings:
     folder_order: dict = field(default_factory=dict)      # Folders list: kind -> its entries' keys, in order
     dock_sizes: dict = field(default_factory=dict)        # panel name -> its width (or height)
     photo_collapsed: dict = field(default_factory=dict)   # "<folder>|<group by>" -> collapsed group titles
+    # Photos' label views (photo_views): [{"id", "name", "folder", "label", "group", "sort"}]
+    photo_views: list = field(default_factory=list)
     window_state: str = ""        # where the Folders, Selected and Tags panels are
 
     path: Path = field(default_factory=lambda: config_dir() / "settings.json", repr=False)
