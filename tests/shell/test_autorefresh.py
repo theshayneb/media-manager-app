@@ -26,7 +26,9 @@ def test_reload_keeps_what_is_known(tmp_path):
     model.load_folder(str(tmp_path))
     for item in model.all_items:
         item.meta = Meta(date_taken=__import__("datetime").datetime(2026, 11, 26, 14, 35))
-    Image.new("RGB", (12, 10)).save(tmp_path / "b.jpg")  # changed: read again
+    Image.new("RGB", (64, 48), "red").save(tmp_path / "b.jpg")  # changed (other size and time): read again
+    later = (tmp_path / "b.jpg").stat().st_mtime + 5
+    __import__("os").utime(tmp_path / "b.jpg", (later, later))
     model.load_folder(str(tmp_path))  # F5
     metas = {i.name: i.meta for i in model.all_items}
     assert metas["a.jpg"] is not None and metas["b.jpg"] is None
