@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.41
+
+- Label folders in the Folders list have a bar down their left side in the label's colour.
+
 ## 0.7.40
 
 - Updates itself: a little after it starts (and once a day) it checks for a newer version; if there is one, a note
