@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.42
+
+- Fixed: after changing folders, a photo from a collapsed group could show up in the top-left corner of
+  Photos, over the group headings (when its thumbnail finished loading).
+
 ## 0.7.41
 
 - Label folders in the Folders list have a bar down their left side in the label's colour.

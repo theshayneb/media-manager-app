@@ -701,6 +701,11 @@ class ThumbDelegate(QStyledItemDelegate):
         item: Item = row
         if item is None:
             return
+        view = option.widget
+        if isinstance(view, QListView) and view.isRowHidden(index.row()):
+            # Media Manager: a photo in a collapsed group. Qt still repaints it when its thumbnail arrives, at the
+            # top-left corner (where a hidden row "is"), which left it piled up over the group headings.
+            return
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
