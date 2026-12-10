@@ -13,8 +13,8 @@ import os
 import time
 from datetime import date
 
-from PySide6.QtCore import QRectF, QSize, Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -78,6 +78,97 @@ def pocket_picture(layout: layouts.Layout | None, mirrored: bool = False, w: int
     return pix
 
 
+STRIP_HEIGHT = 56  # the thumbnails' height in the spread box
+
+
+def small_pictures(paths) -> list[tuple[str, QImage]]:  # type: ignore[no-untyped-def]
+    """(path, small picture) for the strip, read in the background (QImage, not QPixmap: that's for the GUI)."""
+    from photo_manager.core import thumbs
+    from photo_manager.ui.grid import pil_to_qimage
+
+    out = []
+    for path in paths:
+        im = thumbs.thumbnail(path, STRIP_HEIGHT * 4)
+        if im is not None:
+            out.append((path, pil_to_qimage(im)))
+    return out
+
+
+class ThumbStrip(QWidget):
+    """The week's print copies as small pictures, the same height, wrapping onto more rows; hover = the name,
+    double-click = select it in the grid."""
+
+    GAP = 5
+
+    def __init__(self, opened, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
+        super().__init__(parent)
+        self.opened = opened
+        self.pictures: list[tuple[str, QPixmap]] = []
+        self.setMouseTracking(True)
+        policy = self.sizePolicy()
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def set_pictures(self, pictures: list[tuple[str, QImage]]) -> None:
+        dpr = self.devicePixelRatioF()
+        self.pictures = []
+        for path, image in pictures:
+            pixmap = QPixmap.fromImage(image).scaledToHeight(round(STRIP_HEIGHT * dpr),
+                                                             Qt.TransformationMode.SmoothTransformation)
+            pixmap.setDevicePixelRatio(dpr)
+            self.pictures.append((path, pixmap))
+        self.updateGeometry()
+        self.update()
+
+    def _rects(self, width: int) -> list[QRect]:
+        rects, x, y = [], 0, 0
+        for _path, pixmap in self.pictures:
+            w = round(pixmap.width() / pixmap.devicePixelRatio())
+            if x and x + w > width:
+                x, y = 0, y + STRIP_HEIGHT + self.GAP
+            rects.append(QRect(x, y, w, STRIP_HEIGHT))
+            x += w + self.GAP
+        return rects
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        rects = self._rects(width)
+        return rects[-1].bottom() + 1 if rects else 0
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(200, self.heightForWidth(max(200, self.width())))
+
+    def paintEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        painter = QPainter(self)
+        for rect, (_path, pixmap) in zip(self._rects(self.width()), self.pictures, strict=True):
+            painter.drawPixmap(rect, pixmap)
+            painter.setPen(QPen(QColor(0, 0, 0, 160), 1))
+            painter.drawRect(rect.adjusted(0, 0, -1, -1))
+
+    def _at(self, pos) -> str | None:  # type: ignore[no-untyped-def]
+        for rect, (path, _pixmap) in zip(self._rects(self.width()), self.pictures, strict=True):
+            if rect.contains(pos):
+                return path
+        return None
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        path = self._at(event.position().toPoint())
+        self.setToolTip(os.path.basename(path) if path else "")
+        self.setCursor(Qt.CursorShape.PointingHandCursor if path else Qt.CursorShape.ArrowCursor)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        path = self._at(event.position().toPoint())
+        if path:
+            self.opened(path)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        super().resizeEvent(event)
+        if self.heightForWidth(self.width()) != self.height():
+            self.updateGeometry()
+
+
 class LayoutsPanel(QWidget):
     def __init__(self, media, photos, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
         super().__init__(parent)
@@ -95,14 +186,12 @@ class LayoutsPanel(QWidget):
         self.spread.setFrameShape(QFrame.Shape.StyledPanel)
         grid = QGridLayout(self.spread)
         grid.setContentsMargins(6, 4, 6, 4)
-        self.spread_title = QLabel("")
-        grid.addWidget(self.spread_title, 0, 0, 1, 3)
         self.left_pic, self.left_text = QLabel(), QLabel("")
         self.right_pic, self.right_text = QLabel(), QLabel("")
         self.left_clear, self.right_clear = QToolButton(text="✕"), QToolButton(text="✕")
         for row, (pic, text, clear, side) in enumerate(((self.left_pic, self.left_text, self.left_clear, "left"),
                                                         (self.right_pic, self.right_text, self.right_clear,
-                                                         "right")), start=1):
+                                                         "right")), start=0):
             text.setWordWrap(True)
             clear.setAutoRaise(True)
             clear.setToolTip(f"Clear this week's {side} page")
@@ -111,9 +200,16 @@ class LayoutsPanel(QWidget):
             grid.addWidget(text, row, 1)
             grid.addWidget(clear, row, 2, Qt.AlignmentFlag.AlignTop)
         grid.setColumnStretch(1, 1)
-        self.spread_verdict = QLabel("")
+        self.spread_verdict = QLabel("")  # Planned (green) ·· Missing (orange)
         self.spread_verdict.setWordWrap(True)
-        grid.addWidget(self.spread_verdict, 3, 0, 1, 3)
+        self.spread_verdict.setTextFormat(Qt.TextFormat.RichText)
+        grid.addWidget(self.spread_verdict, 2, 0, 1, 3)
+        # The week's print copies, any size: what's already waiting to fill the spread
+        self.waiting = QLabel("")
+        self.waiting.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+        grid.addWidget(self.waiting, 3, 0, 1, 3)
+        self.strip = ThumbStrip(self.show_in_grid)
+        grid.addWidget(self.strip, 4, 0, 1, 3)
 
         self.heading = QLabel("")
         self.heading.setWordWrap(True)
@@ -198,16 +294,17 @@ class LayoutsPanel(QWidget):
 
         def work():  # type: ignore[no-untyped-def]
             found = layouts.load_layouts(templates) if reload_layouts else None
-            if group is not None:
-                return found, layouts.group_prints(group[1], group[0])
-            return found, layouts.week_prints(prints, start, last)
+            week = layouts.group_prints(group[1], group[0]) if group is not None else \
+                layouts.week_prints(prints, start, last)
+            return found, week, small_pictures(week.paths)
 
         def done(result, error) -> None:  # type: ignore[no-untyped-def]
             self._busy = False
             if error or result is None:
                 self.note.setText(f"Couldn't read: {error}")
                 return
-            found, week = result
+            found, week, pictures = result
+            self.strip.set_pictures(pictures)
             if found is not None:
                 self.layouts, self._loaded_from = found, templates
             self.week, self._scanned = week, (what, time.time())
@@ -226,8 +323,7 @@ class LayoutsPanel(QWidget):
             self.heading.setText(f"<b>{week.title}</b><br>{total} picture{'' if total == 1 else 's'}: {counts}")
         else:
             year, number, first, last = self.album or album_week(week.start, self.week_start())
-            self.heading.setText(f"<b>Week {number}</b> · {first:%a, %b} {first.day} – {last:%b} {last.day}<br>"
-                                 f"{total} print cop{'y' if total == 1 else 'ies'}: {counts}")
+            self.heading.setText(f"<b>Week {number}</b> · {first:%a, %b} {first.day} – {last:%b} {last.day}")
         left, right = self._spread()
         self.heading.setToolTip("\n".join(week.names) or "No print copies from this week yet")
         self.list.clear()
@@ -275,11 +371,9 @@ class LayoutsPanel(QWidget):
         left_name, locked = plan.left(year, number)
         right_name = plan.right(year, number)
         left, right = self.by_name(left_name), self.by_name(right_name)
-        self.spread_title.setText(f"<b>Week {number}'s spread</b>" + ("  (the start of the album)" if number == 1
-                                                                       else ""))
         self.left_pic.setPixmap(pocket_picture(left, mirrored=locked))
         if locked:
-            self.left_text.setText(f"Left page 🔒 {left_name}\n(the back of Week {number - 1}'s right page)\n"
+            self.left_text.setText(f"Left page 🔒 {left_name}\nfrom Week {number - 1}\n"
                                    + (left.summary() if left else "not in your layouts"))
         else:
             self.left_text.setText("Left page: " + (f"{left_name}\n{left.summary()}" if left else
@@ -290,15 +384,30 @@ class LayoutsPanel(QWidget):
                                                   "not chosen (double-click a layout)"))
         self.right_clear.setVisible(bool(right_name))
         pages = [p for p in (left, right) if p]
-        if pages and self.week is not None:
-            fits, verdict = layouts.fit(pages, self.week)
-            have = self.week.tall + self.week.wide + self.week.square
-            self.spread_verdict.setText(f"Spread needs {layouts.describe(layouts.needs(pages))} · "
-                                        f"{verdict if have or fits else 'nothing yet'}")
-            self.spread_verdict.setStyleSheet(f"color: {FIT_COLOUR if fits else SHORT_COLOUR};")
+        if self.week is not None:
+            planned, missing = layouts.planned_missing(pages, self.week)
+            line = f'<span style="color: {FIT_COLOUR}">Planned: {planned}</span>'
+            if missing:
+                line += f' ·· <span style="color: {SHORT_COLOUR}">Missing: {missing}</span>'
+            self.spread_verdict.setText(line)
         else:
             self.spread_verdict.setText("")
+        count = len(self.strip.pictures)
+        self.waiting.setText(f"Waiting in Project Life ({count})")
+        self.waiting.setVisible(bool(count))
+        self.strip.setVisible(bool(count))
         return left, right
+
+    def show_in_grid(self, path: str) -> None:
+        """A thumbnail was double-clicked: that print copy, selected in the Photos grid."""
+        photos = self.photos
+        folder = os.path.dirname(path)
+        if not layouts.is_inside(photos.model.folder or "", folder) or photos.model.row_of(path) < 0:
+            photos.open_folder(folder)
+        photos.grid.select_paths([path], current=path)
+        row = photos.model.row_of(path)
+        if row >= 0:
+            photos.grid.scrollTo(photos.model.index(row))
 
     def choose(self, side: str, name: str | None) -> None:
         """Put a layout on this week's left or right page (None: clear it)."""

@@ -309,6 +309,7 @@ class Week:
     undated: int = 0
     names: tuple[str, ...] = ()
     title: str = ""
+    paths: tuple[str, ...] = ()  # the counted pictures, in date order (the Layouts panel's thumbnails)
 
 
 def is_inside(folder: str, parent: str) -> bool:
@@ -340,6 +341,7 @@ def group_prints(paths: list[str], title: str) -> Week:
         if shape:
             setattr(week, shape, getattr(week, shape) + 1)
     week.names = tuple(sorted(os.path.basename(p) for p in paths))
+    week.paths = tuple(paths)  # (the grid's order)
     return week
 
 
@@ -348,7 +350,7 @@ def week_prints(folder: str, start: date, last: date | None = None) -> Week:
     week = Week(start)
     if not folder or not os.path.isdir(folder):
         return week
-    end, names = (last or start + timedelta(days=6)) + timedelta(days=1), []
+    end, names, found = (last or start + timedelta(days=6)) + timedelta(days=1), [], []
     for entry in Path(folder).iterdir():
         if not entry.is_file() or entry.suffix.lower() not in PICTURES:
             continue
@@ -367,7 +369,9 @@ def week_prints(folder: str, start: date, last: date | None = None) -> Week:
             continue
         setattr(week, shape, getattr(week, shape) + 1)
         names.append(entry.name)
+        found.append((taken, entry.name.lower(), str(entry)))
     week.names = tuple(sorted(names))
+    week.paths = tuple(p for _t, _n, p in sorted(found))
     return week
 
 
@@ -381,6 +385,15 @@ def needs(pages: list[Layout]) -> dict[str, int]:
 
 def describe(need: dict[str, int]) -> str:
     return ", ".join(f"{n} {shape}" for shape, n in need.items() if n) or "nothing"
+
+
+def planned_missing(pages: list[Layout], week: Week) -> tuple[str, str]:
+    """The Layouts panel's line (the user's approved mock-up): what the week has ("2 tall, 1 wide") and what the
+    spread still needs ("" when nothing)."""
+    need = needs(pages)
+    have = {shape: getattr(week, shape) for shape in SHAPES}
+    missing = {shape: need[shape] - have[shape] for shape in SHAPES if need[shape] > have[shape]}
+    return describe(have), (describe(missing) if missing else "")
 
 
 def fit(layout: Layout | list[Layout], week: Week) -> tuple[bool, str]:

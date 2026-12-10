@@ -334,7 +334,19 @@ def test_spread_in_the_layouts_panel(tmp_path):
     select("w47-0.jpg")
     assert panel.album[1] == 47
     assert "🔒 Four 3x4" in panel.left_text.text() and not panel.left_clear.isVisible()
-    assert "✓ fits" in panel.spread_verdict.text()        # left page alone: 4 tall of the 6 tall + 1 wide
+    assert "from Week 46" in panel.left_text.text()
+    # left page alone: 4 tall of the 6 tall + 1 wide (the user's approved mock-up: Planned green, Missing orange)
+    assert "Planned: 6 tall, 1 wide" in panel.spread_verdict.text() and "Missing" not in panel.spread_verdict.text()
+    # the week's print copies as thumbnails, in date order (the wide one is a day later)
+    assert [os.path.basename(p) for p, _pix in panel.strip.pictures] == [f"w47-{n}.jpg" for n in range(6)] + \
+        ["w47-wide.jpg"]
+    assert panel.waiting.text() == "Waiting in Project Life (7)" and not panel.strip.isHidden()
+    assert panel.strip.heightForWidth(1000) == 56 and panel.strip.heightForWidth(60) > 56 * 6  # wraps
+    panel.choose("right", "Four 3x4")
+    assert "Missing: 2 tall" in panel.spread_verdict.text()      # 8 tall needed, 6 there
+    panel.strip.opened(str(pl / "w47-wide.jpg"))                  # double-click: selected in the grid
+    assert photos.grid.current_path() == str(pl / "w47-wide.jpg")
+    panel.choose("right", None)
     texts = {panel.list.item(i).data(Qt.ItemDataRole.UserRole): panel.list.item(i).text()
              for i in range(panel.list.count())}
     assert "with the left page: needs 2 more tall" in texts["Four 3x4"]   # 8 tall needed, 6 there

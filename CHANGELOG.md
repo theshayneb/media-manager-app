@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.44
+
+- Layouts panel (your approved mock-up): no "print copies" line or "Week N's spread" heading; the left page says
+  "from Week N"; one line "Planned: … ·· Missing: …" (Planned in green, Missing in orange); and small thumbnails of
+  the week's print copies waiting in Project Life (hover for the name, double-click to select it in the grid).
+
 ## 0.7.43
 
 - Photos: switching folders no longer puts every photo in "No date taken" while they're read again. What was read

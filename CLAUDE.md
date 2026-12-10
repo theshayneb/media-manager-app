@@ -59,7 +59,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (`print_size.week_date`). Layouts = only "PL …" JPGs (`layouts.is_layout`: the album's page protectors);
   everything else in Digital Templates is a Photo Template (a card inside a pocket): one tab, grouped by the
   name's size (`size_group`, GROUP_ORDER; `psd_layers`/`psd_spots`: a PSD's layers named "photo" are its photo
-  spots; `TemplatesPanel`). Both tabs behind Details (`MediaWindow._behind_details`), refilled by a
+  spots; `TemplatesPanel`). Spread box (approved mock-up): `layouts.planned_missing` (Planned green ·· Missing orange), `ThumbStrip`
+  = the week's print copies (`Week.paths`, date order; double-click = `show_in_grid`). Both tabs behind Details (`MediaWindow._behind_details`), refilled by a
   QFileSystemWatcher on settings.layouts_folder.
   `print_sheet.py` (no Qt: grid packing — every cut goes all the way across, the user's rule — on 8.5 × 11 at
   600 DPI, centred, never resized; one sheet, the rest left over; crop marks at both ends of every cut;
