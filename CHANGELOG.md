@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.43
+
+- Photos: switching folders no longer puts every photo in "No date taken" while they're read again. What was read
+  from each photo (Date Taken, keywords, labels…) is remembered, also after closing the app, so a folder opens already
+  sorted and grouped. It's still read again in the background, and a photo that changed since is never taken from
+  memory.
+
 ## 0.7.42
 
 - Fixed: after changing folders, a photo from a collapsed group could show up in the top-left corner of

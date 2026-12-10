@@ -982,9 +982,9 @@ class MainWindow(QMainWindow):
             return
         if metas:
             selected = self.grid.selected_paths()
-            self.model.set_meta(metas)
+            changed = self.model.set_meta(metas)
             self._refresh_preview_marks(metas)
-            if self.model.needs_regroup_for_meta():
+            if changed and self.model.needs_regroup_for_meta():
                 self.regroup(selected)
             if {_key(p) for p in selected} & {_key(p) for p in metas}:
                 self._schedule_refresh()

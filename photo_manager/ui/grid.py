@@ -11,12 +11,13 @@ from pathlib import Path
 from PIL import Image
 from PySide6.QtCore import (
     QAbstractListModel, QModelIndex, QObject, QRect, QRunnable, QSize, Qt,
-    QThreadPool, Signal,
+    QThreadPool, QTimer, Signal,
 )
 from PySide6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
 from ..core import dates, thumbs
+from ..core.meta_cache import MetaCache
 from ..core.media import kind
 from ..core.metadata import LABELS, Meta, format_duration
 from ..core.templates import follows_pattern
@@ -247,6 +248,12 @@ class PhotoModel(QAbstractListModel):
         self._pool.setMaxThreadCount(max(2, min(6, (os.cpu_count() or 4) - 1)))
         self._signals = _ThumbSignals()
         self._signals.ready.connect(self._on_thumb)
+        # Media Manager: what was read from each photo, kept between folders and runs (see meta_cache)
+        self.meta_cache = MetaCache(cache_dir.parent / "photo-meta.json" if cache_dir is not None else None)
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(5000)
+        self._save_timer.timeout.connect(self.meta_cache.save)
 
     # -- loading -----------------------------------------------------------
 
@@ -265,7 +272,9 @@ class PhotoModel(QAbstractListModel):
                 known.path = path
                 items.append(known)
             else:
-                items.append(Item(path, k, st.st_size, st.st_mtime))
+                item = Item(path, k, st.st_size, st.st_mtime)
+                item.meta = self.meta_cache.get(path, st.st_size, st.st_mtime)  # known from before: no wait
+                items.append(item)
         self.folder = folder
         self.all_items = items
         self.regroup()
@@ -437,15 +446,24 @@ class PhotoModel(QAbstractListModel):
         if row >= 0:
             self._changed(row)
 
-    def set_meta(self, metas: dict[str, Meta]) -> None:
-        """Store metadata. Callers should regroup() afterwards if needs_regroup_for_meta()."""
+    def set_meta(self, metas: dict[str, Meta]) -> bool:
+        """Store metadata. Callers should regroup() afterwards if needs_regroup_for_meta().
+        Media Manager: returns whether any photo's metadata is different from what it had (e.g. from meta_cache)."""
+        changed = False
         for path, meta in metas.items():
             item = self.item(path)
             if item is not None:
+                self.meta_cache.put(item.path, item.size, item.mtime, meta)
+                if item.meta == meta:
+                    continue
+                changed = True
                 item.meta = meta
                 row = self.row_of(path)
                 if row >= 0:
                     self._changed(row)
+        if self.meta_cache.dirty:
+            self._save_timer.start()
+        return changed
 
     def refresh_file(self, path: str) -> None:
         item = self.item(path)
@@ -461,6 +479,7 @@ class PhotoModel(QAbstractListModel):
         """Drop queued thumbnails and wait for the ones being made (called when closing)."""
         self.generation += 1  # results that still arrive are ignored
         self._pool.clear()
+        self.meta_cache.save()
         self._pool.waitForDone(timeout_ms)
 
     def add_path(self, path: str) -> Item | None:
