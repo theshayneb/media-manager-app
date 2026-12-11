@@ -915,6 +915,14 @@ class MediaWindow(QMainWindow):
         self.tray_toggle.setCheckable(True)
         self.tray_toggle.setChecked(self.media.minimize_to_tray)
         self.tray_toggle.toggled.connect(lambda on: setattr(self.media, "minimize_to_tray", on))
+        from . import autostart
+
+        self.autostart_toggle = menu.addAction("Start with Windows")
+        self.autostart_toggle.setCheckable(True)
+        self.autostart_toggle.setChecked(self.media.start_with_windows)
+        self.autostart_toggle.setVisible(autostart.available())  # the installed app only
+        self.autostart_toggle.toggled.connect(self._set_autostart)
+        autostart.apply(self.media.start_with_windows)  # (kept pointing at this exe, also after an update)
         menu.addSeparator()
         menu.addAction("Quit", self.quit_app)
         self.tray.setContextMenu(menu)
@@ -926,6 +934,13 @@ class MediaWindow(QMainWindow):
         from . import updater
 
         self.updater = updater.Updater(self)  # in-app updates (only in the installed app)
+
+    def _set_autostart(self, on: bool) -> None:
+        from . import autostart
+
+        self.media.start_with_windows = on
+        self.media.save()
+        autostart.apply(on)
 
     def quit_app(self) -> None:
         """Quit, also while hidden in the tray (closing a hidden window doesn't end the app by itself)."""

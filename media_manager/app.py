@@ -162,7 +162,14 @@ def main(argv: list[str] | None = None) -> int:
     install_error_handler()
     window = build_window()
     window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-    window.show()
+    from PySide6.QtWidgets import QSystemTrayIcon
+
+    from .autostart import TRAY_ARG
+
+    if TRAY_ARG in argv and window.tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable():
+        window._was_maximized = window.isMaximized()  # started with Windows: in the tray (click it to open)
+    else:
+        window.show()
     code = app.exec()
     # Everything that writes was finished and saved when the window closed (each part's closeEvent); any
     # reading still going on in the background (a slow network or OneDrive file) mustn't keep the program

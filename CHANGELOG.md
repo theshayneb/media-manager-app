@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.45
+
+- Starts with Windows: when you sign in, Media Manager starts in the tray (click its icon to open it). Switch it off
+  with "Start with Windows" in the tray icon's menu (or in Windows' Settings › Apps › Startup).
+
 ## 0.7.44
 
 - Layouts panel (your approved mock-up): no "print copies" line or "Week N's spread" heading; the left page says
