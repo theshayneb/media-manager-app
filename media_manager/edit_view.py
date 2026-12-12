@@ -84,6 +84,7 @@ class CompareView(QWidget):
         self.zoom = Zoom()        # mouse wheel; while zoomed in, drag (away from the line) to look around
         self._moving_line = False
         self.whole_before = False  # "Hold for Before"
+        self.tools = None          # Edit's Text and Fill (card_tools.CardTools): while on, clicks are theirs
         self.setMinimumSize(360, 240)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCursor(Qt.CursorShape.SplitHCursor)
@@ -131,6 +132,10 @@ class CompareView(QWidget):
                 self._caption(p, seen, "Before", left=True)
         if self.split < 1:
             self._caption(p, seen, "After", left=False)
+        if self.tools is not None:
+            self.tools.paint(p)
+            if self.tools.active():
+                return  # (no line while Text or Fill is on: clicks are theirs)
         if self.split < 1 and seen.left() - 1 <= x <= seen.right() + 1:  # the line, also at the very left
             x = max(x, rect.left() + 1)
             p.setPen(QPen(QColor("white"), 2))
@@ -165,6 +170,8 @@ class CompareView(QWidget):
         self.setCursor(Qt.CursorShape.CrossCursor if on else Qt.CursorShape.SplitHCursor)
 
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self.tools is not None and self.tools.press(event):
+            return
         if event.button() != Qt.MouseButton.LeftButton:
             return
         if self.picking:
@@ -182,6 +189,8 @@ class CompareView(QWidget):
         self._move_line(x)
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self.tools is not None and self.tools.move(event):
+            return
         if not event.buttons() & Qt.MouseButton.LeftButton or self.picking:
             return
         if self.zoom.panning:
@@ -191,6 +200,8 @@ class CompareView(QWidget):
             self._move_line(event.position().x())
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self.tools is not None and self.tools.release(event):
+            return
         if self.zoom.panning:
             self.zoom.end_pan()
             self.set_picking(self.picking)  # back to its usual pointer
@@ -334,6 +345,12 @@ class EditView(QWidget):
         self.print_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.print_btn.clicked.connect(self.start_print)
         top.addWidget(self.print_btn)
+        # Text and Fill (the user's approved mock-ups): left of Crop, their bars under this row
+        from .card_tools import CardTools
+
+        self.card = CardTools(self)
+        top.insertWidget(top.indexOf(self.crop_btn), self.card.fill_btn)
+        top.insertWidget(top.indexOf(self.card.fill_btn), self.card.text_btn)
         self.crop_bar = QWidget()
         bar = QHBoxLayout(self.crop_bar)
         bar.setContentsMargins(0, 0, 0, 0)
@@ -409,7 +426,12 @@ class EditView(QWidget):
         layout.addLayout(top)
         layout.addWidget(self.crop_bar)
         layout.addWidget(self.print_bar)
-        layout.addWidget(self.pages, 1)
+        layout.addWidget(self.card.text_bar)
+        layout.addWidget(self.card.fill_bar)
+        middle = QHBoxLayout()  # the card, and the photo beside it to take colours from (Photo…)
+        middle.addWidget(self.pages, 1)
+        middle.addWidget(self.card.photo)
+        layout.addLayout(middle, 1)
         layout.addLayout(foot)
 
         self._auto: dict[str, int] | None = None
@@ -418,13 +440,46 @@ class EditView(QWidget):
         self._timer.setSingleShot(True)
         self._timer.setInterval(25)
         self._timer.timeout.connect(self._render)
+        self._shown: Image.Image | None = None
 
     def adjustments(self) -> Adjustments:
         """What's applied (shown and saved): an unticked slider counts as 0."""
         return Adjustments(**{key: s.value() if self.checks[key].isChecked() else 0 for key, s in self.values.items()})
 
     def changed(self) -> bool:
-        return not (self.adjustments().unchanged() and self.turn.unchanged())
+        return not (self.adjustments().unchanged() and self.turn.unchanged()) or self.card.pending()
+
+    def steps_changed(self) -> None:
+        """Text or Fill added or taken back: shown, and the note says it'll be a copy."""
+        self._note()
+        self._update()
+
+    def _note(self) -> None:
+        if not self.path:
+            return
+        name = os.path.basename(self.path)
+        if self.card.steps or self.card.editing is not None:
+            from .card_edit import copy_path
+
+            self.info.setText(f"{name} · saves a copy: {copy_path(self.path).name} (the blank card stays)")
+            return
+        note = "the original goes to the Recycle Bin"
+        if os.path.splitext(self.path)[1].lower() in SAVED_AS_JPG:
+            note += " · saved as JPG"
+        self.info.setText(f"{name} · {note}")
+
+    def shown_image(self) -> Image.Image:
+        """The picture as it's shown now (sliders, rotate, Text and Fill): what the eyedropper takes from."""
+        if self._shown is None:
+            self._render()
+        return self._shown  # type: ignore[return-value]
+
+    def _full_width(self) -> int:
+        try:
+            w, h = upright_size(self.path)
+        except Exception:  # noqa: BLE001
+            w, h = self.original.size
+        return self.turn.size(w, h)[0]
 
     def _update(self) -> None:
         self.save_btn.setEnabled(self.changed())
@@ -441,6 +496,7 @@ class EditView(QWidget):
         if self.cropping:
             return
         self.turn = turn
+        self.card.full_width = self._full_width()
         self.view.before = to_qimage(turn.image(self.original))
         self.view.zoom.reset()
         self._render()
@@ -558,9 +614,20 @@ class EditView(QWidget):
         self._update()
 
     def _render(self) -> None:
-        self.view.set_after(to_qimage(self.turn.image(apply(self.original, self.adjustments(), self._cache))))
+        shown = self.turn.image(apply(self.original, self.adjustments(), self._cache))
+        if self.card.steps:  # Text and Fill, at the preview's size
+            from .card_edit import apply_steps
+
+            shown = apply_steps(shown, self.card.steps, self.card.dpi / 72 * shown.width / max(1, self.card.full_width))
+        self._shown = shown
+        self.view.set_after(to_qimage(shown))
 
     def reset(self) -> None:
+        if self.card.steps or self.card.editing is not None:  # Text and Fill too
+            self.card.cancel_text()
+            self.card.steps.clear()
+            self._note()
+            self._update()
         for key, slider in self.values.items():
             slider.setValue(0)
             self.checks[key].setChecked(True)
@@ -579,6 +646,8 @@ class EditView(QWidget):
         self.original = open_image(path, PREVIEW_PIXELS)  # upright, screen-sized
         self._auto, self._cache, self._result = None, {}, 0
         self.turn = Turn()
+        self._shown = None
+        self.card.load(path, self._full_width())
         self.view.before = self.view.after = to_qimage(self.original)
         self.view.split = 0.0
         if not keep_zoom:
@@ -586,11 +655,8 @@ class EditView(QWidget):
         self.pick_btn.setChecked(False)
         self.reset()
         self._timer.stop()
-        note = "the original goes to the Recycle Bin"
-        if os.path.splitext(path)[1].lower() in SAVED_AS_JPG:
-            note += " · saved as JPG"
-        self.info.setText(f"{os.path.basename(path)} · {note}")
         self.caption.setText(os.path.basename(path))
+        self._note()
         self.cancel_crop()
         self.crop_btn.setEnabled(can_crop(path))
         self.view.update()
@@ -618,6 +684,8 @@ class EditView(QWidget):
     def start_crop(self) -> None:
         if not self.crop_btn.isEnabled() or self.cropping:
             return
+        if self.card.tool:
+            self.card.close_tool()
         from PySide6.QtGui import QPixmap
 
         try:
@@ -742,7 +810,20 @@ class EditView(QWidget):
             self.reject()
 
     def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        key = event.key()
+        key, mods = event.key(), event.modifiers()
+        if self.card.tool or self.card.picking_row is not None:
+            if key == Qt.Key.Key_Z and mods & Qt.KeyboardModifier.ControlModifier:
+                self.card.undo()
+                return
+            if key == Qt.Key.Key_Escape:
+                self.card.set_picking(False) if self.card.picking_row is not None else self.card.close_tool()
+                return
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.card.tool == "fill":
+                self.card.close_tool()
+                return
+        elif not self.cropping and not mods and key in (Qt.Key.Key_T, Qt.Key.Key_F) and self.card.allowed():
+            self.card.open_tool("text" if key == Qt.Key.Key_T else "fill")
+            return
         if self.cropping:
             if key == Qt.Key.Key_Escape:
                 self.cancel_crop()

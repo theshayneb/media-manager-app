@@ -31,6 +31,7 @@ class EditMode:
         self.view.print_requested.connect(self._print)
         self.view.fill_weeks = self._fill_weeks
         self.view.crop_settings = self.photos.settings
+        self.view.card.use_settings(shell.media)  # Text and Fill remember their font, colours… (media settings)
         self.photos.edit_mode = self
         self._replace_big_preview()
         # Deleted (Delete key) or moved (Move to…) while editing: go on to the photo Photos selects next.
@@ -251,14 +252,15 @@ class EditMode:
     # ---------------------------------------------------------------- saving and moving on
     def _save(self) -> None:
         adjustments, turn = self.view.adjustments(), self.view.turn
-        if adjustments.unchanged() and turn.unchanged():
+        steps = self.view.card.all_steps()  # Text and Fill: saved as a copy
+        if adjustments.unchanged() and turn.unchanged() and not steps:
             return
         path = self.view.path
         if not os.path.exists(path):  # renamed from the Details panel while editing
             path = self.photos.grid.current_path() or path
         if not adjustments.unchanged():  # "Same as last edit": the sliders (a rotate/flip is for this photo only)
             self.shell.media.last_edit = asdict(adjustments)
-        save_in_photos(self.photos, path, adjustments, turn)
+        save_in_photos(self.photos, path, adjustments, turn, steps, self.view.card.dpi)
 
     def renamed(self, old: str, new: str) -> None:
         if os.path.normcase(self.view.path) == os.path.normcase(old):

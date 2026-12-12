@@ -379,8 +379,11 @@ def apply(image: Image.Image, a: Adjustments, cache: dict | None = None) -> Imag
     return rgb
 
 
-def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Turn = Turn()) -> str:
-    """Apply a (and the rotate/flip) to the photo; returns where it is now (a HEIC comes back as .jpg)."""
+def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Turn = Turn(),
+              steps: list | None = None, dpi: float = 300) -> str:
+    """Apply a (and the rotate/flip) to the photo; returns where it is now (a HEIC comes back as .jpg).
+    With steps (Edit's Text and Fill, card_edit): they're done last, at full size, and the result is saved as a copy
+    ("<name> - journaled.jpg"): the blank card stays (the user's choice)."""
     src_path = Path(path)
     as_jpg = src_path.suffix.lower() in SAVED_AS_JPG
     with Image.open(path) as src:
@@ -395,6 +398,10 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
         if out_fmt in ("JPEG", "PNG", "WEBP"):
             params["exif"] = exif.tobytes()
     image = turn.image(apply(upright, a))
+    if steps:
+        from .card_edit import apply_steps
+
+        image = apply_steps(image, steps, dpi / 72)
     if out_fmt == "JPEG":
         image = _flatten(image)
     ext = ".jpg" if as_jpg else src_path.suffix
@@ -411,6 +418,12 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
             ])
             if error and "Nothing to do" not in error:
                 raise OSError(f"Couldn't copy the photo's details (dates, keywords, labels): {error}")
+        if steps:  # a copy: the original stays as it is
+            from .card_edit import copy_path
+
+            dest = copy_path(str(src_path.with_suffix(".jpg") if as_jpg else src_path))
+            os.replace(tmp, dest)
+            return str(dest)
         dest = unique_path(src_path.with_suffix(".jpg")) if as_jpg else src_path
         from send2trash import send2trash
 
@@ -431,8 +444,8 @@ def edit_selected(photos) -> None:  # type: ignore[no-untyped-def]
 
 
 def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[no-untyped-def]
-                   turn: Turn = Turn()) -> None:
-    """Write the edit (on Photos' file thread) and show the result in the grid."""
+                   turn: Turn = Turn(), steps: list | None = None, dpi: float = 300) -> None:
+    """Write the edit (on Photos' file thread) and show the result in the grid. With steps (Text, Fill): a copy."""
     from PySide6.QtWidgets import QMessageBox
 
     et = photos.et
@@ -442,6 +455,14 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
         if error:
             QMessageBox.warning(photos, "Edit", f"The edit wasn't saved:\n{error}")
             photos.status.setText("Edit not saved.")
+            return
+        if steps:  # the journaled copy, beside the blank card (selected)
+            photos.model.add_path(new_path)
+            photos.regroup(select=[new_path], current=new_path)
+            photos._show_count()
+            photos._load_meta([new_path])
+            photos.refresh_sidebar()
+            photos.status.setText(f"Saved {os.path.basename(new_path)}. The blank card is as it was.")
             return
         if os.path.normcase(new_path) == os.path.normcase(path):
             photos.model.refresh_file(new_path)
@@ -462,4 +483,4 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
         photos.refresh_sidebar()
         photos.status.setText("Saved the edit. The original is in the Recycle Bin.")
 
-    photos.bg.run(lambda: save_edit(path, adjustments, et, turn), done)
+    photos.bg.run(lambda: save_edit(path, adjustments, et, turn, steps, dpi), done)

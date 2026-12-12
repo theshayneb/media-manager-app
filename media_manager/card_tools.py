@@ -1,0 +1,835 @@
+"""Edit's Text and Fill tools (the user's approved mock-ups), for digital scrapbook cards (JPG/PNG).
+
+Text: drag a box on the card and type (it shows as it will look); the box's frame moves it, its handles resize it;
+click a text added earlier to change it. Font, size, bold, italic, colour, alignment and line spacing are remembered
+until changed (media settings card_text). Fill: Flat fill or Recolour (the colour clicked becomes exactly the colour
+picked; the texture stays), Tolerance, All matching, Undo (Ctrl+Z); its own colour and settings (card_fill).
+Colours: the swatch (Windows' colour picker), the eyedropper (the card, or the photo beside it), recent colours
+(card_recent), and Photo…: a photo shown beside the card, with its main colours as swatches (kept while going from
+card to card). The steps themselves are card_edit's; Save makes a copy (photo_edit.save_edit)."""
+
+from __future__ import annotations
+
+import os
+
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap, QTextBlockFormat, QTextCursor
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QColorDialog,
+    QComboBox,
+    QFileDialog,
+    QFontComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSlider,
+    QSpinBox,
+    QTextEdit,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import card_edit, icons
+from .card_edit import FillStep, TextStep
+
+TEXT_DEFAULTS = {"family": "Segoe UI", "size": 24, "bold": False, "italic": False, "colour": "#3a2a20",
+                 "align": "left", "spacing": 1.15}
+FILL_DEFAULTS = {"mode": "recolour", "tolerance": 15, "everywhere": False, "colour": "#d6a0a8"}
+RECENT = 8
+SPACINGS = ["0.8", "1.0", "1.15", "1.5", "2.0"]
+CHECKED = "QToolButton:checked, QPushButton:checked { background: #3b6fc4; color: white; }"
+EDGE = 7  # the typing box's frame: this wide, its handles drawn on it
+
+
+def _swatch(colour: str, size: int, tip: str = "") -> QToolButton:
+    b = QToolButton()
+    b.setFixedSize(size, size)
+    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    b.setToolTip(tip or colour)
+    b.setStyleSheet(f"QToolButton {{ background: {colour}; border: 1px solid #777; border-radius: 3px; }}")
+    return b
+
+
+class ColourRow(QWidget):
+    """Colour: the swatch (choose), the eyedropper, the recent colours, Photo…"""
+
+    def __init__(self, tools: "CardTools", which: str):
+        super().__init__()
+        self.tools, self.which = tools, which
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        row.addWidget(QLabel("Colour"))
+        self.current = _swatch("#000000", 26, "Choose a colour")
+        self.current.clicked.connect(self.choose)
+        row.addWidget(self.current)
+        self.pick = QToolButton()
+        self.pick.setToolTip("Eyedropper: click the card (or the photo beside it) to take a colour from it")
+        icons.put(self.pick, "pick")
+        if self.pick.icon().isNull():
+            self.pick.setText("Pick")
+        self.pick.setCheckable(True)
+        self.pick.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.pick.setStyleSheet(CHECKED)
+        self.pick.toggled.connect(lambda on: tools.set_picking(on, self))
+        row.addWidget(self.pick)
+        self.recent_row = QHBoxLayout()
+        self.recent_row.setSpacing(3)
+        row.addLayout(self.recent_row)
+        photo = QPushButton("Photo…")
+        photo.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        photo.setToolTip("Show a photo beside the card, to take its colours")
+        photo.clicked.connect(tools.choose_photo)
+        row.addWidget(photo)
+
+    def show_colour(self, colour: str) -> None:
+        self.current.setStyleSheet(f"QToolButton {{ background: {colour}; border: 2px solid #4c8dff; "
+                                   "border-radius: 3px; }")
+        self.current.setToolTip(f"Choose a colour ({colour})")
+
+    def show_recent(self, colours: list[str]) -> None:
+        while self.recent_row.count():
+            item = self.recent_row.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for colour in colours[:RECENT]:
+            b = _swatch(colour, 18)
+            b.clicked.connect(lambda _c=False, c=colour: self.tools.set_colour(self.which, c))
+            self.recent_row.addWidget(b)
+
+    def choose(self) -> None:
+        colour = QColorDialog.getColor(QColor(self.tools.colour(self.which)), self.tools.view, "Colour")
+        if colour.isValid():
+            self.tools.set_colour(self.which, colour.name())
+
+
+class PhotoPanel(QFrame):
+    """A photo beside the card (Photo…): click it to take a colour (with the eyedropper on, or any time), or take
+    one of its main colours."""
+
+    closed = Signal()
+    picked = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedWidth(318)
+        self.setStyleSheet("PhotoPanel { background: #24252a; border-radius: 4px; }")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(8, 8, 8, 8)
+        head = QHBoxLayout()
+        self.name = QLabel("")
+        self.name.setStyleSheet("color: #c8ccd2;")
+        head.addWidget(self.name, 1)
+        close = QToolButton()
+        close.setText("✕")
+        close.setToolTip("Close the photo")
+        close.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        close.clicked.connect(self.closed.emit)
+        head.addWidget(close)
+        v.addLayout(head)
+        self.picture = QLabel()
+        self.picture.setCursor(Qt.CursorShape.CrossCursor)
+        self.picture.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.picture.mousePressEvent = self._clicked  # type: ignore[method-assign]
+        v.addWidget(self.picture)
+        hint = QLabel("Click the photo to take a colour,\nor take one of its colours:")
+        hint.setStyleSheet("color: #9aa0a8;")
+        v.addWidget(hint)
+        self.swatches = QHBoxLayout()
+        self.swatches.setSpacing(4)
+        v.addLayout(self.swatches)
+        v.addStretch(1)
+        self.path = ""
+        self._shown = QImage()
+        self.setVisible(False)
+
+    def show_photo(self, path: str) -> bool:
+        from photo_manager.core.thumbs import open_image
+
+        try:
+            image = open_image(path, 1200)
+        except Exception:  # noqa: BLE001 - not a picture we can open
+            return False
+        self.path = path
+        self.name.setText(os.path.basename(path))
+        self.name.setToolTip(path)
+        from .edit_view import to_qimage
+
+        self._shown = to_qimage(image).scaledToWidth(300, Qt.TransformationMode.SmoothTransformation)
+        self.picture.setPixmap(QPixmap.fromImage(self._shown))
+        while self.swatches.count():
+            item = self.swatches.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for colour in card_edit.palette(image):
+            b = _swatch(colour, 34, f"Use this colour ({colour})")
+            b.clicked.connect(lambda _c=False, c=colour: self.picked.emit(c))
+            self.swatches.addWidget(b)
+        self.swatches.addStretch(1)
+        self.setVisible(True)
+        return True
+
+    def _clicked(self, event) -> None:  # type: ignore[no-untyped-def]
+        pos = event.position().toPoint()
+        if 0 <= pos.x() < self._shown.width() and 0 <= pos.y() < self._shown.height():
+            self.picked.emit(self._shown.pixelColor(pos).name())
+
+
+class TextBox(QFrame):
+    """The text being typed, on the card where it'll be: a dashed frame (drag it to move the box), handles at the
+    corners and sides (drag to resize), the text inside as it'll look."""
+
+    def __init__(self, tools: "CardTools", parent: QWidget):
+        super().__init__(parent)
+        self.tools = tools
+        self.box = (0.1, 0.1, 0.9, 0.5)  # fractions of the picture
+        self.edit = QTextEdit(self)
+        self.edit.setFrameShape(QFrame.Shape.NoFrame)
+        self.edit.setAcceptRichText(False)
+        self.edit.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.edit.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.edit.document().setDocumentMargin(0)
+        self.edit.viewport().setAutoFillBackground(False)
+        self.edit.setStyleSheet("QTextEdit { background: transparent; }")
+        self.edit.installEventFilter(self)
+        self._drag: tuple[str, QPointF, tuple] | None = None
+        self.setMouseTracking(True)
+        self.hide()
+
+    # -- where it is
+    def place(self) -> None:
+        rect = self.tools.view.view.picture_rect()
+        x0, y0, x1, y1 = self.box
+        inner = QRectF(rect.left() + x0 * rect.width(), rect.top() + y0 * rect.height(),
+                       (x1 - x0) * rect.width(), (y1 - y0) * rect.height())
+        geo = inner.adjusted(-EDGE, -EDGE, EDGE, EDGE).toRect()
+        if geo != self.geometry():
+            self.setGeometry(geo)
+        self.edit.setGeometry(EDGE, EDGE, max(1, geo.width() - 2 * EDGE), max(1, geo.height() - 2 * EDGE))
+
+    def style(self, step: TextStep, pixel_size: float) -> None:
+        """The text shown as it'll be drawn (the card's size on screen)."""
+        font = QFont(step.family)
+        font.setPixelSize(max(1, round(pixel_size)))
+        font.setBold(step.bold)
+        font.setItalic(step.italic)
+        doc = self.edit.document()
+        doc.setDefaultFont(font)
+        self.edit.setFont(font)
+        cursor = QTextCursor(doc)
+        cursor.select(QTextCursor.SelectionType.Document)
+        block = QTextBlockFormat()
+        block.setAlignment(card_edit.align_flag(step.align))
+        block.setLineHeight(step.spacing * 100, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        cursor.mergeBlockFormat(block)
+        fmt = cursor.charFormat()
+        fmt.setForeground(QColor(step.colour))
+        fmt.setFont(font)
+        cursor.mergeCharFormat(fmt)
+        self.edit.setTextColor(QColor(step.colour))
+        self.edit.setCurrentFont(font)
+        self.edit.setStyleSheet(f"QTextEdit {{ background: transparent; color: {step.colour}; }}")
+
+    # -- the frame: move and resize
+    def paintEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        p = QPainter(self)
+        r = QRectF(self.rect()).adjusted(EDGE / 2, EDGE / 2, -EDGE / 2, -EDGE / 2)
+        p.setPen(QPen(QColor("#4c8dff"), 1.5, Qt.PenStyle.DashLine))
+        p.drawRect(r)
+        p.setPen(QPen(QColor("#4c8dff"), 1.5))
+        p.setBrush(QColor("white"))
+        for x in (r.left(), r.center().x(), r.right()):
+            for y in (r.top(), r.center().y(), r.bottom()):
+                if (x, y) != (r.center().x(), r.center().y()):
+                    p.drawRect(QRectF(x - 4, y - 4, 8, 8))
+
+    def _edges(self, pos) -> str:  # type: ignore[no-untyped-def]
+        """Which edges a press at pos grabs: "" = the frame (move); "l", "tr", … = resize."""
+        r = QRectF(self.rect()).adjusted(EDGE / 2, EDGE / 2, -EDGE / 2, -EDGE / 2)
+        near = 8
+        out = ""
+        handles_x = [r.left(), r.center().x(), r.right()]
+        handles_y = [r.top(), r.center().y(), r.bottom()]
+        on_handle = any(abs(pos.x() - x) <= near and abs(pos.y() - y) <= near for x in handles_x for y in handles_y)
+        if not on_handle:
+            return ""
+        if abs(pos.y() - r.top()) <= near:
+            out += "t"
+        if abs(pos.y() - r.bottom()) <= near:
+            out += "b"
+        if abs(pos.x() - r.left()) <= near:
+            out += "l"
+        if abs(pos.x() - r.right()) <= near:
+            out += "r"
+        return out
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag = (self._edges(event.position()), event.globalPosition(), self.box)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._drag is None:
+            edges = self._edges(event.position())
+            shapes = {"": Qt.CursorShape.SizeAllCursor, "t": Qt.CursorShape.SizeVerCursor,
+                      "b": Qt.CursorShape.SizeVerCursor, "l": Qt.CursorShape.SizeHorCursor,
+                      "r": Qt.CursorShape.SizeHorCursor, "tl": Qt.CursorShape.SizeFDiagCursor,
+                      "br": Qt.CursorShape.SizeFDiagCursor, "tr": Qt.CursorShape.SizeBDiagCursor,
+                      "bl": Qt.CursorShape.SizeBDiagCursor}
+            order = "".join(sorted(edges, key="tblr".index))
+            self.setCursor(shapes.get(order, shapes.get(order[::-1], Qt.CursorShape.SizeAllCursor)))
+            return
+        edges, start, box = self._drag
+        rect = self.tools.view.view.picture_rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        delta = event.globalPosition() - start
+        dx, dy = delta.x() / rect.width(), delta.y() / rect.height()
+        x0, y0, x1, y1 = box
+        if not edges:
+            dx = max(-x0, min(1 - x1, dx))
+            dy = max(-y0, min(1 - y1, dy))
+            x0, x1, y0, y1 = x0 + dx, x1 + dx, y0 + dy, y1 + dy
+        else:
+            least = 0.03
+            if "l" in edges:
+                x0 = max(0.0, min(x1 - least, x0 + dx))
+            if "r" in edges:
+                x1 = min(1.0, max(x0 + least, x1 + dx))
+            if "t" in edges:
+                y0 = max(0.0, min(y1 - least, y0 + dy))
+            if "b" in edges:
+                y1 = min(1.0, max(y0 + least, y1 + dy))
+        self.box = (x0, y0, x1, y1)
+        self.place()
+
+    def mouseReleaseEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._drag = None
+        self.edit.setFocus()
+
+    def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
+        from PySide6.QtCore import QEvent
+
+        if obj is self.edit and event.type() == QEvent.Type.KeyPress:
+            key, mods = event.key(), event.modifiers()
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and mods & Qt.KeyboardModifier.ControlModifier:
+                self.tools.add_text()
+                return True
+            if key == Qt.Key.Key_Escape:
+                self.tools.cancel_text()
+                return True
+        return super().eventFilter(obj, event)
+
+
+class CardTools:
+    """Text and Fill in the Edit view (built by EditView)."""
+
+    def __init__(self, view) -> None:  # type: ignore[no-untyped-def]
+        self.view = view               # the EditView
+        self.settings = None           # Media Manager's settings (card_text, card_fill, card_recent); edit_mode
+        self.steps: list = []          # done to the card, in order (card_edit)
+        self.tool = ""                 # "" | "text" | "fill"
+        self.picking_row: ColourRow | None = None
+        self._loading = False
+        self.editing: TextStep | None = None  # the text in the box being typed (its place in steps: _edit_at)
+        self._edit_at = -1
+        self._band: tuple[QPointF, QPointF] | None = None  # the box being dragged out
+        self._opened_at = 0            # how many steps there were when the tool was opened (Cancel goes back)
+        self.dpi = card_edit.DEFAULT_DPI
+        self.full_width = 1            # the card's full width as shown (turned), for point sizes on screen
+
+        self.text_btn = QPushButton("T  Text")
+        self.text_btn.setToolTip("Type onto the card (T)")
+        self.fill_btn = QPushButton("Fill")
+        self.fill_btn.setToolTip("Fill or recolour part of the card (F)")
+        icons.put(self.fill_btn, "fill")
+        for b, name in ((self.text_btn, "text"), (self.fill_btn, "fill")):
+            b.setCheckable(True)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setStyleSheet(CHECKED)
+            b.clicked.connect(lambda on, name=name: self.open_tool(name) if on else self.close_tool())
+
+        # -- Text's bar
+        self.text_bar = QWidget()
+        tv = QVBoxLayout(self.text_bar)
+        tv.setContentsMargins(0, 0, 0, 0)
+        tv.setSpacing(4)
+        r1, r2 = QHBoxLayout(), QHBoxLayout()
+        r1.addWidget(QLabel("Font"))
+        self.font = QFontComboBox()
+        self.font.setMinimumWidth(170)
+        self.font.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        r1.addWidget(self.font)
+        self.size = QSpinBox()
+        self.size.setRange(4, 400)
+        self.size.setSuffix(" pt")
+        self.size.setToolTip("Text size, in points as printed")
+        r1.addWidget(self.size)
+        self.bold, self.italic = QToolButton(), QToolButton()
+        for b, text, tip in ((self.bold, "B", "Bold"), (self.italic, "I", "Italic")):
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setCheckable(True)
+            b.setFixedWidth(28)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setStyleSheet(CHECKED)
+            f = b.font()
+            f.setBold(text == "B")
+            f.setItalic(text == "I")
+            b.setFont(f)
+            r1.addWidget(b)
+        r1.addSpacing(10)
+        self.text_colour = ColourRow(self, "text")
+        r1.addWidget(self.text_colour)
+        r1.addStretch(1)
+        r2.addWidget(QLabel("Align"))
+        self.aligns = QButtonGroup(self.text_bar)
+        self.align_btns: dict[str, QToolButton] = {}
+        for name, title in zip(card_edit.ALIGNS, ("Left", "Centre", "Right", "Justify"), strict=True):
+            b = QToolButton()
+            b.setText(title)
+            b.setCheckable(True)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setStyleSheet(CHECKED)
+            self.aligns.addButton(b)
+            self.align_btns[name] = b
+            r2.addWidget(b)
+        r2.addSpacing(10)
+        r2.addWidget(QLabel("Line spacing"))
+        self.spacing = QComboBox()
+        self.spacing.setEditable(True)
+        self.spacing.addItems(SPACINGS)
+        self.spacing.setFixedWidth(70)
+        r2.addWidget(self.spacing)
+        r2.addStretch(1)
+        self.text_hint = QLabel("Drag a box on the card · click text to change it")
+        self.text_hint.setStyleSheet("color: #9aa0a8;")
+        r2.addWidget(self.text_hint)
+        self.add_btn = QPushButton("Add text (Ctrl+Enter)")
+        self.add_btn.clicked.connect(self.add_text)
+        cancel = QPushButton("Cancel")
+        cancel.setToolTip("Throw away the text being typed")
+        cancel.clicked.connect(self.cancel_text)
+        for b in (self.add_btn, cancel):
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            r2.addWidget(b)
+        tv.addLayout(r1)
+        tv.addLayout(r2)
+        self.text_bar.setVisible(False)
+
+        # -- Fill's bar
+        self.fill_bar = QWidget()
+        fv = QVBoxLayout(self.fill_bar)
+        fv.setContentsMargins(0, 0, 0, 0)
+        fv.setSpacing(4)
+        f1, f2 = QHBoxLayout(), QHBoxLayout()
+        self.modes = QButtonGroup(self.fill_bar)
+        self.mode_btns: dict[str, QToolButton] = {}
+        for name, title, tip in (("flat", "Flat fill", "The area becomes the colour, flat"),
+                                 ("recolour", "Recolour", "The colour you click becomes the picked colour; "
+                                                          "the texture stays")):
+            b = QToolButton()
+            b.setText(title)
+            b.setToolTip(tip)
+            b.setCheckable(True)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setStyleSheet(CHECKED)
+            self.modes.addButton(b)
+            self.mode_btns[name] = b
+            f1.addWidget(b)
+        f1.addSpacing(10)
+        self.fill_colour = ColourRow(self, "fill")
+        f1.addWidget(self.fill_colour)
+        f1.addSpacing(10)
+        f1.addWidget(QLabel("Tolerance"))
+        self.tolerance = QSlider(Qt.Orientation.Horizontal)
+        self.tolerance.setRange(0, 100)
+        self.tolerance.setFixedWidth(120)
+        self.tolerance.setToolTip("How close a colour must be to the one you click to be filled too "
+                                  "(0: that colour only)")
+        self.tolerance.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.tol_number = QLabel("")
+        self.tol_number.setMinimumWidth(24)
+        self.tolerance.valueChanged.connect(lambda v: self.tol_number.setText(str(v)))
+        f1.addWidget(self.tolerance)
+        f1.addWidget(self.tol_number)
+        self.everywhere = QCheckBox("All matching")
+        self.everywhere.setToolTip("Change that colour everywhere on the card, not just the area you click")
+        self.everywhere.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        f1.addWidget(self.everywhere)
+        f1.addStretch(1)
+        hint = QLabel("Click the card to fill · Ctrl+Z undoes the last fill")
+        hint.setStyleSheet("color: #9aa0a8;")
+        f2.addWidget(hint)
+        f2.addStretch(1)
+        self.undo_btn = QPushButton("Undo (Ctrl+Z)")
+        self.undo_btn.clicked.connect(self.undo)
+        done = QPushButton("Done (Enter)")
+        done.clicked.connect(self.close_tool)
+        cancel_fill = QPushButton("Cancel")
+        cancel_fill.setToolTip("Take back what was done since Fill was opened")
+        cancel_fill.clicked.connect(self.cancel_tool)
+        for b in (self.undo_btn, done, cancel_fill):
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            f2.addWidget(b)
+        fv.addLayout(f1)
+        fv.addLayout(f2)
+        self.fill_bar.setVisible(False)
+
+        self.photo = PhotoPanel()
+        self.photo.closed.connect(lambda: self.photo.setVisible(False))
+        self.photo.picked.connect(self._photo_colour)
+        self.box = TextBox(self, view.view)
+        view.view.tools = self
+
+        self._load_settings()
+        for signal in (self.font.currentFontChanged, self.size.valueChanged, self.bold.toggled, self.italic.toggled,
+                       self.aligns.buttonToggled, self.spacing.currentTextChanged):
+            signal.connect(lambda *_a: self._text_changed())
+        for signal in (self.modes.buttonToggled, self.tolerance.valueChanged, self.everywhere.toggled):
+            signal.connect(lambda *_a: self._fill_changed())
+
+    # ---------------------------------------------------------------- settings (kept until changed)
+    def _store(self, name: str):  # type: ignore[no-untyped-def]
+        value = getattr(self.settings, name, None) if self.settings is not None else None
+        return value or ([] if name == "card_recent" else {})
+
+    def _load_settings(self) -> None:
+        text = {**TEXT_DEFAULTS, **(self._store("card_text") or {})}
+        fill = {**FILL_DEFAULTS, **(self._store("card_fill") or {})}
+        self._loading = True
+        self.font.setCurrentFont(QFont(text["family"]))
+        self.size.setValue(int(text["size"]))
+        self.bold.setChecked(bool(text["bold"]))
+        self.italic.setChecked(bool(text["italic"]))
+        self.align_btns.get(text["align"], self.align_btns["left"]).setChecked(True)
+        self.spacing.setCurrentText(f"{float(text['spacing']):g}")
+        self.mode_btns.get(fill["mode"], self.mode_btns["recolour"]).setChecked(True)
+        self.tolerance.setValue(int(fill["tolerance"]))
+        self.tol_number.setText(str(self.tolerance.value()))
+        self.everywhere.setChecked(bool(fill["everywhere"]))
+        self._colours = {"text": text["colour"], "fill": fill["colour"]}
+        self.text_colour.show_colour(self._colours["text"])
+        self.fill_colour.show_colour(self._colours["fill"])
+        recent = list(self._store("card_recent") or [])
+        self.text_colour.show_recent(recent)
+        self.fill_colour.show_recent(recent)
+        self._loading = False
+
+    def use_settings(self, settings) -> None:  # type: ignore[no-untyped-def]
+        self.settings = settings
+        self._load_settings()
+
+    def _save(self) -> None:
+        if self.settings is None or self._loading:
+            return
+        self.settings.card_text = {"family": self.font.currentFont().family(), "size": self.size.value(),
+                                   "bold": self.bold.isChecked(), "italic": self.italic.isChecked(),
+                                   "colour": self._colours["text"], "align": self.align(),
+                                   "spacing": self.line_spacing()}
+        self.settings.card_fill = {"mode": self.mode(), "tolerance": self.tolerance.value(),
+                                   "everywhere": self.everywhere.isChecked(), "colour": self._colours["fill"]}
+        try:
+            self.settings.save()
+        except OSError:
+            pass
+
+    def align(self) -> str:
+        return next((name for name, b in self.align_btns.items() if b.isChecked()), "left")
+
+    def mode(self) -> str:
+        return next((name for name, b in self.mode_btns.items() if b.isChecked()), "recolour")
+
+    def line_spacing(self) -> float:
+        try:
+            return max(0.5, min(4.0, float(self.spacing.currentText().replace(",", "."))))
+        except ValueError:
+            return 1.15
+
+    def colour(self, which: str) -> str:
+        return self._colours[which]
+
+    def set_colour(self, which: str, colour: str) -> None:
+        self._colours[which] = colour
+        (self.text_colour if which == "text" else self.fill_colour).show_colour(colour)
+        recent = [colour] + [c for c in (self._store("card_recent") or []) if c.lower() != colour.lower()]
+        if self.settings is not None:
+            self.settings.card_recent = recent[:RECENT]
+        self.text_colour.show_recent(recent)
+        self.fill_colour.show_recent(recent)
+        self._save()
+        if which == "text":
+            self._restyle()
+
+    def text_step(self, text: str = "", box: tuple = (0, 0, 1, 1)) -> TextStep:
+        return TextStep(box=tuple(box), text=text, family=self.font.currentFont().family(),  # type: ignore[arg-type]
+                        size=float(self.size.value()), bold=self.bold.isChecked(), italic=self.italic.isChecked(),
+                        colour=self._colours["text"], align=self.align(), spacing=self.line_spacing())
+
+    def _text_changed(self) -> None:
+        if self._loading:
+            return
+        self._save()
+        self._restyle()
+
+    def _fill_changed(self) -> None:
+        if not self._loading:
+            self._save()
+
+    # ---------------------------------------------------------------- the tools
+    def allowed(self) -> bool:
+        return card_edit.can_card_edit(self.view.path)
+
+    def enable(self) -> None:
+        ok = self.allowed()
+        for b in (self.text_btn, self.fill_btn):
+            b.setEnabled(ok)
+            b.setToolTip(b.toolTip().split("\n")[0] + ("" if ok else "\n(for JPG and PNG cards)"))
+        if not ok and self.tool:
+            self.close_tool()
+
+    def open_tool(self, name: str) -> None:
+        if not self.allowed():
+            self.text_btn.setChecked(False)
+            self.fill_btn.setChecked(False)
+            return
+        if self.tool and self.tool != name:
+            self.close_tool()
+        view = self.view
+        if view.cropping:
+            view.cancel_crop()
+        self.tool = name
+        self._opened_at = len(self.steps)
+        self.text_btn.setChecked(name == "text")
+        self.fill_btn.setChecked(name == "fill")
+        self.text_bar.setVisible(name == "text")
+        self.fill_bar.setVisible(name == "fill")
+        view.view.split = 0.0  # all of it as it'll be
+        self._cursor()
+        view.view.update()
+
+    def close_tool(self) -> None:
+        if self.tool == "text":
+            self.add_text()
+        self.tool = ""
+        self.set_picking(False)
+        self.text_btn.setChecked(False)
+        self.fill_btn.setChecked(False)
+        self.text_bar.setVisible(False)
+        self.fill_bar.setVisible(False)
+        self._cursor()
+        self.view.setFocus()
+
+    def cancel_tool(self) -> None:
+        """Fill's Cancel: what was done since it was opened is taken back."""
+        if self.tool == "text":
+            self.cancel_text()
+        del self.steps[self._opened_at:]
+        self._changed()
+        self.tool = ""
+        self.close_tool()
+
+    def _cursor(self) -> None:
+        v = self.view.view
+        if self.picking_row is not None:
+            v.setCursor(Qt.CursorShape.CrossCursor)
+        elif self.tool == "text":
+            v.setCursor(Qt.CursorShape.IBeamCursor)
+        elif self.tool == "fill":
+            v.setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            v.set_picking(v.picking)
+
+    def set_picking(self, on: bool, row: ColourRow | None = None) -> None:
+        """The eyedropper: the next click on the card (or the photo) takes its colour."""
+        for r in (self.text_colour, self.fill_colour):
+            r.pick.blockSignals(True)
+            r.pick.setChecked(on and r is row)
+            r.pick.blockSignals(False)
+        self.picking_row = row if on else None
+        self._cursor()
+
+    def _photo_colour(self, colour: str) -> None:
+        which = self.picking_row.which if self.picking_row is not None else ("text" if self.tool == "text" else "fill")
+        self.set_colour(which, colour)
+        self.set_picking(False)
+
+    def choose_photo(self) -> None:
+        start = os.path.dirname(self.photo.path or self.view.path)
+        path, _f = QFileDialog.getOpenFileName(self.view, "A photo to take colours from", start,
+                                               "Pictures (*.jpg *.jpeg *.png *.heic *.heif *.webp *.tif *.tiff "
+                                               "*.bmp *.gif)")
+        if path:
+            self.photo.show_photo(path)
+
+    # ---------------------------------------------------------------- on the card (CompareView passes clicks)
+    def active(self) -> bool:
+        return bool(self.tool) or self.picking_row is not None
+
+    def _fraction(self, pos) -> tuple[float, float] | None:  # type: ignore[no-untyped-def]
+        rect = self.view.view.picture_rect()
+        if rect.width() <= 0 or not rect.contains(pos):
+            return None
+        return (pos.x() - rect.left()) / rect.width(), (pos.y() - rect.top()) / rect.height()
+
+    def press(self, event) -> bool:  # type: ignore[no-untyped-def]
+        if not self.active() or event.button() != Qt.MouseButton.LeftButton:
+            return False
+        at = self._fraction(event.position())
+        if self.picking_row is not None:
+            if at is not None:
+                shown = self.view.shown_image()
+                self.set_colour(self.picking_row.which, card_edit.colour_at(shown, *at))
+            self.set_picking(False)
+            return True
+        if at is None:
+            return True
+        if self.tool == "fill":
+            self.steps.append(FillStep(at[0], at[1], self._colours["fill"], self.tolerance.value(), self.mode(),
+                                       self.everywhere.isChecked()))
+            self._changed()
+            return True
+        if self.tool == "text":
+            if self.editing is not None:
+                self.add_text()
+            hit = self._text_at(*at)
+            if hit >= 0:
+                self._open_text(hit)
+            else:
+                self._band = (event.position(), event.position())
+            return True
+        return False
+
+    def move(self, event) -> bool:  # type: ignore[no-untyped-def]
+        if self._band is None:
+            return self.active()
+        self._band = (self._band[0], event.position())
+        self.view.view.update()
+        return True
+
+    def release(self, event) -> bool:  # type: ignore[no-untyped-def]
+        if self._band is None:
+            return self.active()
+        start, end = self._band
+        self._band = None
+        rect = self.view.view.picture_rect()
+        band = QRectF(start, end).normalized().intersected(rect)
+        if band.width() < 20 or band.height() < 12:  # a click: a box from there, most of the way across
+            a = self._fraction(start) or (0.1, 0.1)
+            x0, y0 = a
+            box = (x0, y0, max(x0 + 0.05, min(0.95, x0 + 0.6)), min(1.0, y0 + 0.2))
+        else:
+            box = ((band.left() - rect.left()) / rect.width(), (band.top() - rect.top()) / rect.height(),
+                   (band.right() - rect.left()) / rect.width(), (band.bottom() - rect.top()) / rect.height())
+        self._start_text(self.text_step("", box), -1)
+        self.view.view.update()
+        return True
+
+    def paint(self, p: QPainter) -> None:
+        if self._band is not None:
+            p.setPen(QPen(QColor("#4c8dff"), 1.5, Qt.PenStyle.DashLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(*self._band).normalized())
+        if self.editing is not None:
+            self.box.place()
+
+    def _text_at(self, fx: float, fy: float) -> int:
+        for i in range(len(self.steps) - 1, -1, -1):
+            s = self.steps[i]
+            if isinstance(s, TextStep) and s.box[0] <= fx <= s.box[2] and s.box[1] <= fy <= s.box[3]:
+                return i
+        return -1
+
+    # ---------------------------------------------------------------- typing
+    def screen_pixels(self, step: TextStep) -> float:
+        """The text's pixel size on screen (the card as shown, at its DPI)."""
+        rect = self.view.view.picture_rect()
+        return step.size * self.dpi / 72 * rect.width() / max(1, self.full_width)
+
+    def _start_text(self, step: TextStep, index: int) -> None:
+        self.editing, self._edit_at = step, index
+        self.box.box = step.box
+        self.box.edit.setPlainText(step.text)
+        self.box.place()
+        self.box.style(step, self.screen_pixels(step))
+        self.box.show()
+        self.box.raise_()
+        self.box.edit.setFocus()
+        self.box.edit.moveCursor(QTextCursor.MoveOperation.End)
+
+    def _open_text(self, index: int) -> None:
+        """A text added before: back into the box (its style into the bar), out of the picture until added again."""
+        step = self.steps.pop(index)
+        self._loading = True
+        self.font.setCurrentFont(QFont(step.family))
+        self.size.setValue(int(round(step.size)))
+        self.bold.setChecked(step.bold)
+        self.italic.setChecked(step.italic)
+        self.align_btns.get(step.align, self.align_btns["left"]).setChecked(True)
+        self.spacing.setCurrentText(f"{step.spacing:g}")
+        self._colours["text"] = step.colour
+        self.text_colour.show_colour(step.colour)
+        self._loading = False
+        self._changed()
+        self._start_text(step, index)
+
+    def _restyle(self) -> None:
+        if self.editing is not None:
+            step = self.text_step(self.box.edit.toPlainText(), self.box.box)
+            self.box.style(step, self.screen_pixels(step))
+
+    def add_text(self) -> None:
+        if self.editing is None:
+            return
+        text = self.box.edit.toPlainText()
+        step = self.text_step(text, self.box.box)
+        at = self._edit_at
+        self.editing, self._edit_at = None, -1
+        self.box.hide()
+        if text.strip():
+            if 0 <= at <= len(self.steps):
+                self.steps.insert(at, step)
+            else:
+                self.steps.append(step)
+        self._changed()
+        self.view.setFocus() if self.tool != "text" else self.view.view.setFocus()
+
+    def cancel_text(self) -> None:
+        self.editing, self._edit_at = None, -1
+        self.box.hide()
+        self.view.view.setFocus()
+        self._changed()
+
+    def undo(self) -> None:
+        if self.editing is not None:
+            self.cancel_text()
+            return
+        if self.steps:
+            self.steps.pop()
+            self._changed()
+
+    # ---------------------------------------------------------------- the card
+    def load(self, path: str, full_width: int) -> None:
+        """A card (or photo) opened: no steps yet; the tool stays open for the next card (if it's a card)."""
+        self.editing, self._edit_at = None, -1
+        self.box.hide()
+        self.steps = []
+        self.dpi = card_edit.card_dpi(path)
+        self.full_width = full_width
+        self.enable()
+
+    def all_steps(self) -> list:
+        """What will be saved: the text being typed is added first."""
+        if self.editing is not None:
+            self.add_text()
+        return list(self.steps)
+
+    def pending(self) -> bool:
+        return bool(self.steps) or (self.editing is not None and bool(self.box.edit.toPlainText().strip()))
+
+    def _changed(self) -> None:
+        self.view.steps_changed()
+

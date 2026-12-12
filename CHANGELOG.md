@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.50
+
+- Edit › T Text (T): drag a box on a card (or click) and type your journaling. Font (any installed font, emoji
+  too), size, bold, italic, colour, alignment and line spacing; the font and colour stay until you change them.
+  Click text you added to change it; Add text = Ctrl+Enter.
+- Edit › Fill (F): Recolour (the colour you click becomes exactly the colour you picked, its texture kept) or Flat
+  fill; Tolerance (how close a colour must be to be filled) and All matching; Ctrl+Z undoes the last fill.
+- Colours: the swatch, an eyedropper, your recent colours, and Photo…: a photo beside the card with its main
+  colours, to match a card to its photos (it stays while you go from card to card).
+- Saving a card with text or fills makes a copy, "<name> - journaled.jpg/png"; the blank card stays. JPG and PNG.
 ## 0.7.49
 
 - Print sheet: a photo with a label has its label printed beside it instead of its week (the name of your label view

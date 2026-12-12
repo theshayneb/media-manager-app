@@ -53,6 +53,10 @@ class MediaSettings:
     photo_views: list = field(default_factory=list)
     last_music_move: str = ""     # Music's Move to: the folder used last (at the top of the menu)
     last_movie_move: str = ""     # Movies & TV's Move to: the folder used last (the folder picker starts there)
+    # Edit's Text and Fill (card_tools): kept until changed (the user's request)
+    card_text: dict = field(default_factory=dict)   # font, size, bold, italic, colour, align, spacing
+    card_fill: dict = field(default_factory=dict)   # mode, tolerance, everywhere, colour
+    card_recent: list = field(default_factory=list)  # the recent colours
     window_state: str = ""        # where the Folders, Selected and Tags panels are
 
     path: Path = field(default_factory=lambda: config_dir() / "settings.json", repr=False)
