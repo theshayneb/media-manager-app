@@ -58,6 +58,15 @@ def test_every_cut_goes_all_the_way_across_with_marks_at_both_ends():
     for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}:  # each row line: left and right
         assert any(m[1] == m[3] == y and m[2] < left for m in marks)
         assert any(m[1] == m[3] == y and m[0] > right for m in marks)
+    _marks_stay_off_the_pictures(sheet, marks)
+    # Where cuts meet inside the arrangement: a cross, along the cuts in every direction (the approved mock-up).
+    inner = [(x, y) for x in {p.x for p in sheet.placed} | {p.x + p.w for p in sheet.placed}
+             for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}
+             if left < x < right and top < y < bottom]
+    assert inner
+    for x, y in inner:
+        ends = [m for m in marks if (x, y) in ((m[0], m[1]), (m[2], m[3]))]
+        assert len(ends) == 4 and all(0 < max(m[2] - m[0], m[3] - m[1]) <= print_sheet.MARK for m in ends)
     # The user's example: a tall 6x4 beside two stacked ones isn't allowed (a cut would go through it).
     from media_manager.print_sheet import Placed, Sheet
 
@@ -65,6 +74,25 @@ def test_every_cut_goes_all_the_way_across_with_marks_at_both_ends():
                         Placed(Piece("b", 3520, 2340), 2340, 0, False),
                         Placed(Piece("c", 3520, 2340), 2340, 2340, False)])
     assert print_sheet.cuts_cross_a_photo(bad)
+
+
+def _marks_stay_off_the_pictures(sheet, marks):
+    """No mark goes into a photo (at most along its edge), and all are on the printable part of the paper."""
+    w, h = sheet.size
+    for x0, y0, x1, y1 in marks:
+        assert MARGIN <= x0 <= x1 <= w - MARGIN and MARGIN <= y0 <= y1 <= h - MARGIN
+        for p in sheet.placed:
+            assert not (p.x < x0 < p.x + p.w and p.y < max(y0, p.y) < min(y1, p.y + p.h) and x0 == x1)
+            assert not (p.y < y0 < p.y + p.h and p.x < max(x0, p.x) < min(x1, p.x + p.w) and y0 == y1)
+            assert not (p.x < x0 < p.x + p.w and p.y < y0 < p.y + p.h)
+
+
+def test_marks_on_every_arrangement_stay_off_the_pictures():
+    for names in (("3x4", "3x4", "3x4", "6x4", "3x8"), ("6x4", "6x4", "3x4", "3x4", "3x4"), ("6x8", "3x4"),
+                  ("3x4",) * 6, ("6x4", "3x8", "3x4")):
+        [sheet, *_rest], _ = arrange(pieces(*names))
+        _marks_stay_off_the_pictures(sheet, crop_marks(sheet))
+        assert len(crop_marks(sheet)) >= 8
 
 
 def test_too_big_for_the_paper():

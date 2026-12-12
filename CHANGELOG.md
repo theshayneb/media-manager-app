@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.47
+
+- Folders list (your approved mock-up): a small grey number after each folder's name says how many items are in it
+  (photos and videos, songs, or videos; counted again every minute and when the list changes).
+- Print sheet (your approved mock-up): the crop marks are longer (0.5 in), and where cuts meet between photos there's
+  a cross along the cuts in every direction (on the line between two prints' white borders, never on a picture).
+
 ## 0.7.46
 
 - Move to: the folder you moved to last is at the top: first in Photos' list (then favorites, then the other recent

@@ -876,3 +876,34 @@ def test_qr_button_for_one_video(tmp_path):
         assert photos.qr_action.isEnabled() == video.endswith(".mp4")
         photos.qr_action.trigger()
     assert [p.endswith("v.mp4") for p in asked] == [True]
+
+
+def test_folders_list_shows_item_counts(tmp_path):
+    """Each folder's item count, small after its name (the approved mock-up), counted the way each part lists."""
+    from media_manager import shell
+
+    QApplication.instance() or QApplication([])
+    from media_manager.app import build_window
+
+    _music_folders(tmp_path)
+    for name in ("A - One.mp3", "B - Two.mp3", "notes.txt"):
+        (tmp_path / "Library" / name).write_bytes(b"")
+    pics = tmp_path / "Pics"
+    pics.mkdir()
+    for name in ("a.jpg", "b.png", "c.mp4", "readme.txt"):
+        (pics / name).write_bytes(b"")
+    win = build_window()
+    win.photos.settings.favorites = [str(pics)]
+    win.fill()
+
+    def count(kind, key):
+        item = win._item(kind, key)
+        return item.data(shell.COUNT_ROLE) if item else None
+
+    assert _wait(lambda: count("music", "library") == 2 and count("photos", "fav:" + str(pics)) == 3, 10)
+    assert count("music", "review") == 0
+    (pics / "d.jpg").write_bytes(b"")
+    win.folder_counts.refresh()
+    assert _wait(lambda: count("photos", "fav:" + str(pics)) == 4, 10)
+    win.list.grab()  # draws without trouble
+    win.close()

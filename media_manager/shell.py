@@ -8,8 +8,19 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, Qt, QTimer
-from PySide6.QtGui import QAction, QBrush, QColor, QDrag, QFont, QIcon, QKeySequence, QPainter, QPen
+from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import (
+    QAction,
+    QBrush,
+    QColor,
+    QDrag,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPen,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
@@ -41,6 +52,8 @@ NEW_COLOUR = "#f0a830"   # a Movies & TV folder with new videos in it
 WATCH_EVERY_MS = 60_000  # how often the Movies & TV folders are checked for new videos
 KEY_ROLE = Qt.ItemDataRole.UserRole + 1
 BAR_ROLE = Qt.ItemDataRole.UserRole + 7  # a label view's colour: a bar down its left side
+COUNT_ROLE = Qt.ItemDataRole.UserRole + 8  # how many items are in the folder (drawn small after its name)
+COUNT_COLOUR = "#8a9099"
 
 
 ORDER_MIME = "application/x-media-manager-folder"
@@ -109,6 +122,7 @@ class FolderList(QListWidget):
 
     def paintEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         super().paintEvent(event)
+        self._paint_counts(event.rect())
         bars = [(self.visualItemRect(self.item(r)), self.item(r).data(BAR_ROLE)) for r in range(self.count())
                 if self.item(r).data(BAR_ROLE)]
         if bars:  # label views: a bar in the label's colour, so they read as "label folders"
@@ -121,6 +135,32 @@ class FolderList(QListWidget):
             p = QPainter(self.viewport())
             p.setPen(QPen(QColor("#4c8dff"), 3))
             p.drawLine(4, self._line_y, self.viewport().width() - 4, self._line_y)
+            p.end()
+
+    def _paint_counts(self, area) -> None:  # type: ignore[no-untyped-def]
+        """Each folder's item count: a small grey number after its name (the user's approved mock-up)."""
+        p = None
+        for row in range(self.count()):
+            item = self.item(row)
+            n = item.data(COUNT_ROLE)
+            rect = self.visualItemRect(item)
+            if n is None or not rect.intersects(area):
+                continue
+            if p is None:
+                p = QPainter(self.viewport())
+                small = QFont(self.font())
+                if small.pixelSize() > 0:
+                    small.setPixelSize(max(7, round(small.pixelSize() * 0.6)))
+                else:
+                    small.setPointSizeF(max(5.0, small.pointSizeF() * 0.6))
+                p.setFont(small)
+            name_font = QFont(self.font())
+            name_font.setBold(item.font().bold())  # (a Movies & TV folder with new videos is bold)
+            x = rect.left() + 6 + QFontMetrics(name_font).horizontalAdvance(item.text()) + 7
+            p.setPen(QColor("#dfe6f0") if item.isSelected() else QColor(COUNT_COLOUR))
+            p.drawText(QRect(x, rect.top(), max(0, rect.right() - x), rect.height()),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), f"{n:,}")
+        if p is not None:
             p.end()
 
     def _photo_folder_at(self, pos) -> str:  # type: ignore[no-untyped-def]
@@ -409,6 +449,9 @@ class MediaWindow(QMainWindow):
 
                     colour = LABEL_COLORS.get(view["label"])
                     item.setData(BAR_ROLE, colour.name() if colour else None)
+                counts = getattr(self, "folder_counts", None)
+                if counts is not None and key in counts.counts:
+                    item.setData(COUNT_ROLE, counts.counts[key])
                 if kind == "movies" and self.new_videos.get(key[6:]):
                     font = item.font()
                     font.setBold(True)
@@ -418,6 +461,30 @@ class MediaWindow(QMainWindow):
                 if (kind, key) == keep:
                     self.list.setCurrentItem(item)
         self._filling = False
+        if getattr(self, "folder_counts", None) is not None:
+            self.folder_counts.soon.start()  # (a folder added, removed or changed: counted again)
+
+    def _count_jobs(self) -> list:
+        """What the Folders list's counts are of: (key, kind, folder, with subfolders)."""
+        jobs = []
+        groups = self.photos.settings.folder_groups
+        for f in self.photos.settings.favorites:
+            jobs.append(("fav:" + f, "photos", f,
+                         groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder"))
+        for d in self.music.view_defs():
+            if d.get("kind") != "search":
+                jobs.append((d["key"], "music", self.music.folder(d["key"]), self.music.subfolders(d["key"])))
+        for f in self.media.movie_folders:
+            jobs.append(("movie:" + f["path"], "movies", f["path"], True))
+        return jobs
+
+    def _show_counts(self) -> None:
+        counts = self.folder_counts.counts
+        for row in range(self.list.count()):
+            item = self.list.item(row)
+            key = item.data(KEY_ROLE)
+            item.setData(COUNT_ROLE, counts.get(key) if key else None)
+        self.list.viewport().update()
 
     def _item(self, kind: str, key: str) -> QListWidgetItem | None:
         for row in range(self.list.count()):
@@ -681,6 +748,12 @@ class MediaWindow(QMainWindow):
         from .autorefresh import AutoRefresh
 
         self.autorefresh = AutoRefresh(self)
+        # The Folders list's item counts (approved mock-up)
+        from .folder_counts import FolderCounts
+
+        self.folder_counts = FolderCounts(self._count_jobs, self)
+        self.folder_counts.changed.connect(self._show_counts)
+        self.folder_counts.soon.start()
         icons.Watcher.start()  # line icons: right-click menus, theme changes
         # No "missing data" marks in the print folder (Print size copies, not the real photos)
         from photo_manager.ui import grid as photo_grid
