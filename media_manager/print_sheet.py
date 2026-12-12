@@ -307,6 +307,15 @@ def render(sheet: Sheet, images: dict[str, Image.Image] | None = None, grey: str
     return page
 
 
+def sheet_weeks(sheet: Sheet) -> str:
+    """"Week 33, Week 34, Week 35": every week the sheet's photos are from, in order (for its file name)."""
+    def number(week: str) -> int:
+        digits = re.findall(r"\d+", week)
+        return int(digits[0]) if digits else 0
+
+    return ", ".join(sorted({p.piece.week for p in sheet.placed if p.piece.week}, key=number))
+
+
 def sheet_name(week: str, number: int) -> str:
     """"Week 46 - Sheet 1.jpg" (the scrapbook week of its photos)."""
     return f"{week} - Sheet {number}.jpg" if week else f"Sheet {number}.jpg"

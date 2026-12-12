@@ -1547,3 +1547,27 @@ def test_filter_printed_and_not_printed(window):
     assert items[0].path not in [i.path for i in win.model.items] and len(win.model.items) == len(items) - 1
     win.clear_filter()
     assert len(win.model.items) == len(items)
+
+
+def test_shift_p_toggles_wherever_the_focus_is(window):
+    """Shift+P opens AND closes the big preview, even when the focus isn't on the grid or the preview (it used to
+    need it there, so after a click in Details it didn't close)."""
+    from PySide6.QtTest import QTest
+
+    win, folder, et = window
+    win.show()
+    win.activateWindow()
+    QApplication.processEvents()
+    path = str(folder / "vacation.jpg")
+    win.grid.select_paths([path], current=path)
+    win.grid.setFocus()
+    QTest.keyClick(win.grid, Qt.Key.Key_P, Qt.KeyboardModifier.ShiftModifier)
+    assert win.previewing
+    button = win.sidebar.location.gps_btn  # the focus somewhere in Details
+    button.setFocus()
+    QTest.keyClick(button, Qt.Key.Key_P, Qt.KeyboardModifier.ShiftModifier)
+    assert not win.previewing
+    QTest.keyClick(button, Qt.Key.Key_P, Qt.KeyboardModifier.ShiftModifier)
+    assert win.previewing
+    QTest.keyClick(win.preview, Qt.Key.Key_P, Qt.KeyboardModifier.ShiftModifier)
+    assert not win.previewing

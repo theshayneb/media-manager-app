@@ -31,7 +31,7 @@ from . import print_sheet
 from .print_sheet import Piece, Placed, Sheet
 
 SELECTED_NAME = "background: #3b6fc4; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
-PREVIEW = 8  # the preview is drawn at 1/8 of the real size (75 DPI)
+PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
 
 
 def _qimage(image: Image.Image) -> QImage:
@@ -426,28 +426,17 @@ class PrintSheetWindow(QDialog):
             return ""
         return f"Week {album_week(taken.date(), getattr(self.photos.settings, 'week_start', 'sunday'))[1]}"
 
-    def _week(self) -> str:
-        """"Week 46" (the scrapbook week of the first photo with a date taken)."""
-        from photo_manager.ui.grid import album_week
-
-        for piece in self.pieces:
-            item = self.photos.model.item(piece.path)
-            meta = getattr(item, "meta", None)
-            if meta is not None and meta.date_taken is not None:
-                return f"Week {album_week(meta.date_taken.date(), self.photos.settings.week_start)[1]}"
-        return ""
-
     def save_sheets(self) -> list[str]:
         folder = self.media.print_folder
         if not os.path.isdir(folder):
             QMessageBox.warning(self, "Print sheet", f"The Project Life folder isn't there:\n{folder}")
             return []
-        week = self._week()
         saved = []
         self.setCursor(Qt.CursorShape.WaitCursor)
         try:
             for n, sheet in enumerate(self.sheets, start=1):
-                saved.append(print_sheet.save(sheet, folder, print_sheet.sheet_name(week, n),
+                # named after every week on it ("Week 33, Week 34 - Sheet 1.jpg"), not just the first photo's
+                saved.append(print_sheet.save(sheet, folder, print_sheet.sheet_name(print_sheet.sheet_weeks(sheet), n),
                                               "D", "D", self.picks))
         finally:
             self.unsetCursor()

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QSizePolicy, QToolButton, QToolTip,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
@@ -262,11 +262,8 @@ class DatePanel(QWidget):
         self.parsed = _hide_when_empty(_hint(""))
         layout.addWidget(self.parsed)
 
-        self.file_dates = QCheckBox("Also set Windows dates")
-        self.file_dates.setToolTip("Also set the Windows Created and Modified dates to the same date")
-        self.file_dates.setChecked(ctl.settings.set_file_dates)
-        self.file_dates.toggled.connect(self._toggle_file_dates)
-        layout.addWidget(self.file_dates)
+        # The Windows Created and Modified dates are always set to the same date (the user's request: the
+        # "Also set Windows dates" checkbox is gone).
 
         row = QHBoxLayout()
         self.template_combo = QComboBox()
@@ -309,9 +306,6 @@ class DatePanel(QWidget):
         self.template_combo.setCurrentIndex(max(0, idx))
         self.template_combo.blockSignals(False)
         self._update_filename_preview()
-
-    def _toggle_file_dates(self, on: bool) -> None:
-        self.ctl.settings.set_file_dates = on
 
     def refresh(self, items: list[Item]) -> None:
         self.items = items
@@ -393,8 +387,7 @@ class DatePanel(QWidget):
     # -- actions --
 
     def _write(self, new_dates: dict[str, datetime], what: str) -> None:
-        set_files = self.file_dates.isChecked()
-        jobs = [(p, date_args(p, dt, set_files)) for p, dt in new_dates.items() if metadata_writable(p)]
+        jobs = [(p, date_args(p, dt, True)) for p, dt in new_dates.items() if metadata_writable(p)]
         if jobs:
             self.ctl.write_metadata(jobs, what)
 

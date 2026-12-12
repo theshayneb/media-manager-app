@@ -405,9 +405,11 @@ class MainWindow(QMainWindow):
             sc = QShortcut(QKeySequence(keys), self.grid)
             sc.setContext(Qt.ShortcutContext.WidgetShortcut)
             sc.activated.connect(slot)
-        preview = QShortcut(QKeySequence("Shift+P"), self.grid)
-        preview.setContext(Qt.ShortcutContext.WidgetShortcut)
-        preview.activated.connect(self.open_preview)
+        # Shift+P opens AND closes the big preview wherever the focus is in this window (it used to need the
+        # grid or the preview to have the focus, so after a click in Details it didn't close).
+        preview = QShortcut(QKeySequence("Shift+P"), self)
+        preview.setContext(Qt.ShortcutContext.WindowShortcut)
+        preview.activated.connect(self.toggle_preview)
 
     # Keys the app already uses; label hotkeys can't take these.
     RESERVED_KEYS = {
@@ -1385,6 +1387,12 @@ class MainWindow(QMainWindow):
         return self.stack.currentWidget() is self.preview
 
     MAX_COMPARE = 4
+
+    def toggle_preview(self) -> None:
+        if self.previewing:
+            self.close_preview()
+        elif self.stack.currentWidget() is self.grid:
+            self.open_preview()
 
     def open_preview(self) -> None:
         """One photo selected: big preview. 2-4 selected: side-by-side compare."""

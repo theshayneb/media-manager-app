@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QCompleter, QGridLayout, QHBoxLayout, QLabel, QLin
 
 from ..core.media import metadata_writable
 from ..core.metadata import location_args
+from .flowlayout import FlowLayout
 
 FIELDS = (("city", "City"), ("state", "State"), ("country", "Country"))
 
@@ -26,9 +27,10 @@ class LocationPanel(QWidget):
         layout = QVBoxLayout(self)
         # Saved places: one click fills all three (for photos without GPS); ＋ saves the one in the boxes;
         # right-click a place to remove it. (The phone has its own, beside Location in its Tags panel.)
-        self.places_row = QHBoxLayout()
-        self.places_row.setSpacing(4)
-        layout.addLayout(self.places_row)
+        # They wrap onto more lines (in one row, many places pushed Details past the panel's right edge).
+        places_host = QWidget()
+        self.places_row = FlowLayout(places_host, spacing=4)
+        layout.addWidget(places_host)
         self._fill_places()
         grid = QGridLayout()
         self.edits: dict[str, QLineEdit] = {}
@@ -84,7 +86,6 @@ class LocationPanel(QWidget):
         add.setFixedWidth(32)
         add.clicked.connect(self._add_place)
         self.places_row.addWidget(add)
-        self.places_row.addStretch(1)
 
     def _use_place(self, place: dict) -> None:
         targets = self._targets()

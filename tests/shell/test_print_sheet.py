@@ -97,6 +97,12 @@ def test_rendered_at_600_dpi_at_its_real_size(tmp_path):
     out = print_sheet.save(sheet, str(tmp_path), print_sheet.sheet_name("Week 46", 1))
     assert Path(out).name == "Week 46 - Sheet 1.jpg" and print_sheet.is_sheet(out)
     assert not print_sheet.is_sheet(str(a))
+    weeks = ["Week 35", "Week 4", "Week 35", ""]  # the file is named after every week on the sheet, in order
+    for placed, week in zip(sheet.placed, weeks * 4, strict=False):
+        placed.piece.week = week
+    named = print_sheet.sheet_name(print_sheet.sheet_weeks(sheet), 1)
+    assert named == ("Week 4, Week 35 - Sheet 1.jpg" if len(sheet.placed) > 1 else "Week 35 - Sheet 1.jpg")
+    assert print_sheet.is_sheet(named)
     with Image.open(out) as im:
         assert round(im.info["dpi"][0]) == 600
 

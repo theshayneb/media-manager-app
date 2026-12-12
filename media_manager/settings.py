@@ -51,6 +51,8 @@ class MediaSettings:
     photo_collapsed: dict = field(default_factory=dict)   # "<folder>|<group by>" -> collapsed group titles
     # Photos' label views (photo_views): [{"id", "name", "folder", "label", "group", "sort"}]
     photo_views: list = field(default_factory=list)
+    last_music_move: str = ""     # Music's Move to: the folder used last (at the top of the menu)
+    last_movie_move: str = ""     # Movies & TV's Move to: the folder used last (the folder picker starts there)
     window_state: str = ""        # where the Folders, Selected and Tags panels are
 
     path: Path = field(default_factory=lambda: config_dir() / "settings.json", repr=False)

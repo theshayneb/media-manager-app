@@ -425,9 +425,13 @@ class MoviesWindow(QMainWindow):
         paths = self.selected_paths()
         if not paths:
             return
-        folder = QFileDialog.getExistingDirectory(self, "Move to", self.entry.get("path", ""))
+        last = self.settings.last_movie_move  # starts in the folder used last
+        start = last if last and os.path.isdir(last) else self.entry.get("path", "")
+        folder = QFileDialog.getExistingDirectory(self, "Move to", start)
         if not folder:
             return
+        self.settings.last_movie_move = os.path.normpath(folder)
+        self.settings.save()
         self._release(paths)
         def done(res, err) -> None:  # type: ignore[no-untyped-def]
             moved, failures = res or ({}, [])

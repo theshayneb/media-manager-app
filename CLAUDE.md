@@ -49,6 +49,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   _meta_loaded regroups only then).
   And `ThumbDelegate.paint` skips hidden rows (collapsed groups): Qt repainted them in the top-left corner (Bug 30).
   And Details' empty lines take no room (`panels._hide_when_empty`: Preview's name/details, Date's parsed, Rename's example).
+  And 0.7.46: Shift+P = `MainWindow.toggle_preview` (a WindowShortcut on the window, not the grid); MoveDialog puts
+  recent[0] first; Date taken has no "Also set Windows dates" box (always set); Location's places in a FlowLayout.
   And keyword suggestions while typing (`ui/keyword_completer.py`, set in KeywordPanel.refresh); Android: chips under + Add.
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI, an even 63 px border taken off the photo part, copies to settings.print_folder) and

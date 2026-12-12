@@ -159,10 +159,10 @@ class MoveDialog(QDialog):
         self.start_dir = start_dir
         self.folder = ""
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("★ Favorites, then recent folders (number keys pick 1–9):"))
+        layout.addWidget(QLabel("The last folder used, ★ favorites, then recent folders (number keys pick 1–9):"))
         self.list = QListWidget()
         folders, seen = [], set()
-        for folder in [*favorites, *recent]:
+        for folder in [*recent[:1], *favorites, *recent[1:]]:  # the last "moved to" folder first
             key = os.path.normcase(os.path.normpath(folder))
             if key not in seen and os.path.isdir(folder):
                 seen.add(key)

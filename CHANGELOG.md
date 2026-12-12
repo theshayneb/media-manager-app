@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.46
+
+- Move to: the folder you moved to last is at the top: first in Photos' list (then favorites, then the other recent
+  folders), first in Music's Move to menu, and Movies & TV's folder picker opens in it.
+- Shift+P opens AND closes the big preview wherever you clicked last (it didn't close when the focus was in Details).
+- Details › Date taken: the "Also set Windows dates" checkbox is gone; the Windows Created and Modified dates are
+  always set too.
+- Details no longer gets cut off on the right: the saved place buttons in Location wrap onto more lines.
+- Print sheet: the preview's photos are sharp (drawn from bigger copies).
+- Print sheet › Save sheet: the file is named after every week on the sheet ("Week 33, Week 34, Week 35 - Sheet 1.jpg").
+
 ## 0.7.45
 
 - Starts with Windows: when you sign in, Media Manager starts in the tray (click its icon to open it). Switch it off

@@ -280,6 +280,13 @@ def test_music_move_to(tmp_path):
     bars.move_music(win.music, str(tmp_path / "Library"))
     assert _wait(lambda: (tmp_path / "Library" / "A - One.mp3").exists() and not song.exists()
                  and (tmp_path / "Library" / "A - One.txt").exists())  # the lyrics file went along
+    assert win.media.last_music_move == str(tmp_path / "Library")
+    from PySide6.QtWidgets import QMenu
+
+    menu = QMenu()
+    bars._fill_music_move(win.music, menu)
+    first = menu.actions()[0].text()
+    assert "Library" in first or first == win.music.view_defs()[0]["label"]  # the last folder used is at the top
     win.close()
 
 

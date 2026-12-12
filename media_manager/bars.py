@@ -204,6 +204,7 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     rename = music.rename_action
     rename.setText("Rename")
 
+    music.media_settings = shell.media  # Move to remembers its last folder there
     move_menu = QMenu(music)
     move_menu.aboutToShow.connect(lambda: _fill_music_move(music, move_menu))
     move_btn = menu_button("Move to", move_menu, "Move the selected songs (and their lyrics files) to another folder")
@@ -252,13 +253,26 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     return folder
 
 
+def _same(a: str, b: str) -> bool:
+    return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+
+
 def _fill_music_move(music, menu: QMenu) -> None:  # type: ignore[no-untyped-def]
+    """The Folders list's folders, the last "moved to" folder at the top."""
     menu.clear()
-    here = os.path.normcase(os.path.normpath(music.folder() or ""))
+    here = music.folder() or ""
+    entries = []
     for d in music.view_defs():
         path = music.folder(d["key"]) if d.get("kind") != "search" else ""
-        if path and os.path.normcase(os.path.normpath(path)) != here:
-            menu.addAction(d["label"], lambda p=path: move_music(music, p))
+        if path and not _same(path, here):
+            entries.append((d["label"], path))
+    media = getattr(music, "media_settings", None)
+    last = getattr(media, "last_music_move", "") if media else ""
+    if last and not _same(last, here) and os.path.isdir(last):
+        label = next((lab for lab, p in entries if _same(p, last)), os.path.basename(os.path.normpath(last)) or last)
+        entries = [(label, last), *[(lab, p) for lab, p in entries if not _same(p, last)]]
+    for label, path in entries:
+        menu.addAction(label, lambda p=path: move_music(music, p))
     if menu.actions():
         menu.addSeparator()
     menu.addAction("Choose a folder…", lambda: _choose_music_folder(music))
@@ -279,6 +293,10 @@ def move_music(music, folder: str) -> None:  # type: ignore[no-untyped-def]
     paths = music.selected_paths()
     if not paths:
         return
+    media = getattr(music, "media_settings", None)
+    if media is not None:
+        media.last_music_move = os.path.normpath(folder)
+        media.save()
     music.editor.changed = {}
     playing = music.player.is_playing() and any(fileops.same_path(music.player.path, p) for p in paths)
     next_row = music._row_after(paths)
