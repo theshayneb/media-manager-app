@@ -150,8 +150,9 @@ class PrintSheetWindow(QDialog):
                 self.pieces.append(print_sheet.piece_for(path))
             except Exception as exc:  # noqa: BLE001
                 problems.append(f"{os.path.basename(path)}: {exc}")
-        for piece in self.pieces:  # its scrapbook week (printed small beside it)
+        for piece in self.pieces:  # its scrapbook week (the file's name), and its label (printed instead of the week)
             piece.week = self._week_of(piece.path)
+            piece.label = self._label_of(piece.path)
         self.sheets: list[Sheet] = []
         self.leftover: list[Piece] = []
         self.names: dict[int, QLabel] = {}
@@ -414,6 +415,18 @@ class PrintSheetWindow(QDialog):
         return row
 
     # ---------------------------------------------------------------- out
+    def _label_of(self, path: str) -> str:
+        """The photo's label, by the name of a label view for it ("Mini album") if there is one, else as it is."""
+        item = self.photos.model.item(path)
+        meta = getattr(item, "meta", None)
+        label = getattr(meta, "label", "") or ""
+        if not label or label == "None":
+            return ""
+        folder = os.path.normcase(os.path.dirname(path))
+        views = [v for v in getattr(self.media, "photo_views", []) if v.get("label") == label and v.get("name")]
+        here = [v for v in views if os.path.normcase(os.path.normpath(v.get("folder", ""))) == folder]
+        return (here or views or [{"name": label}])[0]["name"]
+
     def _week_of(self, path: str) -> str:
         from photo_manager.ui.grid import album_week
 

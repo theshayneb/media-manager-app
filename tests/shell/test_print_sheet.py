@@ -163,7 +163,14 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     photos = win.photos
     photos.open_folder(str(pl))
     assert _wait(lambda: all(i.meta is not None for i in photos.model.items), 10)
+    # Labels: a label view's name if there is one for it, else the label itself; none: the week.
+    photos.model.item(paths[0]).meta.label = "Red"
+    photos.model.item(paths[1]).meta.label = "Blue"
+    win.media.photo_views = [{"id": "r", "name": "Mini album", "folder": str(pl), "label": "Red"}]
     sheet = PrintSheetWindow(photos, win.media, paths)
+    by_path = {p.path: p for p in sheet.pieces}
+    assert by_path[paths[0]].label == "Mini album" and by_path[paths[1]].label == "Blue"
+    assert by_path[paths[2]].label == "" and by_path[paths[2]].week.startswith("Week ")
     assert len(sheet.sheets) == 1 and len(sheet.sheets[0].placed) == 6  # one full sheet only
     assert len(sheet.leftover) == 2 and "2 left over" in sheet.page_label.text()
     on_sheet = [p.piece.path for p in sheet.sheets[0].placed]
@@ -176,7 +183,7 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     sheet.names[id(other)].mousePressEvent(None)
     assert sheet.view.selected is other and sheet.names[id(other)].styleSheet()
     saved = sheet.save_sheets()
-    assert [Path(p).name for p in saved] == ["Week 46 - Sheet 1.jpg"]
+    assert [Path(p).name for p in saved] == ["Blue, Mini album, Week 46 - Sheet 1.jpg"]  # what's printed on it
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
     printer.setOutputFileName(str(tmp_path / "out.pdf"))
@@ -408,6 +415,17 @@ def test_week_labels_beside_the_photos(tmp_path):
     near = page.crop((x - 120, y - 40, x + 120, y + 40)) if upright else page.crop((x - 40, y - 120, x + 40, y + 120))
     assert min(near.convert("L").getdata()) < 200  # some grey text there
     assert not print_sheet.cuts_cross_a_photo(sheet)
+    # A photo with a label: its label is printed instead of its week, and the file is named after what's printed,
+    # in week order ("Week 47, December Daily, Week 50": the user's example).
+    week_of = {p.piece.path: p.piece.week for p in sheet.placed}
+    labelled = next(p for p in sheet.placed if p.piece.week == "Week 47")
+    labelled.piece.label = "December Daily"
+    texts = [t for t, *_ in print_sheet.week_labels(sheet)]
+    assert "December Daily" in texts and texts.count("December Daily") == 1
+    assert print_sheet.sheet_weeks(sheet) == "Week 46, December Daily, Week 47"
+    for p in sheet.placed:
+        p.piece.week = {"Week 46": "Week 47", "Week 47": "Week 50"}[week_of[p.piece.path]]
+    assert print_sheet.sheet_weeks(sheet) == "Week 47, December Daily, Week 50"
 
 
 def test_print_sheet_panel_refreshes_cleanly(tmp_path):

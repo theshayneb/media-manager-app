@@ -66,7 +66,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   QFileSystemWatcher on settings.layouts_folder.
   `print_sheet.py` (no Qt: grid packing — every cut goes all the way across, the user's rule — on 8.5 × 11 at
   600 DPI, centred, never resized; one sheet, the rest left over; crop marks at both ends of every cut;
-  a full cross at every corner where cuts meet, outside ones too (each piece keeps marks after any cut), MARK = 0.5 in; per-photo brightness; week labels in the margin (`week_labels`); render/save) + `print_sheet_window.py` (Photos' 🖨 Print sheet, Shift+S; prints via
+  a full cross at every corner where cuts meet, outside ones too (each piece keeps marks after any cut), MARK = 0.5 in; per-photo brightness; week labels in the margin (`week_labels`: Piece.label, a label view's name or the label, else Piece.week; the saved file is named `sheet_weeks` = what's printed, in week order); render/save) + `print_sheet_window.py` (Photos' 🖨 Print sheet, Shift+S; prints via
   QPrinter full page; marks print copies with XMP-photoshop:Instructions = metadata.PRINTED_MARK → Meta.printed,
   the 🖨 drawn by grid.paint_flags next to ✨; Photos' Filter → Printed / Not printed). Colour check:
   `colour_check_page` (swatches) / `colour_check_photos` (pieces of the sheet's photos), `colour_fix` (greys,

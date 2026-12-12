@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.49
+
+- Print sheet: a photo with a label has its label printed beside it instead of its week (the name of your label view
+  for it, e.g. "December Daily", else the label itself); photos without one still show their week.
+- Save sheet: the file is named after what's printed on the sheet, in week order, e.g.
+  "Week 47, December Daily, Week 50 - Sheet 1.jpg".
+
 ## 0.7.48
 
 - Print sheet: a full crop-mark cross at every corner, the outside ones too (they only pointed outwards there), so

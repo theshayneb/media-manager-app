@@ -38,6 +38,7 @@ class Piece:
     brighter: int = 0  # 0: as it is; else this much brighter on the sheet (Edit's Brightness scale)
     turn: bool | None = None  # None: whichever fits better; True/False: turned sideways or not (the user's)
     week: str = ""  # "Week 46": printed small beside it, to keep each week's prints together
+    label: str = ""  # its label ("Mini album"): printed instead of the week when it has one (the user's request)
 
     @property
     def area(self) -> int:
@@ -242,7 +243,8 @@ def week_labels(sheet: Sheet) -> list[tuple[str, int, int, bool]]:
     room = LABEL + MARK_GAP
     out = []
     for p in sheet.placed:
-        if not p.piece.week:
+        text = p.piece.label or p.piece.week
+        if not text:
             continue
         sides = [(p.y == top and top >= band + room // 2, (p.x + p.w // 2, top - band), True),
                  (p.y + p.h == bottom and height - bottom >= band + room // 2, (p.x + p.w // 2, bottom + band), True),
@@ -250,7 +252,7 @@ def week_labels(sheet: Sheet) -> list[tuple[str, int, int, bool]]:
                  (p.x + p.w == right and width - right >= band + room // 2, (right + band, p.y + p.h // 2), False)]
         for fits, (x, y), upright in sides:
             if fits:
-                out.append((p.piece.week, x, y, upright))
+                out.append((text, x, y, upright))
                 break
     return out
 
@@ -310,12 +312,18 @@ def render(sheet: Sheet, images: dict[str, Image.Image] | None = None, grey: str
 
 
 def sheet_weeks(sheet: Sheet) -> str:
-    """"Week 33, Week 34, Week 35": every week the sheet's photos are from, in order (for its file name)."""
+    """What's printed on the sheet, for its file name: "Week 47, December Daily, Week 50" (the user's example): each
+    photo's label, else its week; once each, in the order of their weeks."""
     def number(week: str) -> int:
         digits = re.findall(r"\d+", week)
-        return int(digits[0]) if digits else 0
+        return int(digits[0]) if digits else 999
 
-    return ", ".join(sorted({p.piece.week for p in sheet.placed if p.piece.week}, key=number))
+    first: dict[str, int] = {}
+    for p in sheet.placed:
+        text = p.piece.label or p.piece.week
+        if text:
+            first[text] = min(first.get(text, 999), number(p.piece.week))
+    return ", ".join(sorted(first, key=lambda t: (first[t], t)))
 
 
 def sheet_name(week: str, number: int) -> str:
