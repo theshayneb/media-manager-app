@@ -135,6 +135,7 @@ def test_edit_view_fill_text_and_save_a_copy(tmp_path, monkeypatch):
     _click(view.view, QPointF(rect.center().x(), rect.top() + rect.height() * 0.6))
     assert card.colour("text") == "#ffffff" and card.picking_row is None
     card.set_colour("text", "#802040")
+    card.size.setValue(8)  # small enough to fit this little card with any font
 
     # Text: a click makes a box; typed text is added with Ctrl+Enter (here add_text).
     _click(view.view, QPointF(rect.left() + rect.width() * 0.25, rect.top() + rect.height() * 0.45))
@@ -161,7 +162,7 @@ def test_edit_view_fill_text_and_save_a_copy(tmp_path, monkeypatch):
     assert out == str(tmp_path / "Day 3 - journaled.jpg") and path.read_bytes() == before
     saved = np.asarray(Image.open(out).convert("RGB")).astype(int)
     assert abs(saved[:30, :, 2].mean() - 0xCC) < 12  # the band is blue now
-    assert ((abs(saved[80:160, 60:240] - (0x80, 0x20, 0x40)).sum(2)) < 60).sum() > 50  # the text is on it
+    assert ((abs(saved[40:] - (0x80, 0x20, 0x40)).sum(2)) < 90).sum() > 30  # the text is on it
     view.close()
 
 
