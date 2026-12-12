@@ -129,6 +129,8 @@ def test_edit_view_fill_text_and_save_a_copy(tmp_path, monkeypatch):
 
     # The eyedropper takes the colour where it's clicked.
     card.open_tool("text")
+    QApplication.processEvents()
+    rect = view.view.picture_rect()  # the Text bar moved the card
     card.set_picking(True, card.text_colour)
     _click(view.view, QPointF(rect.center().x(), rect.top() + rect.height() * 0.6))
     assert card.colour("text") == "#ffffff" and card.picking_row is None
