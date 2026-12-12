@@ -5,8 +5,8 @@
   fits more on; as few sheets as possible (Print sheet uses the first, fullest one).
 - The whole arrangement is centred on the paper (printers can't print to the very edge), never resized:
   the prints' sizes (and white borders) must stay exactly as Print size made them.
-- Light grey crop marks at both ends of every cut, in the white round the photos, and crosses where cuts meet
-  inside (along the line between two touching copies' white borders, or in white); never on a picture.
+- Light grey crop marks: a cross where cuts meet, every corner (outside ones too), so each piece keeps its marks
+  whichever cut comes first; in white or on the line between two touching prints' borders, never on a picture.
 - "Brighter" per photo, its own amount (21 by default, the user's Affinity brightness layer), on the sheet only.
 No Qt here except in the window (print_sheet_window.py).
 """
@@ -200,40 +200,26 @@ def arrange(pieces: list[Piece]) -> tuple[list[Sheet], list[Piece]]:
 
 # ------------------------------------------------------------------ crop marks
 def crop_marks(sheet: Sheet) -> list[tuple[int, int, int, int]]:
-    """Light-grey lines (x0, y0, x1, y1) along the cuts (the user's approved mock-up): MARK long at both ends of
-    every cut, in the white round the whole arrangement; and, inside it, MARK along each cut in every direction
-    from every place where cuts meet (on the line between two touching copies, so on their white borders, or in
-    white). A cut never crosses a photo, so neither does a mark."""
+    """Light-grey lines (x0, y0, x1, y1) along the cuts: a cross at every place where cuts meet (the photos'
+    corners, outside ones too), MARK long in all four directions, on the printable part of the paper. Every
+    piece keeps marks along its edges whichever cut comes first, so the next cut can still be lined up (the
+    user's request: with marks on one side only, the first cut took them away). The lines run in the white
+    round the photos or on the line between two touching prints (their white borders); a cut never crosses a
+    photo, so neither does a mark."""
     if not sheet.placed:
         return []
-    left = min(p.x for p in sheet.placed)
-    top = min(p.y for p in sheet.placed)
-    right = max(p.x + p.w for p in sheet.placed)
-    bottom = max(p.y + p.h for p in sheet.placed)
     width, height = sheet.size
     xs = sorted({p.x for p in sheet.placed} | {p.x + p.w for p in sheet.placed})
     ys = sorted({p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed})
-    marks: list[tuple[int, int, int, int]] = []
-    for x in xs:  # outside: above and below
-        marks.append((x, max(MARGIN, top - MARK_GAP - MARK), x, top - MARK_GAP))
-        marks.append((x, bottom + MARK_GAP, x, min(height - MARGIN, bottom + MARK_GAP + MARK)))
-    for y in ys:  # … left and right
-        marks.append((max(MARGIN, left - MARK_GAP - MARK), y, left - MARK_GAP, y))
-        marks.append((right + MARK_GAP, y, min(width - MARGIN, right + MARK_GAP + MARK), y))
-    inside = set()
-    for x in xs:  # inside: a cross where cuts meet (the arrangement's own corners have the outside marks)
+    marks = set()
+    for x in xs:
         for y in ys:
-            if x in (left, right) and y in (top, bottom):
-                continue
-            if y > top:
-                inside.add((x, max(top, y - MARK), x, y))
-            if y < bottom:
-                inside.add((x, y, x, min(bottom, y + MARK)))
-            if x > left:
-                inside.add((max(left, x - MARK), y, x, y))
-            if x < right:
-                inside.add((x, y, min(right, x + MARK), y))
-    return [m for m in marks if m[0] < m[2] or m[1] < m[3]] + sorted(inside)
+            for x0, y0, x1, y1 in ((x, y - MARK, x, y), (x, y, x, y + MARK), (x - MARK, y, x, y), (x, y, x + MARK, y)):
+                x0, x1 = max(MARGIN, x0), min(width - MARGIN, x1)
+                y0, y1 = max(MARGIN, y0), min(height - MARGIN, y1)
+                if (x0 < x1 and y0 == y1) or (y0 < y1 and x0 == x1):
+                    marks.add((x0, y0, x1, y1))
+    return sorted(marks)
 
 
 LABEL = 42          # week labels: text this tall (0.07 in)

@@ -53,18 +53,17 @@ def test_every_cut_goes_all_the_way_across_with_marks_at_both_ends():
     top = min(p.y for p in sheet.placed)
     bottom = max(p.y + p.h for p in sheet.placed)
     for x in {p.x for p in sheet.placed} | {p.x + p.w for p in sheet.placed}:  # each column line: above and below
-        assert any(m[0] == m[2] == x and m[3] < top for m in marks)
-        assert any(m[0] == m[2] == x and m[1] > bottom for m in marks)
+        assert any(m[0] == m[2] == x and m[1] < top for m in marks)
+        assert any(m[0] == m[2] == x and m[3] > bottom for m in marks)
     for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}:  # each row line: left and right
-        assert any(m[1] == m[3] == y and m[2] < left for m in marks)
-        assert any(m[1] == m[3] == y and m[0] > right for m in marks)
+        assert any(m[1] == m[3] == y and m[0] < left for m in marks)
+        assert any(m[1] == m[3] == y and m[2] > right for m in marks)
     _marks_stay_off_the_pictures(sheet, marks)
-    # Where cuts meet inside the arrangement: a cross, along the cuts in every direction (the approved mock-up).
-    inner = [(x, y) for x in {p.x for p in sheet.placed} | {p.x + p.w for p in sheet.placed}
-             for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}
-             if left < x < right and top < y < bottom]
-    assert inner
-    for x, y in inner:
+    # Every corner, outside ones too, has a full cross: each piece keeps marks whichever cut comes first.
+    corners = [(x, y) for x in {p.x for p in sheet.placed} | {p.x + p.w for p in sheet.placed}
+               for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}]
+    assert any(left < x < right and top < y < bottom for x, y in corners)
+    for x, y in corners:
         ends = [m for m in marks if (x, y) in ((m[0], m[1]), (m[2], m[3]))]
         assert len(ends) == 4 and all(0 < max(m[2] - m[0], m[3] - m[1]) <= print_sheet.MARK for m in ends)
     # The user's example: a tall 6x4 beside two stacked ones isn't allowed (a cut would go through it).

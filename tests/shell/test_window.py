@@ -905,5 +905,16 @@ def test_folders_list_shows_item_counts(tmp_path):
     (pics / "d.jpg").write_bytes(b"")
     win.folder_counts.refresh()
     assert _wait(lambda: count("photos", "fav:" + str(pics)) == 4, 10)
+    # A label view: the photos with its label, as far as Photos remembers them (its meta cache).
+    import os
+
+    cache = win.photos.model.meta_cache
+    for name, label in (("a.jpg", "Red"), ("b.png", "Red"), ("c.mp4", "Blue")):
+        st = (pics / name).stat()
+        cache.entries[os.path.normcase(str(pics / name))] = [st.st_size, st.st_mtime, {"label": label}]
+    win.media.photo_views = [{"id": "r", "name": "Mini album", "folder": str(pics), "label": "Red",
+                              "group": "week", "sort": "date"}]
+    win.fill()
+    assert _wait(lambda: count("photos", "view:r") == 2, 10)
     win.list.grab()  # draws without trouble
     win.close()

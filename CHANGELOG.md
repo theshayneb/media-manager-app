@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.48
+
+- Print sheet: a full crop-mark cross at every corner, the outside ones too (they only pointed outwards there), so
+  every piece keeps marks along its edges whichever cut you make first.
+- Folders list: label views (Mini album…) show a count too: the photos in their folder with that label, as far as
+  Photos knows them (a photo it has never read is counted once its folder has been opened).
+
 ## 0.7.47
 
 - Folders list (your approved mock-up): a small grey number after each folder's name says how many items are in it

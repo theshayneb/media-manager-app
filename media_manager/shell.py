@@ -470,12 +470,14 @@ class MediaWindow(QMainWindow):
         groups = self.photos.settings.folder_groups
         for f in self.photos.settings.favorites:
             jobs.append(("fav:" + f, "photos", f,
-                         groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder"))
+                         groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder", ""))
+        for v in self.media.photo_views:  # label views: the photos with the label (as far as Photos knows them)
+            jobs.append((photo_views.KEY + v["id"], "photos", v["folder"], v.get("group") == "folder", v["label"]))
         for d in self.music.view_defs():
             if d.get("kind") != "search":
-                jobs.append((d["key"], "music", self.music.folder(d["key"]), self.music.subfolders(d["key"])))
+                jobs.append((d["key"], "music", self.music.folder(d["key"]), self.music.subfolders(d["key"]), ""))
         for f in self.media.movie_folders:
-            jobs.append(("movie:" + f["path"], "movies", f["path"], True))
+            jobs.append(("movie:" + f["path"], "movies", f["path"], True, ""))
         return jobs
 
     def _show_counts(self) -> None:
@@ -751,7 +753,7 @@ class MediaWindow(QMainWindow):
         # The Folders list's item counts (approved mock-up)
         from .folder_counts import FolderCounts
 
-        self.folder_counts = FolderCounts(self._count_jobs, self)
+        self.folder_counts = FolderCounts(self._count_jobs, self, lambda: self.photos.model.meta_cache.entries)
         self.folder_counts.changed.connect(self._show_counts)
         self.folder_counts.soon.start()
         icons.Watcher.start()  # line icons: right-click menus, theme changes
