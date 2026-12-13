@@ -55,6 +55,7 @@ class TextStep:
     tracking: float = 0.0  # letter spacing in 1/1000 em (a template's text: Photoshop's tracking)
     caps: bool = False     # ALL CAPS (a template's text)
     leading: float = 0.0   # points between baselines; 0 = spacing (a template's text)
+    spans: tuple = ()      # words bold/italic unlike the rest: (start, end, bold, italic), places in text
     kind: str = field(default="text", init=False)
 
 
@@ -212,8 +213,86 @@ def text_document(step: TextStep, pixel_size: float, width: float):  # type: ign
     chars = QTextCharFormat()
     chars.setForeground(QColor(step.colour))
     cursor.mergeCharFormat(chars)
+    put_spans(doc, step.bold, step.italic, step.spans)
     doc.setTextWidth(max(1.0, width))
     return doc
+
+
+def spans_of(doc, bold: bool, italic: bool) -> tuple:  # type: ignore[no-untyped-def]
+    """The words in a QTextDocument whose bold/italic differ from the box's (bold, italic): (start, end, b, i)."""
+    out: list[list] = []
+    block = doc.begin()
+    while block.isValid():
+        it = block.begin()
+        while not it.atEnd():
+            frag = it.fragment()
+            if frag.isValid():
+                fmt = frag.charFormat()
+                b, i = fmt.fontWeight() >= 600, fmt.fontItalic()
+                start, end = frag.position(), frag.position() + frag.length()
+                if (b, i) != (bold, italic):
+                    if out and out[-1][1] == start and out[-1][2:] == [b, i]:
+                        out[-1][1] = end
+                    else:
+                        out.append([start, end, b, i])
+            it += 1
+        block = block.next()
+    return tuple(tuple(span) for span in out)
+
+
+def put_spans(doc, bold: bool, italic: bool, spans: tuple) -> None:  # type: ignore[no-untyped-def]
+    """The box's bold/italic on all its text, then each span's on its words."""
+    from PySide6.QtGui import QFont, QTextCharFormat, QTextCursor
+
+    last = max(0, doc.characterCount() - 1)
+
+    def mark(start: int, end: int, b: bool, i: bool) -> None:
+        cursor = QTextCursor(doc)
+        cursor.setPosition(min(max(start, 0), last))
+        cursor.setPosition(min(max(end, 0), last), QTextCursor.MoveMode.KeepAnchor)
+        fmt = QTextCharFormat()
+        fmt.setFontWeight(QFont.Weight.Bold if b else QFont.Weight.Normal)
+        fmt.setFontItalic(i)
+        cursor.mergeCharFormat(fmt)
+
+    mark(0, last, bold, italic)
+    for start, end, b, i in spans:
+        mark(start, end, b, i)
+
+
+def rebase_spans(spans: tuple, old: tuple[bool, bool], new: tuple[bool, bool]) -> tuple:
+    """The box made bold/italic as a whole: that style now goes for every word (other differences kept)."""
+    out = []
+    for start, end, b, i in spans:
+        if new[0] != old[0]:
+            b = new[0]
+        if new[1] != old[1]:
+            i = new[1]
+        if (b, i) != new:
+            out.append((start, end, b, i))
+    return tuple(out)
+
+
+def toggle_selection(edit, which: str) -> bool:  # type: ignore[no-untyped-def]
+    """Bold or italic on just the words selected in a text editor (all on, or all off if they're all on);
+    False when nothing is selected."""
+    from PySide6.QtGui import QFont, QTextCharFormat
+
+    cursor = edit.textCursor()
+    if not cursor.hasSelection():
+        return False
+    doc = edit.document()
+    a, b = cursor.selectionStart(), cursor.selectionEnd()
+    inside = [s for s in spans_of(doc, False, False) if s[0] < b and s[1] > a]
+    covered = sum(min(e, b) - max(s, a) for s, e, bb, ii in inside if (bb if which == "bold" else ii))
+    on = covered < b - a  # not all of it yet: make it all
+    fmt = QTextCharFormat()
+    if which == "bold":
+        fmt.setFontWeight(QFont.Weight.Bold if on else QFont.Weight.Normal)
+    else:
+        fmt.setFontItalic(on)
+    cursor.mergeCharFormat(fmt)
+    return True
 
 
 def align_flag(align: str):  # type: ignore[no-untyped-def]

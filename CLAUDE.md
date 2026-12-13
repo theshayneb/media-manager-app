@@ -141,6 +141,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   card_tools.draw_handles/handle_at shared with the Fill window.
   0.7.61 (user's request): moving a text or picture snaps to the card's middle (card_tools.SNAP px) with Edit's green
   centre lines (`draw_centre_lines`); text snaps by its words (`card_edit.snap_text`/`text_extent`), not its box.
+  0.7.62: TextStep.spans = words bold/italic unlike the box ((start, end, b, i); card_edit spans_of/put_spans/
+  rebase_spans/toggle_selection; B/I act on a selection, Edit's TextBox and Fill's TextPanel); Edit's Ctrl+C/Ctrl+V
+  copies a whole box (card_tools.BOX_MIME, copy_box/paste_box); a press within GRAB px of the typing box holds its
+  frame (begin_drag/drag_to); a click away only closes it (_closed_one). print_sheet_window._PRINTER: one QPrinter
+  for the session (the driver's Preferences kept between prints).
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

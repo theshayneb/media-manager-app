@@ -12,9 +12,11 @@ to resize (its proportions kept), Delete removes it. The steps themselves are ca
 
 from __future__ import annotations
 
+import json
 import os
+from dataclasses import asdict, replace
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -45,6 +47,8 @@ RECENT = 8
 SPACINGS = ["0.8", "1.0", "1.15", "1.5", "2.0"]
 CHECKED = "QToolButton:checked, QPushButton:checked { background: #3b6fc4; color: white; }"
 EDGE = 7  # the typing box's frame: this wide, its handles drawn on it
+GRAB = 14  # a press this near the typing box (outside it) grabs its frame too, rather than closing it
+BOX_MIME = "application/x-media-manager-text-box"  # a whole text box copied (Ctrl+C), pasted with Ctrl+V
 HANDLE = 9  # a picture's (or a template text's) handles: this big, grabbed this near
 
 
@@ -253,8 +257,13 @@ class TextBox(QFrame):
         self.edit.setStyleSheet("QTextEdit { background: transparent; }")
         self.edit.installEventFilter(self)
         self._drag: tuple[str, QPointF, tuple] | None = None
+        self.base = (False, False)  # the bold/italic the whole text is shown in (words can differ: spans)
         self.setMouseTracking(True)
         self.hide()
+
+    def spans(self) -> tuple:
+        """The words shown bold/italic unlike the rest."""
+        return card_edit.spans_of(self.edit.document(), *self.base)
 
     # -- where it is
     def place(self) -> None:
@@ -286,8 +295,10 @@ class TextBox(QFrame):
         fmt.setForeground(QColor(step.colour))
         fmt.setFont(font)
         cursor.mergeCharFormat(fmt)
-        self.edit.setTextColor(QColor(step.colour))
         self.edit.setCurrentFont(font)
+        card_edit.put_spans(doc, step.bold, step.italic, step.spans)
+        self.base = (step.bold, step.italic)
+        self.edit.setTextColor(QColor(step.colour))
         self.edit.setStyleSheet(f"QTextEdit {{ background: transparent; color: {step.colour}; }}")
 
     # -- the frame: move and resize
@@ -325,9 +336,21 @@ class TextBox(QFrame):
 
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         if event.button() == Qt.MouseButton.LeftButton:
-            self._drag = (self._edges(event.position()), event.globalPosition(), self.box)
+            self.begin_drag(event.position(), event.globalPosition())
+
+    def begin_drag(self, pos, global_pos) -> None:  # type: ignore[no-untyped-def]
+        """Hold of the frame (pos in this box; a press just outside it counts as on its frame)."""
+        r = QRectF(self.rect())
+        pos = QPointF(min(max(pos.x(), r.left()), r.right()), min(max(pos.y(), r.top()), r.bottom()))
+        self._drag = (self._edges(pos), global_pos, self.box)
+
+    def dragging(self) -> bool:
+        return self._drag is not None
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._drag is not None:
+            self.drag_to(event.globalPosition())
+            return
         if self._drag is None:
             edges = self._edges(event.position())
             shapes = {"": Qt.CursorShape.SizeAllCursor, "t": Qt.CursorShape.SizeVerCursor,
@@ -337,12 +360,16 @@ class TextBox(QFrame):
                       "bl": Qt.CursorShape.SizeBDiagCursor}
             order = "".join(sorted(edges, key="tblr".index))
             self.setCursor(shapes.get(order, shapes.get(order[::-1], Qt.CursorShape.SizeAllCursor)))
+
+    def drag_to(self, global_pos) -> None:  # type: ignore[no-untyped-def]
+        """The box moved (or resized by the handle held) as the mouse goes."""
+        if self._drag is None:
             return
         edges, start, box = self._drag
         rect = self.tools.view.view.picture_rect()
         if rect.width() <= 0 or rect.height() <= 0:
             return
-        delta = event.globalPosition() - start
+        delta = global_pos - start
         dx, dy = delta.x() / rect.width(), delta.y() / rect.height()
         x0, y0, x1, y1 = box
         if not edges:
@@ -374,6 +401,9 @@ class TextBox(QFrame):
         self.tools.view.view.update()
 
     def mouseReleaseEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self.end_drag()
+
+    def end_drag(self) -> None:
         self._drag = None
         self.tools.centred = (False, False)
         self.tools.view.view.update()
@@ -389,6 +419,16 @@ class TextBox(QFrame):
                 return True
             if key == Qt.Key.Key_Escape:
                 self.tools.cancel_text()
+                return True
+            ctrl = mods & Qt.KeyboardModifier.ControlModifier
+            if ctrl and key == Qt.Key.Key_C and not self.edit.textCursor().hasSelection():
+                self.tools.copy_box()  # nothing selected: the whole box (text, font, size, colour, place)
+                return True
+            if ctrl and key == Qt.Key.Key_V and self.tools.box_on_clipboard() is not None:
+                self.tools.paste_box()
+                return True
+            if ctrl and key in (Qt.Key.Key_B, Qt.Key.Key_I):
+                self.tools.bold_italic("bold" if key == Qt.Key.Key_B else "italic")
                 return True
         return super().eventFilter(obj, event)
 
@@ -480,7 +520,8 @@ class CardTools:
         self.spacing.setFixedWidth(70)
         r2.addWidget(self.spacing)
         r2.addStretch(1)
-        self.text_hint = QLabel("Drag a box on the card · click text to change it")
+        self.text_hint = QLabel("Drag a box on the card · click text to change it · select words for B / I · "
+                                "Ctrl+C / Ctrl+V copies the whole box")
         self.text_hint.setStyleSheet("color: #9aa0a8;")
         r2.addWidget(self.text_hint)
         self.add_btn = QPushButton("Add text (Ctrl+Enter)")
@@ -589,9 +630,13 @@ class CardTools:
         view.view.tools = self
 
         self._load_settings()
-        for signal in (self.font.currentFontChanged, self.size.valueChanged, self.bold.toggled, self.italic.toggled,
-                       self.aligns.buttonToggled, self.spacing.currentTextChanged):
+        for signal in (self.font.currentFontChanged, self.size.valueChanged, self.aligns.buttonToggled,
+                       self.spacing.currentTextChanged):
             signal.connect(lambda *_a: self._text_changed())
+        self.bold.clicked.connect(lambda _on: self.bold_italic("bold", button=True))
+        self.italic.clicked.connect(lambda _on: self.bold_italic("italic", button=True))
+        self._closed_one = False  # a press that only closed the box being typed (no new box on its release)
+        self._box_drag = False    # the typing box's frame held from just outside it
         for signal in (self.modes.buttonToggled, self.tolerance.valueChanged, self.everywhere.toggled):
             signal.connect(lambda *_a: self._fill_changed())
 
@@ -668,9 +713,73 @@ class CardTools:
             self._restyle()
 
     def text_step(self, text: str = "", box: tuple = (0, 0, 1, 1)) -> TextStep:
+        bold, italic = self.bold.isChecked(), self.italic.isChecked()
+        spans = card_edit.rebase_spans(self.box.spans(), self.box.base, (bold, italic)) \
+            if self.editing is not None else ()
         return TextStep(box=tuple(box), text=text, family=self.font.currentFont().family(),  # type: ignore[arg-type]
-                        size=float(self.size.value()), bold=self.bold.isChecked(), italic=self.italic.isChecked(),
-                        colour=self._colours["text"], align=self.align(), spacing=self.line_spacing())
+                        size=float(self.size.value()), bold=bold, italic=italic,
+                        colour=self._colours["text"], align=self.align(), spacing=self.line_spacing(), spans=spans)
+
+    def bold_italic(self, which: str, button: bool = False) -> None:
+        """B / I (or Ctrl+B / Ctrl+I while typing): just the words selected in the box, if any; else the whole
+        text."""
+        b = self.bold if which == "bold" else self.italic
+        if self.editing is not None and card_edit.toggle_selection(self.box.edit, which):
+            if button:
+                b.setChecked(not b.isChecked())  # (the whole text's stays as it was)
+            self.box.edit.setFocus()
+            return
+        if not button:
+            b.setChecked(not b.isChecked())
+        self._text_changed()
+
+    # ---------------------------------------------------------------- copy and paste a whole box
+    def copy_box(self) -> None:
+        if self.editing is None:
+            return
+        from PySide6.QtWidgets import QApplication
+
+        step = self.text_step(self.box.edit.toPlainText(), self.box.box)
+        data = QMimeData()
+        record = {k: v for k, v in asdict(step).items() if k != "kind"}
+        data.setData(BOX_MIME, json.dumps(record).encode("utf-8"))
+        data.setText(step.text)
+        QApplication.clipboard().setMimeData(data)
+        self.text_hint.setText("Copied the text box: Ctrl+V pastes it (on this card or another)")
+
+    def box_on_clipboard(self) -> TextStep | None:
+        from PySide6.QtWidgets import QApplication
+
+        data = QApplication.clipboard().mimeData()
+        if data is None or not data.hasFormat(BOX_MIME):
+            return None
+        try:
+            record = json.loads(bytes(data.data(BOX_MIME)).decode("utf-8"))
+            record["box"] = tuple(record["box"])
+            record["spans"] = tuple(tuple(s) for s in record.get("spans", ()))
+            return TextStep(**record)
+        except (ValueError, TypeError, KeyError):
+            return None
+
+    def paste_box(self) -> bool:
+        """The copied box onto this card (a little lower if one is already there), open to change and move."""
+        step = self.box_on_clipboard()
+        if step is None or not self.allowed():
+            return False
+        if self.tool != "text":
+            self.open_tool("text")
+        if self.editing is not None:
+            self.add_text()
+        boxes = [s.box for s in self.steps if isinstance(s, TextStep)]
+        while any(all(abs(a - b) < 1e-6 for a, b in zip(step.box, other, strict=True)) for other in boxes):
+            x0, y0, x1, y1 = step.box
+            shift = 0.04 if y1 + 0.04 <= 1 else -0.04
+            step = replace(step, box=(x0, y0 + shift, x1, y1 + shift))
+            if not 0 <= step.box[1] <= 1:
+                break
+        self.steps.append(step)
+        self._open_text(len(self.steps) - 1)
+        return True
 
     def _text_changed(self) -> None:
         if self._loading:
@@ -810,8 +919,15 @@ class CardTools:
             self._changed()
             return True
         if self.tool == "text":
+            self._closed_one = False
             if self.editing is not None:
+                frame = QRectF(self.box.geometry()).adjusted(-GRAB, -GRAB, GRAB, GRAB)
+                if frame.contains(event.position()):  # just outside the box: its frame, not a new box
+                    self.box.begin_drag(event.position() - QPointF(self.box.pos()), event.globalPosition())
+                    self._box_drag = True
+                    return True
                 self.add_text()
+                self._closed_one = True
             hit = self._text_at(*at)
             if hit >= 0:
                 self._open_text(hit)
@@ -824,7 +940,15 @@ class CardTools:
         if self.tool == "picture":
             self._picture_move(event.position())
             return True
+        if self._box_drag:
+            self.box.drag_to(event.globalPosition())
+            return True
         if self._band is None:
+            if self.tool == "text" and self.picking_row is None:  # near the box being typed: its frame
+                pos, v = event.position(), self.view.view
+                near = self.editing is not None and \
+                    QRectF(self.box.geometry()).adjusted(-GRAB, -GRAB, GRAB, GRAB).contains(pos)
+                v.setCursor(Qt.CursorShape.SizeAllCursor if near else Qt.CursorShape.IBeamCursor)
             return self.active()
         self._band = (self._band[0], event.position())
         self.view.view.update()
@@ -836,12 +960,20 @@ class CardTools:
             self.centred = (False, False)
             self.view.view.update()
             return True
+        if self._box_drag:
+            self._box_drag = False
+            self.box.end_drag()
+            return True
         if self._band is None:
             return self.active()
         start, end = self._band
         self._band = None
         rect = self.view.view.picture_rect()
         band = QRectF(start, end).normalized().intersected(rect)
+        if (band.width() < 20 or band.height() < 12) and self._closed_one:  # a click away from the box being
+            self._closed_one = False                                         # typed: it's done, no new box
+            self.view.view.update()
+            return True
         if band.width() < 20 or band.height() < 12:  # a click: a box from there, most of the way across
             a = self._fraction(start) or (0.1, 0.1)
             x0, y0 = a
@@ -981,7 +1113,7 @@ class CardTools:
         self.box.box = step.box
         self.box.edit.setPlainText(step.text)
         self.box.place()
-        self.box.style(step, self.screen_pixels(step))
+        self.box.style(step, self.screen_pixels(step))  # (its words' bold/italic too)
         self.box.show()
         self.box.raise_()
         self.box.edit.setFocus()
@@ -1005,7 +1137,7 @@ class CardTools:
 
     def _restyle(self) -> None:
         if self.editing is not None:
-            step = self.text_step(self.box.edit.toPlainText(), self.box.box)
+            step = self.text_step(self.box.edit.toPlainText(), self.box.box)  # (spans rebased if B/I changed)
             self.box.style(step, self.screen_pixels(step))
 
     def add_text(self) -> None:

@@ -175,6 +175,9 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     photos.model.item(paths[1]).meta.label = "Blue"
     win.media.photo_views = [{"id": "r", "name": "Mini album", "folder": str(pl), "label": "Red"}]
     sheet = PrintSheetWindow(photos, win.media, paths)
+    # One printer while the app is open: Preferences chosen in the print dialog stay for the next print.
+    printer = sheet._printer("Print sheet")
+    assert sheet._printer("Colour check") is printer and printer.docName() == "Colour check"
     by_path = {p.path: p for p in sheet.pieces}
     assert by_path[paths[0]].label == "Mini album" and by_path[paths[1]].label == "Blue"
     assert by_path[paths[2]].label == "" and by_path[paths[2]].week.startswith("Week ")

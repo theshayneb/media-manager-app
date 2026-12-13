@@ -537,7 +537,8 @@ class TextPanel(QFrame):
         font = title.font()
         font.setBold(True)
         title.setFont(font)
-        hint = QLabel("The template's own text, ready to change. Click text on the card or a box here.")
+        hint = QLabel("The template's own text, ready to change. Click text on the card or a box here. Select "
+                      "words to make just them B or I.")
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(placeholder-text);")
         self.boxes = QVBoxLayout()
@@ -575,11 +576,11 @@ class TextPanel(QFrame):
         self.bold = QToolButton()
         self.bold.setText("B")
         self.bold.setCheckable(True)
-        self.bold.clicked.connect(lambda on: self._style(bold=bool(on)))
+        self.bold.clicked.connect(lambda on: self._bold_italic("bold", bool(on)))
         self.italic = QToolButton()
         self.italic.setText("I")
         self.italic.setCheckable(True)
-        self.italic.clicked.connect(lambda on: self._style(italic=bool(on)))
+        self.italic.clicked.connect(lambda on: self._bold_italic("italic", bool(on)))
         row.addWidget(self.bold)
         row.addWidget(self.italic)
         self.colours = QHBoxLayout()
@@ -629,6 +630,7 @@ class TextPanel(QFrame):
         for n, step in enumerate(self.view.steps):
             edit = QPlainTextEdit(step.text)
             edit.setTabChangesFocus(True)
+            card_edit.put_spans(edit.document(), step.bold, step.italic, step.spans)
             lines = max(1, min(6, step.text.count("\n") + 1 + len(step.text) // 40))
             edit.setFixedHeight(int(edit.fontMetrics().lineSpacing() * lines + 14))
             edit.textChanged.connect(lambda n=n: self._typed(n))
@@ -708,8 +710,30 @@ class TextPanel(QFrame):
     def _typed(self, n: int) -> None:
         if self._quiet or n >= len(self.view.steps):
             return
-        self.view.steps[n] = replace(self.view.steps[n], text=self.edits[n].toPlainText())
+        step = self.view.steps[n]
+        spans = card_edit.spans_of(self.edits[n].document(), step.bold, step.italic)
+        self.view.steps[n] = replace(step, text=self.edits[n].toPlainText(), spans=spans)
         self.select(n)
+        self.view.canvas.update()
+
+    def _bold_italic(self, which: str, on: bool) -> None:
+        """B / I: just the words selected in the text's box here, if any; else all of the text."""
+        n = self.current
+        if n < 0 or self._quiet:
+            return
+        edit = self.edits[n]
+        if card_edit.toggle_selection(edit, which):
+            button = self.bold if which == "bold" else self.italic
+            button.setChecked(not on)  # (the whole text's stays as it was)
+            self._typed(n)
+            return
+        step = self.view.steps[n]
+        new = (on, step.italic) if which == "bold" else (step.bold, on)
+        spans = card_edit.rebase_spans(step.spans, (step.bold, step.italic), new)
+        self._quiet = True
+        card_edit.put_spans(edit.document(), *new, spans)
+        self._quiet = False
+        self.view.steps[n] = replace(step, bold=new[0], italic=new[1], spans=spans)
         self.view.canvas.update()
 
     def _style(self, **change) -> None:  # type: ignore[no-untyped-def]
@@ -728,6 +752,7 @@ class TextPanel(QFrame):
         self.view.steps[n] = self.view.areas[n].step
         self._quiet = True
         self.edits[n].setPlainText(self.view.steps[n].text)
+        card_edit.put_spans(self.edits[n].document(), self.view.steps[n].bold, self.view.steps[n].italic, ())
         self._quiet = False
         self.current = -1
         self.select(n)

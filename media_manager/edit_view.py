@@ -838,6 +838,9 @@ class EditView(QWidget):
 
     def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         key, mods = event.key(), event.modifiers()
+        if key == Qt.Key.Key_V and mods & Qt.KeyboardModifier.ControlModifier and not self.cropping and \
+                self.card.box_on_clipboard() is not None and self.card.paste_box():
+            return  # a text box copied with Ctrl+C (on this card or another)
         if self.card.tool or self.card.picking_row is not None:
             if key == Qt.Key.Key_Z and mods & Qt.KeyboardModifier.ControlModifier:
                 self.card.undo()

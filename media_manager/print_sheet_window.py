@@ -40,6 +40,8 @@ def _qimage(image: Image.Image) -> QImage:
     return pil_to_qimage(image)
 
 
+_PRINTER = None  # the printer used, kept with its Preferences while the app is open (_printer)
+
 class SheetView(QWidget):
     """One sheet as it'll print: the paper, the photos (small copies), the crop marks; click a photo to select it,
     drag it onto another the same size to swap them."""
@@ -500,16 +502,20 @@ class PrintSheetWindow(QDialog):
 
     def _printer(self, name: str):  # type: ignore[no-untyped-def]
         """The printer as Media Manager prints: the whole page, 600 DPI, letter (choose the matte paper and
-        borderless settings in the print dialog, as for Affinity)."""
+        borderless settings in the print dialog, as for Affinity). One for as long as the app is open, so the
+        printer and its Preferences chosen in the print dialog (paper, colour correction off) stay chosen for the
+        next print (a new one each time started from Windows' defaults again)."""
+        global _PRINTER
         from PySide6.QtGui import QPageSize
         from PySide6.QtPrintSupport import QPrinter
 
-        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        printer.setResolution(print_sheet.DPI)
-        printer.setFullPage(True)
-        printer.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
-        printer.setDocName(name)
-        return printer
+        if _PRINTER is None:
+            _PRINTER = QPrinter(QPrinter.PrinterMode.HighResolution)
+            _PRINTER.setResolution(print_sheet.DPI)
+            _PRINTER.setFullPage(True)
+            _PRINTER.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
+        _PRINTER.setDocName(name)
+        return _PRINTER
 
     # ---------------------------------------------------------------- colours to check
     def _fill_colours(self) -> None:

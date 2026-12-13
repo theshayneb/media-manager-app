@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.62
+
+- Print sheet: the printer and the Preferences chosen in the print dialog (paper, colour correction) are kept for the
+  next print while the app is open. Each print used to start again from Windows' defaults.
+- Text on cards (Edit's Text and the Fill window): select words and press B or I (or Ctrl+B / Ctrl+I while typing)
+  to make just those words bold or italic. With nothing selected, B and I still change the whole text.
+- Edit's Text: Ctrl+C with no words selected copies the whole text box (text, font, size, colour, place); Ctrl+V
+  pastes it, on the same card (a little lower) or another one.
+- Edit's Text: a press just outside the box being typed now takes hold of its frame to move it, instead of closing it
+  and starting a new box; a click away from the box only closes it.
+
 ## 0.7.61
 
 - Fill window and Edit's Text: while you move a text, green lines (like Edit's crop box) show when it's centred on

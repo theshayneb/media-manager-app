@@ -172,8 +172,18 @@ def test_text_panel_changes_a_templates_text(tmp_path, monkeypatch):
     panel.edits[0].setPlainText("Thanksgiving")
     assert view.steps[0].text == "Thanksgiving" and view.steps[0] != view.areas[0].step
     assert view.canvas.text_rect(0).width() > shown.width()  # longer, drawn by Qt now
+    from PySide6.QtGui import QTextCursor
+
+    cursor = panel.edits[0].textCursor()  # one word bold: select it, then B
+    cursor.setPosition(0)
+    cursor.setPosition(6, QTextCursor.MoveMode.KeepAnchor)
+    panel.edits[0].setTextCursor(cursor)
     panel.bold.click()
-    assert view.steps[0].bold
+    assert not view.steps[0].bold and view.steps[0].spans == ((0, 6, True, False),) and not panel.bold.isChecked()
+    cursor.clearSelection()
+    panel.edits[0].setTextCursor(cursor)
+    panel.bold.click()
+    assert view.steps[0].bold and view.steps[0].spans == ()  # all of it bold now
     assert view.grab() is not None
     panel.reset()
     assert view.steps[0] == view.areas[0].step and panel.edits[0].toPlainText() == "hello"

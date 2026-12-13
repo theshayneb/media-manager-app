@@ -288,3 +288,61 @@ def test_text_snaps_by_its_words():
     left, used, height = card_edit.text_extent(step, 30, 0.8 * 400)
     assert centred == (True, True) and abs(box[0] * 400 + left + used / 2 - 200) < 1e-6
     assert abs(box[1] * 400 + height / 2 - 200) < 1e-6
+
+
+def test_edit_text_one_word_bold_copy_paste_and_dragging_the_box(tmp_path):
+    _app()
+    from PySide6.QtGui import QTextCursor
+
+    from media_manager.edit_view import EditView
+
+    path = tmp_path / "Day 5.jpg"
+    _card().save(path, quality=95, dpi=(300, 300))
+    view = EditView()
+    view.resize(900, 700)
+    view.load(str(path))
+    view.show()
+    QApplication.processEvents()
+    card = view.card
+    card.open_tool("text")
+    QApplication.processEvents()
+    rect = view.view.picture_rect()
+    card.size.setValue(8)
+    _click(view.view, QPointF(rect.left() + rect.width() * 0.2, rect.top() + rect.height() * 0.3))
+    assert card.editing is not None
+    card.box.edit.setPlainText("Snow day")
+
+    # Just "day" bold: the B button works on the words selected; the rest stays as it was.
+    cursor = card.box.edit.textCursor()
+    cursor.setPosition(5)
+    cursor.setPosition(8, QTextCursor.MoveMode.KeepAnchor)
+    card.box.edit.setTextCursor(cursor)
+    card.bold.click()
+    assert not card.bold.isChecked()
+    # (changing the size keeps it)
+    card.size.setValue(9)
+    assert card.box.spans() == ((5, 8, True, False),)
+
+    # Ctrl+C with nothing selected copies the whole box; Ctrl+V pastes it a little lower, open to move.
+    cursor.clearSelection()
+    card.box.edit.setTextCursor(cursor)
+    card.copy_box()
+    first_box = card.box.box
+    assert card.paste_box()
+    assert len(card.steps) == 1 and card.steps[0].spans == ((5, 8, True, False),) and card.steps[0].size == 9
+    assert card.editing is not None and card.box.edit.toPlainText() == "Snow day"
+    assert abs(card.box.box[1] - first_box[1] - 0.04) < 1e-6
+    doc = card_edit.text_document(card.steps[0], 30, 400)
+    block = doc.begin()
+    weights = {f.fragment().text(): f.fragment().charFormat().fontWeight() >= 600 for f in block}
+    assert weights.get("day") is True and weights.get("Snow ") is False
+
+    # Pressing just outside the box being typed holds its frame: it moves, no new box.
+    geo = card.box.geometry()
+    before = card.box.box
+    _drag(view.view, QPointF(geo.left() - 6, geo.center().y()), QPointF(geo.left() + 34, geo.center().y()))
+    assert card.editing is not None and card.box.box[0] > before[0] + 0.02
+    # A click away from it closes it: no new empty box.
+    _click(view.view, QPointF(rect.right() - 5, rect.bottom() - 5))
+    assert card.editing is None and len(card.steps) == 2
+    view.close()
