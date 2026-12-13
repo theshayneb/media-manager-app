@@ -47,7 +47,7 @@ from music_manager.ui.workers import Background
 
 from . import card_edit, layouts, print_size, template_fill, template_layers, template_paint
 from .card_edit import PictureStep, TextStep
-from .card_tools import HANDLE_CURSORS, draw_handles, handle_at
+from .card_tools import HANDLE_CURSORS, SNAP, draw_centre_lines, draw_handles, handle_at
 from .template_fill import Placement
 
 PREVIEW = 1400  # the photos and the template are shown from copies this big
@@ -77,6 +77,7 @@ class Canvas(QWidget):
         self._frame_press: tuple[QPointF, tuple[float, float]] | None = None
         # a text's box or a picture being dragged: ("text"|"picture", n, handle ("" = move), start, its box, moved)
         self._box_press: tuple[str, int, str, QPointF, tuple, bool] | None = None
+        self.centred = (False, False)  # the box being moved is in the card's middle: green lines (Edit's crop box's)
 
     # ------------------------------------------------------------ where things are
     def template_size(self) -> tuple[int, int]:
@@ -256,6 +257,8 @@ class Canvas(QWidget):
                 p.drawRect(self.text_rect(n).adjusted(-4, -4, 4, 4))
         if 0 <= self.picked < len(view.extras):
             draw_handles(p, self.extra_rect(self.picked))
+        if self._box_press is not None and self._box_press[5]:
+            draw_centre_lines(p, page, self.centred)
         if view.loading:
             p.setPen(QColor("#e6e7ea"))
             note = QRectF(page.left(), page.bottom() + 2, page.width(), 20)
@@ -390,9 +393,13 @@ class Canvas(QWidget):
             return
         dx, dy = (pos.x() - start.x()) / page.width(), (pos.y() - start.y()) / page.height()
         view = self.view
+        near = (SNAP / page.width(), SNAP / page.height())
         if kind == "picture":
-            new = (card_edit.resize_box(box, handle, dx, dy, (page.width(), page.height())) if handle
-                   else card_edit.move_box(box, dx, dy))
+            if handle:
+                new = card_edit.resize_box(box, handle, dx, dy, (page.width(), page.height()))
+                self.centred = card_edit.is_centred(new)
+            else:
+                new, self.centred = card_edit.snap_centre(card_edit.move_box(box, dx, dy), *near)
             view.extras[n] = replace(view.extras[n], box=new)
         else:
             x0, y0, x1, y1 = box
@@ -401,14 +408,24 @@ class Canvas(QWidget):
                 x0 = min(x0 + dx, x1 - least)
             elif "r" in handle:
                 x1 = max(x1 + dx, x0 + least)
-            else:
-                x0, y0, x1, y1 = card_edit.move_box(box, dx, dy)
+            if not handle:
+                (x0, y0, x1, y1), _c = self._snap_text(n, card_edit.move_box(box, dx, dy))
             view.steps[n] = replace(view.steps[n], box=(x0, y0, x1, y1))
+            step = view.steps[n]
+            self.centred = card_edit.text_centred(step, (page.width(), page.height()),
+                                                  step.size * self.screen_dpi() / 72)
         self.update()
+
+    def _snap_text(self, n: int, box: tuple) -> tuple[tuple, tuple[bool, bool]]:
+        """A text being moved: its words (as they're drawn) snap to the card's middle."""
+        page, step = self.page_rect(), self.view.steps[n]
+        return card_edit.snap_text(step, box, (page.width(), page.height()), step.size * self.screen_dpi() / 72, SNAP)
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         self.unsetCursor()
         if self._box_press is not None:
+            self.centred = (False, False)
+            self.update()
             kind, _n, _handle, _start, _box, moved = self._box_press
             self._box_press = None
             if moved:

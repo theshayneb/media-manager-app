@@ -182,6 +182,8 @@ def test_text_panel_changes_a_templates_text(tmp_path, monkeypatch):
 
 def test_fill_view_moves_text_and_puts_pictures_on_the_card(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
+    from dataclasses import replace
+
     from PySide6.QtCore import QEvent, QPointF, Qt
     from PySide6.QtGui import QMouseEvent
 
@@ -239,8 +241,19 @@ def test_fill_view_moves_text_and_puts_pictures_on_the_card(tmp_path, monkeypatc
     middle = canvas.text_rect(0).center()
     drag(canvas, middle, middle + QPointF(0, -30))
     moved = view.steps[0].box
+    assert canvas.centred == (False, False)  # (cleared when let go)
     assert abs((box[1] - moved[1]) * page.height() - 30) < 1 and abs(moved[0] - box[0]) < 1e-6
     assert view.text_panel.current == 0 and view.steps[0] != view.areas[0].step
+    # Moved near the card's middle, it snaps there (the green lines while dragging).
+    # Moved near the card's middle, its words (not its box: left-aligned here) snap there.
+    view.steps[0] = replace(view.steps[0], box=(box[0] + 0.1, *box[1:]))
+    words = canvas.text_rect(0)
+    grab = words.center()
+    drag(canvas, grab, grab + (page.center() - words.center()) + QPointF(4, -3))
+    words = canvas.text_rect(0)
+    assert abs(words.center().x() - page.center().x()) < 0.75 and abs(words.center().y() - page.center().y()) < 0.75
+    assert canvas.centred == (False, False)
+    view.steps[0] = replace(view.steps[0], box=moved)
     edge = canvas.text_box_rect(0).adjusted(-4, -4, 4, 4)
     drag(canvas, QPointF(edge.right(), edge.center().y()), QPointF(edge.right() - 50, edge.center().y()))
     assert abs((moved[2] - view.steps[0].box[2]) * page.width() - 50) < 1 and view.steps[0].box[0] == moved[0]

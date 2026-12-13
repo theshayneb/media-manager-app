@@ -313,6 +313,52 @@ def move_box(box: tuple[float, float, float, float], dx: float, dy: float) -> tu
     return (cx - hw, cy - hh, cx + hw, cy + hh)
 
 
+def snap_centre(box: tuple[float, float, float, float], near_x: float, near_y: float
+                ) -> tuple[tuple[float, float, float, float], tuple[bool, bool]]:
+    """A box being moved: its middle snaps to the card's middle when within near_x / near_y (fractions); also
+    says whether it's centred left-right and top-bottom (the green lines, like Edit's crop box)."""
+    x0, y0, x1, y1 = box
+    dx, dy = 0.5 - (x0 + x1) / 2, 0.5 - (y0 + y1) / 2
+    cx, cy = abs(dx) <= near_x, abs(dy) <= near_y
+    if cx:
+        x0, x1 = x0 + dx, x1 + dx
+    if cy:
+        y0, y1 = y0 + dy, y1 + dy
+    return (x0, y0, x1, y1), (cx, cy)
+
+
+def text_extent(step: TextStep, pixel_size: float, width: float) -> tuple[float, float, float]:
+    """Where a text's words are inside its box (px): their left offset, width and height, as drawn."""
+    doc = text_document(step, pixel_size, width)
+    height = doc.size().height()
+    doc.setTextWidth(-1)
+    used = min(width, doc.idealWidth())
+    left = {"center": (width - used) / 2, "right": width - used}.get(step.align, 0.0)
+    return left, used, height
+
+
+def snap_text(step: TextStep, box: tuple[float, float, float, float], card: tuple[float, float], pixel_size: float,
+              near: float) -> tuple[tuple[float, float, float, float], tuple[bool, bool]]:
+    """A text's box being moved: snapped so its words (not its box) sit in the card's middle when within near px;
+    and whether they're centred each way."""
+    cw, ch = card
+    x0, y0, x1, y1 = box
+    left, used, height = text_extent(step, pixel_size, (x1 - x0) * cw)
+    words = (x0 + left / cw, y0, x0 + (left + used) / cw, y0 + height / ch)
+    snapped, centred = snap_centre(words, near / cw, near / ch)
+    dx, dy = snapped[0] - words[0], snapped[1] - words[1]
+    return (x0 + dx, y0 + dy, x1 + dx, y1 + dy), centred
+
+
+def text_centred(step: TextStep, card: tuple[float, float], pixel_size: float) -> tuple[bool, bool]:
+    return snap_text(step, step.box, card, pixel_size, 0.75)[1]
+
+
+def is_centred(box: tuple[float, float, float, float], near: float = 1e-4) -> tuple[bool, bool]:
+    x0, y0, x1, y1 = box
+    return abs((x0 + x1) / 2 - 0.5) <= near, abs((y0 + y1) / 2 - 0.5) <= near
+
+
 def resize_box(box: tuple[float, float, float, float], corner: str, dx: float, dy: float, card: tuple[float, float],
                least: float = 12) -> tuple[float, float, float, float]:
     """A picture's corner ("tl", "tr", "bl", "br") dragged by dx, dy (fractions): its proportions kept, the

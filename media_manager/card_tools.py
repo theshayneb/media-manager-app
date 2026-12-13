@@ -76,6 +76,26 @@ def handle_at(r: QRectF, pos: QPointF, sides: bool = False) -> str:
     return ""
 
 
+SNAP = 8  # px: a box moved this near the card's middle snaps to it (as Edit's crop box)
+GREEN = "#3ddc84"
+
+
+def draw_centre_lines(p: QPainter, page: QRectF, centred: tuple[bool, bool]) -> None:
+    """Green lines through the card's middle, the way(s) the box being moved is centred (Edit's crop box's)."""
+    cx, cy = centred
+    if not (cx or cy):
+        return
+    p.save()
+    p.setPen(QPen(QColor(GREEN), 2))
+    if cx:
+        mid = page.left() + page.width() / 2
+        p.drawLine(QPointF(mid, page.top()), QPointF(mid, page.bottom()))
+    if cy:
+        mid = page.top() + page.height() / 2
+        p.drawLine(QPointF(page.left(), mid), QPointF(page.right(), mid))
+    p.restore()
+
+
 HANDLE_CURSORS = {"tl": Qt.CursorShape.SizeFDiagCursor, "br": Qt.CursorShape.SizeFDiagCursor,
                   "tr": Qt.CursorShape.SizeBDiagCursor, "bl": Qt.CursorShape.SizeBDiagCursor,
                   "l": Qt.CursorShape.SizeHorCursor, "r": Qt.CursorShape.SizeHorCursor}
@@ -328,7 +348,13 @@ class TextBox(QFrame):
         if not edges:
             dx = max(-x0, min(1 - x1, dx))
             dy = max(-y0, min(1 - y1, dy))
-            x0, x1, y0, y1 = x0 + dx, x1 + dx, y0 + dy, y1 + dy
+            step = self.tools.text_step(self.edit.toPlainText(), (x0, y0, x1, y1))
+            moved = (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+            if step.text.strip():  # its words snap to the card's middle (else the empty box does)
+                (x0, y0, x1, y1), _c = card_edit.snap_text(step, moved, (rect.width(), rect.height()),
+                                                           self.tools.screen_pixels(step), SNAP)
+            else:
+                (x0, y0, x1, y1), _c = card_edit.snap_centre(moved, SNAP / rect.width(), SNAP / rect.height())
         else:
             least = 0.03
             if "l" in edges:
@@ -339,11 +365,18 @@ class TextBox(QFrame):
                 y0 = max(0.0, min(y1 - least, y0 + dy))
             if "b" in edges:
                 y1 = min(1.0, max(y0 + least, y1 + dy))
+        step = self.tools.text_step(self.edit.toPlainText(), (x0, y0, x1, y1))
+        self.tools.centred = card_edit.text_centred(step, (rect.width(), rect.height()),
+                                                    self.tools.screen_pixels(step)) \
+            if step.text.strip() else card_edit.is_centred((x0, y0, x1, y1))
         self.box = (x0, y0, x1, y1)
         self.place()
+        self.tools.view.view.update()
 
     def mouseReleaseEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         self._drag = None
+        self.tools.centred = (False, False)
+        self.tools.view.view.update()
         self.edit.setFocus()
 
     def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
@@ -377,6 +410,7 @@ class CardTools:
         self.dpi = card_edit.DEFAULT_DPI
         self.full_width = 1            # the card's full width as shown (turned), for point sizes on screen
         self.chosen = -1               # Picture: the picture chosen (its place in steps)
+        self.centred = (False, False)  # the box being moved is in the card's middle (green lines)
         self._grab: tuple[str, QPointF, tuple] | None = None  # Picture: the handle ("" = move), start, its box
 
         self.text_btn = QPushButton("T  Text")
@@ -799,6 +833,8 @@ class CardTools:
     def release(self, event) -> bool:  # type: ignore[no-untyped-def]
         if self.tool == "picture":
             self._grab = None
+            self.centred = (False, False)
+            self.view.view.update()
             return True
         if self._band is None:
             return self.active()
@@ -826,6 +862,7 @@ class CardTools:
             self.box.place()
         if self.tool == "picture" and 0 <= self.chosen < len(self.steps):
             draw_handles(p, self._picture_rect(self.steps[self.chosen]))
+        draw_centre_lines(p, self.view.view.picture_rect(), self.centred)
 
     def _text_at(self, fx: float, fy: float) -> int:
         for i in range(len(self.steps) - 1, -1, -1):
@@ -877,8 +914,12 @@ class CardTools:
             return
         dx, dy = (pos.x() - start.x()) / rect.width(), (pos.y() - start.y()) / rect.height()
         step = self.steps[self.chosen]
-        step.box = (card_edit.resize_box(box, corner, dx, dy, (rect.width(), rect.height())) if corner
-                    else card_edit.move_box(box, dx, dy))
+        if corner:
+            step.box = card_edit.resize_box(box, corner, dx, dy, (rect.width(), rect.height()))
+            self.centred = card_edit.is_centred(step.box)
+        else:
+            step.box, self.centred = card_edit.snap_centre(card_edit.move_box(box, dx, dy), SNAP / rect.width(),
+                                                           SNAP / rect.height())
         self._changed()
 
     def choose_picture(self) -> None:

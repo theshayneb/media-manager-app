@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.61
+
+- Fill window and Edit's Text: while you move a text, green lines (like Edit's crop box) show when it's centred on
+  the card left-to-right or top-to-bottom, and it snaps to the middle when it's close. It's the words that are
+  centred, not their box. Pictures put on a card snap and show the lines the same way.
+
 ## 0.7.60
 
 - Photo Templates: a PNG (or JPG) with the same name as a PSD is left out wherever it is in Digital Templates, not

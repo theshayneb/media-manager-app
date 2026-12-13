@@ -271,3 +271,20 @@ def test_edit_view_puts_a_picture_on_a_card(tmp_path, monkeypatch):
     card.remove_picture()
     assert card.steps == [] and card.chosen == -1
     view.close()
+
+
+def test_a_moved_box_snaps_to_the_cards_middle():
+    box, centred = card_edit.snap_centre((0.2, 0.1, 0.79, 0.3), 0.02, 0.02)
+    assert centred == (True, False)  # 0.005 off left-right: snapped; far off top-bottom: not
+    assert abs((box[0] + box[2]) / 2 - 0.5) < 1e-9 and box[1] == 0.1
+    assert card_edit.is_centred(box) == (True, False)
+    assert card_edit.snap_centre((0.0, 0.4, 0.5, 0.6), 0.02, 0.02)[1] == (False, True)
+
+
+def test_text_snaps_by_its_words():
+    _app()
+    step = TextStep(box=(0.0, 0.0, 0.8, 0.2), text="Hi", size=12, align="left")
+    box, centred = card_edit.snap_text(step, (0.1, 0.39, 0.9, 0.59), (400, 400), 30, 400)
+    left, used, height = card_edit.text_extent(step, 30, 0.8 * 400)
+    assert centred == (True, True) and abs(box[0] * 400 + left + used / 2 - 200) < 1e-6
+    assert abs(box[1] * 400 + height / 2 - 200) < 1e-6

@@ -139,6 +139,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   Picture (0.7.59, key I): PictureStep(path, box) drawn by card_edit.draw_picture (open_picture keeps PNG alpha;
   place_picture/move_box/resize_box = proportions kept); CardTools' "picture" tool, CompareView takes Explorer drops;
   card_tools.draw_handles/handle_at shared with the Fill window.
+  0.7.61 (user's request): moving a text or picture snaps to the card's middle (card_tools.SNAP px) with Edit's green
+  centre lines (`draw_centre_lines`); text snaps by its words (`card_edit.snap_text`/`text_extent`), not its box.
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,
