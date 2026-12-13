@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.65
+
+- Label views in the Folders list (Mini album…) now show that label's photos from every folder: all of OneDrive's
+  Pictures (Camera Roll, "01 January 2026"…), the Project Life print folder and each view's own folder. They're
+  looked for in the background (when a view is opened and every 30 minutes); the first time, photos Photos hasn't
+  opened yet are read once (their label only). Photos only in OneDrive (not on this PC) aren't downloaded. The
+  view's count in the Folders list is from every folder too. Group by Subfolder shows which folder each is from.
+
 ## 0.7.64
 
 - Print sheet: the Printer profile box shows each profile's own name ("Canon iP8700 series MP…") instead of Canon's

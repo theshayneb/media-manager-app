@@ -483,8 +483,6 @@ class MediaWindow(QMainWindow):
         for f in self.photos.settings.favorites:
             jobs.append(("fav:" + f, "photos", f,
                          groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder", ""))
-        for v in self.media.photo_views:  # label views: the photos with the label (as far as Photos knows them)
-            jobs.append((photo_views.KEY + v["id"], "photos", v["folder"], v.get("group") == "folder", v["label"]))
         for d in self.music.view_defs():
             if d.get("kind") != "search":
                 jobs.append((d["key"], "music", self.music.folder(d["key"]), self.music.subfolders(d["key"]), ""))
@@ -493,7 +491,9 @@ class MediaWindow(QMainWindow):
         return jobs
 
     def _show_counts(self) -> None:
-        counts = self.folder_counts.counts
+        counts = dict(self.folder_counts.counts)
+        for v in self.media.photo_views if self.photo_views.index.entries else ():  # label views: in every folder
+            counts[photo_views.KEY + v["id"]] = self.photo_views.index.count(v["label"])
         for row in range(self.list.count()):
             item = self.list.item(row)
             key = item.data(KEY_ROLE)
@@ -1083,6 +1083,7 @@ class MediaWindow(QMainWindow):
         self.watch_timer.stop()
         if getattr(self, "people", None) is not None:
             self.people.stop()  # the looking-through stops (it carries on next time)
+        self.photo_views.stop()  # (label views' looking-through, too)
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that
         # is still downloading kept 0.6.12 open, frozen, after its window was closed).
         for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg):

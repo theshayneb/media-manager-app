@@ -609,7 +609,7 @@ class MainWindow(QMainWindow):
         if not os.path.isdir(folder):
             return
         on_disk = {_key(path): (path, st)
-                   for path, _k, st in scan_media(folder, subfolders=self.model.group_by == "folder")}
+                   for path, _k, st in self.model.scan(folder)}
         known = {_key(i.path): i for i in self.model.all_items}
         gone = [i.path for k, i in known.items() if k not in on_disk]
         added = []

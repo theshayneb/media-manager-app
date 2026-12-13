@@ -124,6 +124,7 @@ def test_december_daily_shows_every_day(tmp_path):
     view = {"id": "dd", "name": "December Daily", "folder": str(pl), "label": "Red", "group": "none", "sort": "date"}
     win.media.photo_views.append(view)
     win.fill()
+    read()  # (what ExifTool read: the view lists the photos with its label)
     win._clicked(win._item("photos", KEY + "dd"))
     QApplication.processEvents()
     read()
@@ -196,4 +197,91 @@ def test_december_daily_shows_every_day(tmp_path):
     photos.apply_filter()
     assert len([r for r in photos.model.rows if isinstance(r, GroupHeader)]) == 2
     assert not strip.isVisible() and photos.grid.viewportMargins().top() == 0
+    win.close()
+
+
+def test_label_index_finds_labels_in_every_folder(tmp_path):
+    """label_index: photos Photos has read cost nothing; others are read once (their label only) and kept."""
+    import os
+
+    from media_manager.label_index import LabelIndex, common_folder, roots_of
+
+    cam, pl = tmp_path / "Pictures" / "Camera Roll", tmp_path / "Project Life"
+    for folder in (cam / "2026", pl):
+        folder.mkdir(parents=True)
+    for p in (cam / "2026" / "a.jpg", cam / "b.jpg", pl / "c.jpg", pl / "d.png"):
+        Image.new("RGB", (4, 4)).save(p)
+    assert sorted(roots_of([str(tmp_path / "Pictures"), str(cam), str(pl), str(tmp_path / "gone")])) == \
+        [str(tmp_path / "Pictures"), str(pl)]
+    assert common_folder([str(pl), str(tmp_path / "Pictures")]) == str(tmp_path)
+
+    class Et:
+        asked: list = []
+
+        def read(self, paths, tags):
+            self.asked.extend(os.path.basename(p) for p in paths)
+            return [{"SourceFile": p, "XMP:Label": "Red" if p.endswith(("a.jpg", "c.jpg")) else ""} for p in paths]
+
+    def known(path, size, mtime):  # Photos read d.png already
+        return "Red" if path.endswith("d.png") else None
+
+    index = LabelIndex(tmp_path / "labels.json")
+    assert index.refresh([str(tmp_path / "Pictures"), str(pl)], known, Et())
+    assert sorted(Et.asked) == ["a.jpg", "b.jpg", "c.jpg"]
+    assert sorted(os.path.basename(p) for p, _k, _st in index.found("Red")) == ["a.jpg", "c.jpg", "d.png"]
+    Et.asked.clear()
+    again = LabelIndex(tmp_path / "labels.json")  # kept: nothing read again
+    assert not again.refresh([str(tmp_path / "Pictures"), str(pl)], known, Et()) and Et.asked == []
+    assert again.count("Red") == 3
+    os.remove(pl / "c.jpg")
+    assert again.refresh([str(tmp_path / "Pictures"), str(pl)], known, Et()) and again.count("Red") == 2
+
+
+def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
+    """The user's request: a view's label photos from Camera Roll, Project Life, "01 January 2026"… together."""
+    import os
+
+    QApplication.instance() or QApplication([])
+    from music_manager.core.settings import Settings as MusicSettings
+
+    m = MusicSettings.load()
+    for name in ("Review", "Library"):
+        (tmp_path / name).mkdir()
+    m.review_folder, m.library_folder = str(tmp_path / "Review"), str(tmp_path / "Library")
+    m.save()
+    from media_manager.app import build_window
+    from media_manager.photo_views import KEY
+
+    pl, month = tmp_path / "Project Life", tmp_path / "01 January 2026"
+    for folder in (pl, month):
+        folder.mkdir()
+    for p in (pl / "a.jpg", pl / "b.jpg", month / "c.jpg", month / "d.jpg"):
+        Image.new("RGB", (10, 10)).save(p)
+    win = build_window()
+    win.show()
+    photos = win.photos
+    _wait(lambda: False, 0.5)
+    for p in (pl / "a.jpg", month / "c.jpg"):  # (what the index found)
+        st = p.stat()
+        win.photo_views.index.note(str(p), st.st_size, st.st_mtime, "Red")
+    win.media.print_folder = str(pl)
+    view = {"id": "m", "name": "Mini album", "folder": str(month), "label": "Red", "group": "folder", "sort": "name"}
+    win.media.photo_views.append(view)
+    win.fill()
+    assert set(win.photo_views.roots()) >= {str(pl), str(month)}
+    win._clicked(win._item("photos", KEY + "m"))
+    assert _wait(lambda: len(photos.model.all_items) == 2)
+    assert sorted(os.path.basename(i.path) for i in photos.model.all_items) == ["a.jpg", "c.jpg"]
+    for i in photos.model.all_items:  # (as ExifTool reads them)
+        i.meta = Meta(label="Red")
+    photos.apply_filter()
+    assert sorted(i.name for i in photos.model.items) == ["a.jpg", "c.jpg"]
+    assert {i.extra.get("subfolder") for i in photos.model.items} >= {"Project Life", "01 January 2026"}
+    photos.sync_folder()  # (autorefresh: still the view's photos)
+    assert len(photos.model.all_items) == 2
+    win._clicked(win._item("photos", KEY + "m"))
+    win.photo_views.leave()
+    photos.open_folder(str(pl))  # a folder again: all of its photos
+    assert _wait(lambda: len(photos.model.all_items) == 2) and photos.model.listing is None
+    win.photo_views.stop()
     win.close()

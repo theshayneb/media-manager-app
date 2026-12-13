@@ -1,6 +1,9 @@
 """Photos' label views (the user's approved mock-up): a label saved as its own Folders-list entry, e.g. "Mini album"
 = the Red photos in Project Life. Clicking it shows only those photos, grouped and sorted its own way, with its own
 Filter; the folder's own view (its Filter, grouping and sort) is left as it was and comes back when you leave.
+Since 0.7.65 (the user's request) a view shows its label's photos from ANY folder: OneDrive's Pictures (Camera Roll,
+"01 January 2026"…), the print folder (Project Life) and every view's own folder (label_index: looked through in the
+background when a view is shown and every 30 minutes).
 
 A view: {"id", "name", "folder", "label", "group", "sort"} in MediaSettings.photo_views.
 """
@@ -9,9 +12,10 @@ from __future__ import annotations
 
 import copy
 import os
+import threading
 import uuid
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -28,9 +32,16 @@ from PySide6.QtWidgets import (
 
 from . import day_plan
 from .december_daily import DayStrip, is_december_daily
+from .label_index import LabelIndex, common_folder, roots_of
 
 LABELS = ["Red", "Yellow", "Green", "Blue", "Purple"]
 KEY = "view:"
+LOOK_AGAIN_MS = 30 * 60_000
+
+
+class _Relay(QObject):
+    progress = Signal(int, int)
+    finished = Signal(bool)
 
 
 def _same(a: str, b: str) -> bool:
@@ -44,13 +55,25 @@ class PhotoViews:
         self.media = shell.media
         self.active: dict | None = None
         self._main: dict = {}  # the folder's own Filter and sort, while a view is shown
+        self.where = ""  # the folder a view is shown as (what its roots have in common)
+        from .settings import cache_dir
+
+        self.index = LabelIndex(cache_dir() / "photo-labels.json")
+        self.looking = False
+        self._relay = _Relay()
+        self._relay.progress.connect(self._progress)
+        self._relay.finished.connect(self._looked)
+        self.timer = QTimer(shell.photos)
+        self.timer.timeout.connect(self.look)
+        self.timer.start(LOOK_AGAIN_MS)
+        QTimer.singleShot(60_000, self.look)  # (not while the app is starting)
         photos = self.photos
         photos.view_passes = None  # bars' search filter asks this too
         photos.save_label_view = self.new
         open_folder, set_group = photos.open_folder, photos.set_group
 
         def opening(folder: str) -> None:
-            if self.active and not _same(folder, self.active["folder"]):
+            if self.active and not _same(folder, self.where):
                 self.leave()  # somewhere else: the view ends
             open_folder(folder)
             if self.active:
@@ -63,7 +86,7 @@ class PhotoViews:
             self.active["group"] = key
             self.media.save()
             if (key == "folder") != (photos.model.group_by == "folder"):  # subfolders' files in or out
-                photos.open_folder(self.active["folder"])
+                photos.open_folder(self.where)
             else:
                 self._apply_group()
 
@@ -74,17 +97,81 @@ class PhotoViews:
 
     # -------------------------------------------------------------- the Folders list
     def entries(self) -> list[tuple[str, str, str]]:
-        return [(KEY + v["id"], v["name"], f"The {v['label']} photos in {v['folder']}")
-                for v in self.media.photo_views]
+        return [(KEY + v["id"], v["name"], f"The {v['label']} photos in every folder") for v in self.media.photo_views]
 
     def find(self, key: str) -> dict | None:
         return next((v for v in self.media.photo_views if KEY + v["id"] == key), None)
 
     # -------------------------------------------------------------- showing one
+    # -------------------------------------------------------------- where the photos are
+    def roots(self) -> list[str]:
+        """OneDrive's Pictures, the print folder and every view's own folder."""
+        from .faces.scan import pictures_folder
+
+        return roots_of([pictures_folder() or "", self.media.print_folder]
+                        + [v.get("folder", "") for v in self.media.photo_views])
+
+    def look(self) -> None:
+        """Look through the roots again (in the background); the view showing is brought up to date after."""
+        if self.looking:
+            return
+        roots = self.roots()
+        if not roots:
+            return
+        self.looking = True
+        entries = self.photos.model.meta_cache.entries  # (only read there; replaced, never changed, in place)
+        settings, index, relay = self.photos.settings, self.index, self._relay
+
+        def known(path: str, size: int, mtime: float) -> str | None:
+            e = entries.get(os.path.normcase(path))
+            if e and e[0] == size and e[1] == mtime and isinstance(e[2], dict):
+                return str(e[2].get("label") or "")
+            return None
+
+        def work() -> None:
+            from photo_manager.app import start_exiftool
+
+            from .faces.engine import online_only
+
+            et, changed = None, False
+            try:
+                et = start_exiftool(settings)
+                changed = index.refresh(roots, known, et, online_only, lambda d, t: relay.progress.emit(d, t))
+            except Exception:  # noqa: BLE001 - looked at again next time
+                pass
+            finally:
+                if et is not None:
+                    et.close()
+            try:
+                relay.finished.emit(changed)
+            except RuntimeError:  # closed meanwhile
+                pass
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def stop(self) -> None:
+        self.index.stopped = True
+
+    def _progress(self, done: int, total: int) -> None:
+        if self.active and total:
+            self.photos.status.setText(f"Looking for labelled photos in every folder: {done:,} of {total:,}…")
+
+    def _looked(self, changed: bool) -> None:
+        self.looking = False
+        try:
+            if self.active:
+                self.photos.sync_folder()  # (photos labelled elsewhere since come in)
+                self.photos._show_count()
+            if getattr(self.shell, "folder_counts", None) is not None:
+                self.shell._show_counts()
+        except RuntimeError:  # (the window closed meanwhile)
+            pass
+
     def show(self, view: dict) -> None:
         photos = self.photos
-        if not os.path.isdir(view["folder"]):
-            photos.status.setText(f"Folder not found: {view['folder']}")
+        roots = self.roots()
+        if not roots:
+            photos.status.setText("No folders to look in (OneDrive's Pictures or the print folder)")
             return
         if self.active is None:
             self._main = {"filters": copy.deepcopy(photos.filters), "sort": photos.settings.sort_by}
@@ -100,14 +187,30 @@ class PhotoViews:
             photos.model.every_day = None
         photos.view_passes = lambda item: bool(item.meta and item.meta.label == label)
         self._show_sort(view.get("sort") or self._main["sort"])
-        photos.open_folder(view["folder"])
+        index = self.index
+
+        def listing() -> list:  # the photos with the label, from every folder (and the open one's, known now)
+            found = {os.path.normcase(p): (p, k, st) for p, k, st in index.found(label)}
+            for item in photos.model.all_items:
+                if item.meta and item.meta.label == label and os.path.normcase(item.path) not in found:
+                    try:
+                        found[os.path.normcase(item.path)] = (item.path, item.kind, os.stat(item.path))
+                    except OSError:
+                        pass
+            return list(found.values())
+
+        photos.model.listing = listing
+        self.where = common_folder(roots)
+        photos.open_folder(self.where)
         photos.apply_filter()
+        self.look()  # (anything labelled since comes in when it's done)
 
     def leave(self) -> None:
         if self.active is None:
             return
         photos = self.photos
         self.active = None
+        photos.model.listing = None
         photos.model.every_day = None
         photos.view_passes = None
         photos.filters = self._main.get("filters", photos.filters)
@@ -178,7 +281,7 @@ class PhotoViews:
             row.addWidget(b)
         row.addStretch(1)
         form.addRow("Label", swatches)
-        where = QLabel(view["folder"])
+        where = QLabel("Every folder:\n" + "\n".join(self.roots()))
         where.setWordWrap(True)
         form.addRow("Look in", where)
         # December Daily: the album's page size (it changes each year; pages for 6 × 4 are built in)

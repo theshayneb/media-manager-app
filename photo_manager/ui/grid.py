@@ -259,6 +259,7 @@ class PhotoModel(QAbstractListModel):
         self._signals = _ThumbSignals()
         self._signals.ready.connect(self._on_thumb)
         # Media Manager: what was read from each photo, kept between folders and runs (see meta_cache)
+        self.listing = None  # Media Manager: a label view's own list of photos (see scan)
         self.meta_cache = MetaCache(cache_dir.parent / "photo-meta.json" if cache_dir is not None else None)
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -274,7 +275,7 @@ class PhotoModel(QAbstractListModel):
         # F5 or coming back doesn't put everything in "No date taken" until it's read again.
         old = {os.path.normcase(i.path): i for i in self.all_items}
         items = []
-        for path, k, st in scan_media(folder, subfolders=self.group_by == "folder"):
+        for path, k, st in self.scan(folder):
             known = old.get(os.path.normcase(path))
             if known is not None and known.size == st.st_size and known.mtime == st.st_mtime:
                 if known.thumb_state == "pending":  # (its thumbnail work was just cancelled)
@@ -289,6 +290,13 @@ class PhotoModel(QAbstractListModel):
         self.all_items = items
         self.regroup()
 
+    def scan(self, folder: str) -> list[tuple[str, str, os.stat_result]]:
+        """What load_folder/sync_folder list. Media Manager: a label view lists its own photos (listing), from
+        any folder."""
+        if self.listing is not None:
+            return self.listing()
+        return scan_media(folder, subfolders=self.group_by == "folder")
+
     def regroup(self) -> None:
         """Re-sort and rebuild group headers (resets the view; callers restore selection)."""
         self.beginResetModel()
@@ -300,7 +308,10 @@ class PhotoModel(QAbstractListModel):
             groups: dict[tuple, tuple[str, list[Item]]] = {}
             for item in self.items:
                 if self.group_by == "folder":
-                    sub = os.path.relpath(os.path.dirname(item.path), self.folder) if self.folder else "."
+                    try:
+                        sub = os.path.relpath(os.path.dirname(item.path), self.folder) if self.folder else "."
+                    except ValueError:  # (a label view's photo on another drive)
+                        sub = os.path.dirname(item.path)
                     item.extra["subfolder"] = "" if sub == "." else sub
                 key, title = group_key(item, self.group_by, self.week_start)
                 groups.setdefault(key, (title, []))[1].append(item)
