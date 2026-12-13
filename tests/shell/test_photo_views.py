@@ -113,6 +113,8 @@ def test_december_daily_shows_every_day(tmp_path):
     win.resize(1200, 800)
     win.media.print_folder = str(pl)  # (the plan is kept there)
     photos = win.photos
+    # (no background look: it read the files' real, empty labels over this test's own and the views came out empty)
+    win.photo_views.look = lambda: None
     _wait(lambda: False, 0.5)
 
     def read():
