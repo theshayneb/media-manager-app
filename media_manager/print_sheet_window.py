@@ -42,6 +42,13 @@ def _qimage(image: Image.Image) -> QImage:
 
 _PRINTER = None  # the printer used, kept with its Preferences while the app is open (_printer)
 
+
+def _drop_printer() -> None:
+    """The kept printer let go while Qt is still there (left to Python's own shutdown, Windows' print engine
+    crashed after the app had gone)."""
+    global _PRINTER
+    _PRINTER = None
+
 class SheetView(QWidget):
     """One sheet as it'll print: the paper, the photos (small copies), the crop marks; click a photo to select it,
     drag it onto another the same size to swap them."""
@@ -510,7 +517,15 @@ class PrintSheetWindow(QDialog):
         from PySide6.QtPrintSupport import QPrinter
 
         if _PRINTER is None:
+            import atexit
+
+            from PySide6.QtCore import QCoreApplication
+
             _PRINTER = QPrinter(QPrinter.PrinterMode.HighResolution)
+            app = QCoreApplication.instance()
+            if app is not None:
+                app.aboutToQuit.connect(_drop_printer)
+            atexit.register(_drop_printer)
             _PRINTER.setResolution(print_sheet.DPI)
             _PRINTER.setFullPage(True)
             _PRINTER.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
