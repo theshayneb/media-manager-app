@@ -195,6 +195,9 @@ def test_fill_from_the_templates_tab(tmp_path):
     photos.bg.wait(5000)
     with Image.open(card) as im:
         assert im.size == (1800, 2400)
+    read()  # (Photos may have re-read the real tags meanwhile, and the selection may have moved)
+    photos.grid.select_paths([wide, tall])
     win._chosen_photos()
+    assert tabs.cards.isVisibleTo(tabs)
     assert "Joy" in tabs.cards.text()  # this week's cards
     win.close()
