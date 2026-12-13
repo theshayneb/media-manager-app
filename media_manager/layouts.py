@@ -236,7 +236,11 @@ def card_of(file_name: str, groups: dict[str, list[Template]]) -> tuple[str, dat
     if not m:
         return None
     name = stem[:m.start()]
-    if not any(t.name == name for ts in groups.values() for t in ts):
+
+    def bare(n: str) -> str:  # (a card's size may be another Print size than its template's)
+        return re.sub(r"^\s*\d+\s*[x×]\s*\d+\s*-\s*", "", n, flags=re.IGNORECASE)
+
+    if not any(bare(t.name) == bare(name) for ts in groups.values() for t in ts):
         return None
     try:
         day = date(int(m.group(3)), int(m.group(1)), int(m.group(2)))

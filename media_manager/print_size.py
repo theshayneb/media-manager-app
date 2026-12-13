@@ -100,6 +100,49 @@ def week_date(taken: datetime | None, start: date, end: date, week_start: str = 
     return min(max(moved, low), high)
 
 
+def week_choices(taken: datetime | None, last: str = "", week_start: str = "sunday"
+                 ) -> tuple[list[tuple[str, str]], int]:
+    """Print size's Week list: ([(label, "year-number")], the one chosen): the photo's own week (a card without a
+    date: last, the week chosen last), and ten weeks either side."""
+    from photo_manager.ui.grid import album_week, album_week_dates
+
+    ref = taken.date() if taken else date.today()
+    if not taken and last:
+        try:
+            year, number = (int(x) for x in last.split("-"))
+            ref = (album_week_dates(year, number, week_start) or (ref, ref))[0]
+        except ValueError:
+            pass
+    start = album_week(ref, week_start)[2]
+    items: list[tuple[str, str]] = []
+    current = 0
+    seen = set()
+    for k in range(-10, 11):
+        year, number, first, end = album_week(start + timedelta(days=7 * k), week_start)
+        if (year, number) in seen:
+            continue
+        seen.add((year, number))
+        label = f"Week {number} · {first:%b} {first.day}–" + (f"{end:%b} " if end.month != first.month else "") \
+            + f"{end.day}" + (f", {year}" if year != date.today().year else "")
+        if taken and first <= taken.date() <= end:
+            label += "  (the photo's week)"
+        if first <= ref <= end:
+            current = len(items)
+        items.append((label, f"{year}-{number}"))
+    return items, current
+
+
+def week_range(week: str, week_start: str = "sunday") -> tuple[date, date] | None:
+    """"2026-49" → its first and last day."""
+    from photo_manager.ui.grid import album_week_dates
+
+    try:
+        year, number = (int(x) for x in week.split("-"))
+    except ValueError:
+        return None
+    return album_week_dates(year, number, week_start)
+
+
 def save_print(path: str, a: "Adjustments", turn: "Turn", box: tuple, size: PrintSize, border: bool,
                folder: str, et: "ExifTool | None" = None, taken: datetime | None = None) -> str:
     """Write the print copy into folder; returns its path. box: on the photo as shown (edited and turned),

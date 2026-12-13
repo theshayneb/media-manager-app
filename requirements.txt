@@ -5,3 +5,5 @@ mutagen>=1.47
 send2trash>=1.8
 opencv-python-headless>=4.8  # Photos › People (face finding)
 segno>=1.6  # QR codes for videos (Photos › QR code for print)
+psd-tools>=1.10  # Photo Templates' layers (Fill: text, spots' shapes)
+scipy>=1.11  # psd-tools' layer effects (shadows, strokes)

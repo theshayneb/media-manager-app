@@ -4,7 +4,8 @@ A template is a PSD whose layers named "photo" are its spots (layouts.psd_spots)
 fill it (like CSS "cover"), moved and zoomed by the user (Placement). The card is the template's flattened picture
 with the photos on top of their spots, at 600 DPI at the size in the template's name ("3x4 - …" = 3 × 4 in), saved
 as "<template> - MM-DD-YYYY.jpg" in the Project Life folder with photo 1's date taken and label. The template itself
-is never changed. A photo covers its spot's rectangle (a round spot, or a frame over the spot, gets covered).
+is never changed. (The Fill view draws PSDs from their layers instead: template_layers/template_paint, and saves
+the card as a Print size print copy: print_box, default_size, write_card.)
 """
 
 from __future__ import annotations
@@ -141,8 +142,61 @@ def render(template: Image.Image, spots: list[Pocket], places: list[Placement | 
     return card
 
 
-def card_name(template: str, taken: datetime | None) -> str:
-    return f"{Path(template).stem} - {taken:%m-%d-%Y}.jpg" if taken else f"{Path(template).stem}.jpg"
+def card_name(template: str, taken: datetime | None, size: str = "") -> str:
+    """"<template> - MM-DD-YYYY.jpg"; size: the Print size chosen, put in place of the size the name starts with."""
+    stem = Path(template).stem
+    if size:
+        m = _SIZE.match(stem)
+        stem = f"{size}{stem[m.end():]}" if m else f"{size} - {stem}"
+    return f"{stem} - {taken:%m-%d-%Y}.jpg" if taken else f"{stem}.jpg"
+
+
+def default_size(name: str, template: tuple[int, int]) -> str:
+    """The Print size a template starts with: the size its name starts with ("6x4 - …", or turned), else the one
+    nearest its shape."""
+    from .print_size import BY_NAME, SIZES
+
+    m = _SIZE.match(name)
+    if m:
+        for key in (f"{m.group(1)}x{m.group(2)}", f"{m.group(2)}x{m.group(1)}"):
+            size = BY_NAME.get(key)
+            if size is not None and (size.width >= size.height) == (template[0] >= template[1]):
+                return key
+        for key in (f"{m.group(1)}x{m.group(2)}", f"{m.group(2)}x{m.group(1)}"):
+            if key in BY_NAME:
+                return key
+    ratio = template[0] / template[1] if template[1] else 1.0
+    return min(SIZES, key=lambda s: abs(s.ratio(False) - ratio)).name
+
+
+def print_box(template: tuple[int, int], ratio: float, at: tuple[float, float] = (0.5, 0.5)
+              ) -> tuple[float, float, float, float]:
+    """Print size's frame on the card (template px): as big as the shape allows; at = where it sits in the room
+    left over (0 = left/top, 1 = right/bottom)."""
+    w, h = template
+    bw, bh = (w, w / ratio) if w / ratio <= h else (h * ratio, h)
+    x0, y0 = (w - bw) * min(max(at[0], 0.0), 1.0), (h - bh) * min(max(at[1], 0.0), 1.0)
+    return x0, y0, x0 + bw, y0 + bh
+
+
+def write_card(card: Image.Image, name: str, folder: str, taken: datetime | None, label: str = "",
+               et: ExifTool | None = None) -> str:
+    """Save a finished card as name in folder (never over another): 600 DPI, its date taken and label."""
+    os.makedirs(folder, exist_ok=True)
+    dest = free_path(Path(folder), name)
+    exif = Image.Exif()
+    if taken is not None:
+        stamp = taken.strftime("%Y:%m:%d %H:%M:%S")
+        exif[0x0132] = stamp
+        exif.get_ifd(0x8769).update({0x9003: stamp, 0x9004: stamp})
+    card.convert("RGB").save(dest, "JPEG", quality=100, subsampling=0, dpi=(DPI, DPI), exif=exif.tobytes())
+    if et is not None and label:  # its label (December Daily's view finds it by that)
+        from photo_manager.core.metadata import label_args
+
+        error = et.write(str(dest), label_args(label))
+        if error and "Nothing to do" not in error:
+            raise OSError(f"Couldn't write its label: {error}")
+    return str(dest)
 
 
 def save_card(template: str, spots: list[Pocket], places: list[Placement | None], folder: str,
@@ -151,18 +205,4 @@ def save_card(template: str, spots: list[Pocket], places: list[Placement | None]
     picture = template_picture(template)
     size = card_pixels(Path(template).stem, picture.size)
     card = render(picture, spots, places, size)
-    os.makedirs(folder, exist_ok=True)
-    dest = free_path(Path(folder), card_name(template, taken))
-    exif = Image.Exif()
-    if taken is not None:
-        stamp = taken.strftime("%Y:%m:%d %H:%M:%S")
-        exif[0x0132] = stamp
-        exif.get_ifd(0x8769).update({0x9003: stamp, 0x9004: stamp})
-    card.save(dest, "JPEG", quality=100, subsampling=0, dpi=(DPI, DPI), exif=exif.tobytes())
-    if et is not None and label:  # its label (December Daily's view finds it by that)
-        from photo_manager.core.metadata import label_args
-
-        error = et.write(str(dest), label_args(label))
-        if error and "Nothing to do" not in error:
-            raise OSError(f"Couldn't write its label: {error}")
-    return str(dest)
+    return write_card(card, card_name(template, taken), folder, taken, label, et)

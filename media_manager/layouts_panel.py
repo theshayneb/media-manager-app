@@ -554,7 +554,7 @@ class TemplatesPanel(QWidget):
     Layouts), grouped by the size their names start with (3x4, 6x4, 3x8, 4x4, 6x8, 6x12…, Other). Click a
     heading to fold it. The photos selected in the grid are checked against each template's photo spots (the user's
     approved mock-up); double-click (Enter, or Fill…) fills one with them (template_fill_window); right-click opens
-    it in its program (Affinity). Below: this week's cards. The shell fills it."""
+    it in its program (Windows' choice for it). Below: this week's cards. The shell fills it."""
 
     HEADING = Qt.ItemDataRole.UserRole + 1
     fill_requested = Signal(object)  # a layouts.Template
@@ -703,7 +703,11 @@ class TemplatesPanel(QWidget):
         menu = QMenu(self)
         fill = menu.addAction("Fill with the selected photos…", lambda: self.fill_requested.emit(t))
         fill.setEnabled(bool(t.spots))
-        menu.addAction("Open in Affinity", lambda: self._open(item))
+        from .open_with import open_label, open_with
+
+        path = item.data(Qt.ItemDataRole.UserRole)
+        menu.addAction(open_label(path), lambda: self._open(item))
+        menu.addAction("Open with…", lambda: open_with(path))
         menu.exec(self.list.viewport().mapToGlobal(pos))
 
     def set_day(self, day: date | None, fill: day_plan.DayFill | None) -> None:

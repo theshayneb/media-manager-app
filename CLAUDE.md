@@ -115,6 +115,16 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `template_fill_window.py` (FillView/Canvas/PhotoStrip, FillMode = a page of Photos' stack like Edit; approved
   mock-up). TemplatesPanel: `set_selection` (shell `_chosen_photos`), fit lines, Fill button, `fill_requested`,
   week's cards (`layouts.card_of`).
+  Since 0.7.56 (user's approved mock-up): `template_layers.py` (no Qt: psd-tools (+ scipy for its effects) cuts a PSD
+  into pieces bottom to top — "slab" = ordinary layers flattened, "spot" = a photo spot cut to the spot layer's own alpha
+  (tilted/round spots, banners above photos), "text" = a live text layer (TextInfo: font, size, colour, tracking, caps,
+  leading, alignment; its own picture used until changed) — cached in cache_dir()/templates; PNG/JPG = one flat slab) and
+  `template_paint.py` (QtGui: `paint` for screen and saving alike, `render`, `text_areas`/`find_family` = the PSD's font
+  on this PC). The Fill view: Edit's Print size row (size, White border, Week; frame on the card, dragged to move),
+  TextPanel ("Text on this card"), Open in <Windows' app> + ▾ Open with… (`open_with.py`). Save card = a print copy:
+  `make_card` renders at the print's pixels, `print_size.make_print`, `template_fill.write_card`
+  ("<size> - <template> - MM-DD-YYYY.jpg"; `card_of` ignores the size). `print_size.week_choices`/`week_range` shared
+  with Edit. TextStep gained tracking/caps/leading.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

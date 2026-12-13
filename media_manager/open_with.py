@@ -1,0 +1,49 @@
+"""Opening a file in its Windows program (the user's request: the button says which, "Open in PhotoCraft"), or in
+another one chosen from Windows' own "Open with" list."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+
+def app_name(path: str) -> str:
+    """The name of the program Windows opens this kind of file in ("PhotoCraft"); "" if unknown."""
+    if sys.platform != "win32":
+        return ""
+    import ctypes
+    from ctypes import wintypes
+
+    ext = os.path.splitext(path)[1] or path
+    try:
+        query = ctypes.windll.shlwapi.AssocQueryStringW
+        query.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPWSTR,
+                          ctypes.POINTER(wintypes.DWORD)]
+        size = wintypes.DWORD(512)
+        buffer = ctypes.create_unicode_buffer(size.value)
+        if query(0, 4, ext, None, buffer, ctypes.byref(size)) != 0:  # 4 = ASSOCSTR_FRIENDLYAPPNAME
+            return ""
+        return buffer.value.strip()
+    except (OSError, AttributeError):
+        return ""
+
+
+def open_label(path: str) -> str:
+    name = app_name(path)
+    return f"Open in {name}" if name else "Open"
+
+
+def open_file(path: str) -> None:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
+    QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
+
+def open_with(path: str) -> None:
+    """Windows' "Open with" list for this file."""
+    if sys.platform == "win32":
+        subprocess.Popen(["rundll32.exe", "shell32.dll,OpenAs_RunDLL", os.path.normpath(path)])
+    else:
+        open_file(path)

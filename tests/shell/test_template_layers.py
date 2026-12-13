@@ -1,0 +1,180 @@
+"""A Photo Template's layers (template_layers) and drawing a card from them (template_paint, the Fill view)."""
+
+import time
+from datetime import datetime
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image, ImageDraw
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication
+
+from media_manager import template_fill, template_layers, template_paint
+from media_manager.template_fill import Placement
+
+psd_tools = pytest.importorskip("psd_tools")
+
+
+def _psd(path):
+    """A 300 × 400 template: paper, a round photo spot ("clip photo"), a red banner over the spot's bottom."""
+    from psd_tools import PSDImage
+    from psd_tools.api.layers import PixelLayer
+
+    psd = PSDImage.new("RGBA", (300, 400))  # (RGBA: its layers keep their transparency)
+    psd.append(PixelLayer.frompil(Image.new("RGBA", (300, 400), (240, 230, 220, 255)), psd, "Background paper", 0, 0))
+    spot = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+    ImageDraw.Draw(spot).ellipse((0, 0, 199, 199), fill=(200, 200, 200, 255))
+    psd.append(PixelLayer.frompil(spot, psd, "clip photo", 50, 50))
+    psd.append(PixelLayer.frompil(Image.new("RGBA", (300, 40), (179, 58, 58, 255)), psd, "banner", 220, 0))
+    psd.save(str(path))
+    return str(path)
+
+
+def test_pieces_and_a_card_drawn_from_them(tmp_path):
+    QApplication.instance() or QApplication([])
+    path = _psd(tmp_path / "3x4 - Round.psd")
+    layers = template_layers.read(path, root=tmp_path / "cache")
+    assert layers.size == (300, 400) and layers.layered
+    assert [k for k, _n in layers.pieces] == ["slab", "spot", "slab"]  # paper + spot's grey, the photo, the banner
+    assert layers.spot_boxes == [(50, 50, 250, 250)] and layers.spots[0].shape == "square"
+    again = template_layers.read(path, root=tmp_path / "cache")  # from the cache
+    assert again.pieces == layers.pieces and again.slab_at == layers.slab_at
+
+    blue = QImage(400, 400, QImage.Format.Format_RGB32)
+    blue.fill(0x1E50C8)
+    card = template_paint.to_pil(template_paint.render(layers, [Placement("p.jpg")], {"p.jpg": blue}, [], [], 75))
+    assert card.size == (300, 400)
+    assert card.getpixel((150, 120))[:3] == (30, 80, 200)       # inside the round spot: the photo
+    assert card.getpixel((60, 60))[:3] == (240, 230, 220)       # the spot's corner, outside its circle: the paper
+    assert card.getpixel((150, 240))[:3] == (179, 58, 58)       # the banner stays over the photo
+    assert card.getpixel((10, 10))[:3] == (240, 230, 220)
+
+
+def test_a_flat_template_is_one_picture_with_rectangle_spots(tmp_path):
+    from media_manager.layouts import Pocket
+
+    path = tmp_path / "3x4 - Flat.png"
+    Image.new("RGB", (300, 400), (250, 250, 250)).save(path)
+    layers = template_layers.read(str(path), [Pocket(0.1, 0.1, 0.5, 0.5, "square")], root=tmp_path / "cache")
+    assert not layers.layered and [k for k, _n in layers.pieces] == ["slab", "spot"]
+    assert layers.spot_boxes == [(30, 40, 180, 240)]
+
+
+def test_a_text_layer_is_read_with_its_style():
+    style = {"Font": 0, "FontSize": 37.5, "AutoLeading": False, "Leading": 75.0, "Tracking": 100, "FontCaps": 2,
+             "FillColor": {"Type": 1, "Values": [1.0, 0.157, 0.16, 0.16]}}
+    layer = SimpleNamespace(
+        text="day of thanks", transform=(1.0, 0.0, 0.0, 1.0, 273.3, 613.3),
+        resource_dict={"FontSet": [{"Name": "'Montserrat-Regular'"}],
+                       "StyleSheetSet": [{"StyleSheetData": {"Font": 0, "FontSize": 12.0, "AutoLeading": True}}],
+                       "ParagraphSheetSet": [{"Properties": {"Justification": 0}}]},
+        engine_dict={"StyleRun": {"RunArray": [{"StyleSheet": {"StyleSheetData": style}}]},
+                     "ParagraphRun": {"RunArray": [{"ParagraphSheet": {"Properties": {"Justification": 2}}}]},
+                     "Rendered": {"Shapes": {"Children": [{"ShapeType": 0}]}}})
+    info = template_layers._text_info(layer)
+    assert info.font == "Montserrat-Regular" and info.size == 37.5 and info.caps and info.tracking == 100
+    assert info.colour == "#282929" and info.align == "center" and info.point and info.anchor == (273.3, 613.3)
+    box = dict(layer.engine_dict)
+    box["Rendered"] = {"Shapes": {"Children": [{"ShapeType": 1, "Cookie": {"Photoshop": {
+        "BoxBounds": [0, 0, 500, 1300]}}}]}}
+    layer.engine_dict = box
+    info = template_layers._text_info(layer)
+    assert not info.point and info.box == (273.3, 613.3, 773.3, 1913.3)
+
+
+def test_print_size_frame_and_card_names():
+    assert template_fill.default_size("6x4 - Dunia - October 1 - 2", (3600, 2400)) == "6x4"
+    assert template_fill.default_size("4x6 - Turned", (3600, 2400)) == "6x4"  # the name turned, like the template
+    assert template_fill.default_size("3x4 - Day of Thanks", (900, 1200)) == "3x4"
+    assert template_fill.default_size("Untitled", (1000, 1000)) in ("2x2", "4x4")
+    x0, y0, x1, y1 = template_fill.print_box((900, 1200), 0.5)  # a tall frame on a 3x4: all the height
+    assert (y0, y1) == (0, 1200) and x1 - x0 == 600 and x0 == 150
+    assert template_fill.print_box((900, 1200), 0.5, (0.0, 0.5))[0] == 0
+    when = datetime(2026, 12, 6)
+    assert template_fill.card_name("T/3x4 - Joy.psd", when, "3x4") == "3x4 - Joy - 12-06-2026.jpg"
+    assert template_fill.card_name("T/4x6 - Joy.psd", when, "6x4") == "6x4 - Joy - 12-06-2026.jpg"
+    assert template_fill.card_name("T/Joy.psd", when, "2x2") == "2x2 - Joy - 12-06-2026.jpg"
+
+
+def _wait(cond, seconds=10.0):
+    end = time.time() + seconds
+    while time.time() < end:
+        QApplication.processEvents()
+        if cond():
+            return True
+        time.sleep(0.02)
+    return cond()
+
+
+def test_fill_view_reads_the_layers_and_saves_a_print_copy(tmp_path, monkeypatch):
+    QApplication.instance() or QApplication([])
+    from media_manager import layouts
+    from media_manager.template_fill_window import FillView, make_card
+
+    monkeypatch.setattr(template_layers, "cache_root", lambda: tmp_path / "cache")
+    path = _psd(tmp_path / "3x4 - Round.psd")
+    photo = tmp_path / "p.jpg"
+    Image.new("RGB", (600, 400), (30, 80, 200)).save(photo)
+    template = layouts.Template("3x4 - Round", path, "3x4", layouts.psd_spots(path))
+    view = FillView()
+    view.resize(1000, 800)
+    view.show()
+    view.load(template, [str(photo)], [])
+    assert view.chosen_size().name == "3x4" and view.border.isChecked()
+    assert _wait(lambda: view.layers is not None and view.photo_image(str(photo)) is not None)
+    assert view.layers.layered and view.dpi == 100  # 300 px / 3 in
+    assert not view.text_panel.isVisibleTo(view)  # no live text in this one
+    assert view.grab() is not None
+    view.size_buttons["2x2"].setChecked(True)
+    assert view.frame_movable()  # a square frame on a 3x4: it moves up and down
+    view.size_buttons["3x4"].setChecked(True)
+    dest = make_card(path, view.spots, view.places, view.layers, view.steps, view.areas, view.dpi,
+                     view.chosen_size(), True, view.print_box(), str(tmp_path / "Project Life"),
+                     datetime(2026, 12, 6, 9), "", None)
+    assert dest.endswith("3x4 - Round - 12-06-2026.jpg")
+    with Image.open(dest) as im:
+        assert im.size == (1782, 2340)
+        assert im.getpixel((10, 10)) == (255, 255, 255)  # the white border
+        r, g, b = im.getpixel((891, 800))  # the photo in the round spot
+        assert b > 150 and r < 80
+    view.close()
+
+
+def test_text_panel_changes_a_templates_text(tmp_path, monkeypatch):
+    QApplication.instance() or QApplication([])
+    from media_manager import layouts
+    from media_manager.template_fill_window import FillView
+
+    monkeypatch.setattr(template_layers, "cache_root", lambda: tmp_path / "cache")
+    path = tmp_path / "3x4 - Words.png"
+    Image.new("RGB", (300, 400), (250, 250, 250)).save(path)
+    template = layouts.Template("3x4 - Words", str(path), "3x4", [layouts.Pocket(0.1, 0.1, 0.8, 0.4, "wide")])
+    view = FillView()
+    view.resize(1100, 800)
+    view.show()
+    view.load(template, [], [])
+    assert _wait(lambda: view.layers is not None)
+    # (as if the template had a live text layer: "hello", drawn by Photoshop at 100, 300)
+    layers = view.layers
+    Image.new("RGBA", (60, 20), (40, 40, 40, 255)).save(f"{layers.folder}/text0.png")
+    layers.texts = [template_layers.TextInfo("hello", "NoSuchFont-Regular", 20.0, "#282828", "left", 100, True,
+                                             0.0, point=True, anchor=(100.0, 318.0), shown=(100, 300, 160, 320))]
+    layers.pieces = [*layers.pieces, ("text", 0)]
+    view.pictures = template_paint.Pictures(layers)
+    view.areas = template_paint.text_areas(layers, view.dpi)
+    view.steps = [a.step for a in view.areas]
+    view.text_panel.fill()
+    panel = view.text_panel
+    assert panel.isVisibleTo(view) and len(panel.edits) == 1 and panel.current == 0
+    assert "NoSuchFont-Regular" in panel.missing.text()
+    assert view.steps[0].caps and view.steps[0].tracking == 100 and abs(panel.size.value() - 20 * 72 / 100) < 0.1
+    shown = view.canvas.text_rect(0)
+    panel.edits[0].setPlainText("Thanksgiving")
+    assert view.steps[0].text == "Thanksgiving" and view.steps[0] != view.areas[0].step
+    assert view.canvas.text_rect(0).width() > shown.width()  # longer, drawn by Qt now
+    panel.bold.click()
+    assert view.steps[0].bold
+    assert view.grab() is not None
+    panel.reset()
+    assert view.steps[0] == view.areas[0].step and panel.edits[0].toPlainText() == "hello"
+    view.close()

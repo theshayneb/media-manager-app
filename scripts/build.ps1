@@ -7,6 +7,8 @@ if (-not (Test-Path "vendor\ffmpeg\ffmpeg.exe")) { & "$PSScriptRoot\get-ffmpeg.p
 & "$PSScriptRoot\get-face-models.ps1"  # (skips what's there)
 python -m PyInstaller --noconfirm --clean --windowed --name MediaManager `
     --collect-all pillow_heif `
+    --collect-submodules psd_tools `
+    --hidden-import scipy.ndimage --hidden-import scipy.spatial --hidden-import scipy.interpolate `
     --add-data "vendor\exiftool;exiftool" `
     --add-data "vendor\ffmpeg;ffmpeg" `
     --add-data "vendor\faces;faces" `

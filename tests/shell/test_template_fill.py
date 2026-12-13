@@ -196,7 +196,7 @@ def test_fill_from_the_templates_tab(tmp_path):
     assert _wait(lambda: card.exists(), 10)
     photos.bg.wait(5000)
     with Image.open(card) as im:
-        assert im.size == (1800, 2400)
+        assert im.size == (1782, 2340)  # a 3x4 print copy (Print size), white border
     read()  # (Photos may have re-read the real tags meanwhile, and the selection may have moved)
     photos.grid.select_paths([wide, tall])
     win._chosen_photos()

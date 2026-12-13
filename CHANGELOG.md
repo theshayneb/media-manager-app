@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.56
+
+- Filling a Photo Template now uses the template's own layers (PSDs): each photo is cut to its spot's real shape
+  (tilted or round spots too), and anything the template has above the photos — a title banner, labels, flowers —
+  stays on top of them, like a clipping mask in Photoshop.
+- The template's own text can be changed in the Fill window: "Text on this card" on the right lists each text; type
+  to change it, and set its font, size, alignment, bold/italic and colour. Until you change it, it looks exactly as
+  the template has it. "Back to the template's text" undoes it. Fonts the PC doesn't have are named.
+- Print size in the Fill window, the same as Edit's: the size buttons, White border and the Week. The size in the
+  template's name is chosen to start with; when the shapes differ, drag the card to move the frame. Save card makes
+  the print copy (e.g. "3x4 - Day of Thanks - 12-06-2026.jpg", 1782 × 2340 px) in Project Life.
+- Templates open in Windows' program for them, and the button says which ("Open in PhotoCraft"); ▾ › Open with…
+  picks another. The same in the Photo Templates tab's right-click menu.
+- The first time a template is filled its layers are read (a few seconds; a big one with shadows up to a minute),
+  then kept; meanwhile it's shown as before.
+
 ## 0.7.55
 
 - Photo Templates count photos, not shapes: any photo fits any spot (it's cropped to the spot, like a clipping mask,

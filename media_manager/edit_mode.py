@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from photo_manager.core.media import kind
 
+from . import print_size
 from .edit_view import EditView
 from .photo_edit import can_edit, save_in_photos
 
@@ -180,36 +181,14 @@ class EditMode:
 
     def _fill_weeks(self, path: str) -> None:
         """Print size's Week list: the photo's own week chosen (a card without a date: the week chosen last)."""
-        from datetime import date, timedelta
-
-        from photo_manager.ui.grid import album_week, album_week_dates
-
-        week_start = getattr(self.photos.settings, "week_start", "sunday")
-        taken, last = self._taken(path), self.shell.media.last_print_week
-        ref = taken.date() if taken else date.today()
-        if not taken and last:
-            try:
-                year, number = (int(x) for x in last.split("-"))
-                ref = (album_week_dates(year, number, week_start) or (ref, ref))[0]
-            except ValueError:
-                pass
-        start = album_week(ref, week_start)[2]
+        items, current = print_size.week_choices(self._taken(path), self.shell.media.last_print_week,
+                                                 getattr(self.photos.settings, "week_start", "sunday"))
         combo = self.view.print_week
         combo.blockSignals(True)
         combo.clear()
-        seen = set()
-        for k in range(-10, 11):
-            year, number, first, end = album_week(start + timedelta(days=7 * k), week_start)
-            if (year, number) in seen:
-                continue
-            seen.add((year, number))
-            label = f"Week {number} · {first:%b} {first.day}–" + (f"{end:%b} " if end.month != first.month else "") \
-                + f"{end.day}" + (f", {year}" if year != date.today().year else "")
-            if taken and first <= taken.date() <= end:
-                label += "  (the photo's week)"
-            combo.addItem(label, f"{year}-{number}")
-            if first <= ref <= end:
-                combo.setCurrentIndex(combo.count() - 1)
+        for label, data in items:
+            combo.addItem(label, data)
+        combo.setCurrentIndex(current)
         combo.blockSignals(False)
 
     def _print(self, path: str, box: tuple, size: str, border: bool, week: str = "") -> None:

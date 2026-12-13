@@ -50,6 +50,9 @@ class TextStep:
     colour: str = "#000000"
     align: str = "left"
     spacing: float = 1.15  # line spacing (1.0 = the font's own)
+    tracking: float = 0.0  # letter spacing in 1/1000 em (a template's text: Photoshop's tracking)
+    caps: bool = False     # ALL CAPS (a template's text)
+    leading: float = 0.0   # points between baselines; 0 = spacing (a template's text)
     kind: str = field(default="text", init=False)
 
 
@@ -177,6 +180,10 @@ def text_document(step: TextStep, pixel_size: float, width: float):  # type: ign
     font.setPixelSize(max(1, round(pixel_size)))
     font.setBold(step.bold)
     font.setItalic(step.italic)
+    if step.tracking:
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, step.tracking / 1000 * pixel_size)
+    if step.caps:
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
     doc.setDefaultFont(font)
     option = QTextOption()
     option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
@@ -186,7 +193,10 @@ def text_document(step: TextStep, pixel_size: float, width: float):  # type: ign
     cursor.select(QTextCursor.SelectionType.Document)
     block = QTextBlockFormat()
     block.setAlignment(align_flag(step.align))
-    block.setLineHeight(step.spacing * 100, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+    if step.leading > 0 and step.size > 0:
+        block.setLineHeight(step.leading * pixel_size / step.size, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
+    else:
+        block.setLineHeight(step.spacing * 100, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
     cursor.mergeBlockFormat(block)
     chars = QTextCharFormat()
     chars.setForeground(QColor(step.colour))

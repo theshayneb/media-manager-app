@@ -94,18 +94,35 @@ def self_test(out_path: str) -> int:
                 blank = str(Path(tmp) / "blank.jpg")
                 _Image.new("RGB", (320, 240), (128, 128, 128)).save(blank)
                 result["faces_run"] = Engine().faces(blank) == []  # runs (and finds no face in a grey picture)
+        # Photo Templates' layers (template_layers: psd-tools; its shadows/strokes need scipy, imported lazily)
+        import scipy.interpolate  # noqa: F401
+        import scipy.ndimage  # noqa: F401
+        import scipy.spatial  # noqa: F401
+        from psd_tools import PSDImage
+        from psd_tools.api.layers import PixelLayer
+
+        psd = PSDImage.new("RGBA", (40, 30))
+        psd.append(PixelLayer.frompil(_red_square(), psd, "photo", 5, 5))
+        result["psd"] = psd.composite(force=True).getpixel((10, 10))[:3] == (200, 30, 40)
         window = build_window()
         window.close()
         result["icon"] = ICON.exists()
         result["ok"] = bool(ffmpeg and result["exiftool"] and result["convert_ok"] and result["heic"]
                             and result["media"] and result["icon"] and result["print"]
-                            and result["icc"] and result["icons"] and result["faces"] and result.get("faces_run"))
+                            and result["icc"] and result["icons"] and result["faces"] and result.get("faces_run")
+                            and result["psd"])
     except Exception as exc:  # noqa: BLE001
         result["error"] = repr(exc)
         result["ok"] = False
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(result, f)
     return 0 if result["ok"] else 1
+
+
+def _red_square():  # type: ignore[no-untyped-def]
+    from PIL import Image
+
+    return Image.new("RGBA", (20, 20), (200, 30, 40, 255))
 
 
 def install_error_handler() -> None:
