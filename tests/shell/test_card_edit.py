@@ -345,4 +345,5 @@ def test_edit_text_one_word_bold_copy_paste_and_dragging_the_box(tmp_path):
     # A click away from it closes it: no new empty box.
     _click(view.view, QPointF(rect.right() - 5, rect.bottom() - 5))
     assert card.editing is None and len(card.steps) == 2
+    QApplication.clipboard().clear()  # (Windows: the app's own data left on the clipboard crashed Python's exit)
     view.close()
