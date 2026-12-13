@@ -37,6 +37,7 @@ from .label_index import LabelIndex, common_folder, roots_of
 LABELS = ["Red", "Yellow", "Green", "Blue", "Purple"]
 KEY = "view:"
 LOOK_AGAIN_MS = 30 * 60_000
+LOOK_WHILE_SHOWN_MS = 60_000
 
 
 class _Relay(QObject):
@@ -66,6 +67,9 @@ class PhotoViews:
         self.timer = QTimer(shell.photos)
         self.timer.timeout.connect(self.look)
         self.timer.start(LOOK_AGAIN_MS)
+        self.soon = QTimer(shell.photos)  # while a view is shown: new files in its folders come in within a minute
+        self.soon.timeout.connect(lambda: self.look() if self.active else None)
+        self.soon.start(LOOK_WHILE_SHOWN_MS)
         QTimer.singleShot(60_000, self.look)  # (not while the app is starting)
         photos = self.photos
         photos.view_passes = None  # bars' search filter asks this too
@@ -118,6 +122,22 @@ class PhotoViews:
         if not camera and (pictures := pictures_folder()):
             camera = os.path.join(pictures, "Camera Roll")
         return roots_of([camera, self.media.print_folder])
+
+    def copied(self, dest: str, label: str) -> None:
+        """Print size or Fill saved a copy that has label (copied from its photo): known at once, and shown now in
+        the view for that label (the user's request: it didn't show until a refresh)."""
+        if not label:
+            return
+        try:
+            st = os.stat(dest)
+        except OSError:
+            return
+        self.index.note(dest, st.st_size, st.st_mtime, label)
+        self.index.save()
+        if self.active and self.active.get("label") == label:
+            self.photos.sync_folder()
+        if getattr(self.shell, "folder_counts", None) is not None:
+            self.shell._show_counts()
 
     def label_of(self, path: str) -> str:
         """A photo's label as far as Photos (its meta cache) or the label index knows it ("" = none or not known).

@@ -122,6 +122,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   view (photos.view_passes set: its photos are the album's).
   0.7.69 (user's choice): the print folder (and its folders) opened as a folder hides labelled photos:
   `photos.hide_labelled` (set by PhotoViews._plain in its open_folder wrapper; bars' search filter applies it).
+  0.7.71: `PhotoViews.copied(dest, label)` (edit_mode's Print size done, template_fill_window's card done) notes the
+  copy in the index and syncs the shown view; `soon` timer = look() every LOOK_WHILE_SHOWN_MS (60 s) while a view is shown.
   December Daily (approved mock-up): a view whose name has "December Daily" → group "day" + `grid.PhotoModel.every_day`
   = 12 (empty GroupHeaders for missing days, `GroupHeader.empty`, drawn orange EMPTY_DAY "nothing yet"; year = most of
   its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows).

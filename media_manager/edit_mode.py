@@ -214,6 +214,8 @@ class EditMode:
                 taken = print_size.week_date(taken, *days, getattr(self.photos.settings, "week_start", "sunday"))
                 media.last_print_week = week
         self.photos.status.setText("Saving the print copy…")
+        item = self.photos.model.item(path)
+        label_now = item.meta.label if item is not None and item.meta is not None else ""
 
         def done(dest, error) -> None:  # type: ignore[no-untyped-def]
             if error:
@@ -221,6 +223,9 @@ class EditMode:
                 self.photos.status.setText("Print copy not saved.")
                 return
             self.photos.status.setText(f"Saved {os.path.basename(dest)} in {os.path.basename(folder)}.")
+            views = getattr(self.shell, "photo_views", None)
+            if views is not None:  # (a labelled photo's copy has its label: its label view shows it now)
+                views.copied(dest, label_now or views.label_of(path))
             layouts = getattr(self.shell, "layouts", None)
             if layouts is not None:
                 layouts.refresh(force=True)

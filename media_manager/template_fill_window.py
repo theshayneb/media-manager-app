@@ -1387,6 +1387,9 @@ class FillMode:
                 photos.model.add_path(dest)
                 photos.regroup(select=[dest], current=dest)
             photos.status.setText(f"Saved {os.path.basename(dest)} in {os.path.basename(folder)}.")
+            views = getattr(self.shell, "photo_views", None)
+            if views is not None:  # (the card has photo 1's label: its label view shows it now)
+                views.copied(dest, label or "")
             panel = getattr(self.shell, "layouts", None)
             if panel is not None:
                 panel.refresh(force=True)

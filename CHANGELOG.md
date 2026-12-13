@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.71
+
+- Label views (December Daily…) show a new Print size copy or saved card of a labelled photo straight away, no
+  refresh needed. While a label view is open it also looks for new labelled photos in Camera Roll and Project Life
+  every minute (was every 30 minutes).
+
 ## 0.7.70
 
 - Print sheet basket: select photos in any folder or label view and press * to put them in the basket (* again

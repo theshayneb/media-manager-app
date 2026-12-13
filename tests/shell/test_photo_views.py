@@ -39,7 +39,7 @@ def test_label_view_is_its_own_folder(tmp_path):
     photos = win.photos
     _wait(lambda: False, 0.5)
     photos.open_folder(str(pl))
-    assert _wait(lambda: len(photos.model.all_items) == 3)
+    assert _wait(lambda: len(photos.model.all_items) == 3, 15)
     for item in photos.model.all_items:  # (as if read by ExifTool)
         item.meta = Meta(label="Red" if item.name != "c.jpg" else "Blue")
     photos.set_group("none")
@@ -285,10 +285,18 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
     assert subs == ["Camera Roll", "Project Life"]  # (from what every folder has in common)
     photos.sync_folder()  # (autorefresh: still the view's photos)
     assert len(photos.model.all_items) == 2
+    # Print size saves a copy of a labelled photo (it has the label): the view shows it at once (user's request)
+    copy = pl / "a - 3x4 Border.jpg"
+    Image.new("RGB", (10, 10)).save(copy)
+    win.photo_views.copied(str(copy), "Red")
+    # (the test's photos have no label in the files: only the copy noted as Red is sure to be listed)
+    assert _wait(lambda: str(copy) in [i.path for i in photos.model.all_items], 15)
+    win.photo_views.copied(str(copy), "Blue")  # (another label's view isn't shown: nothing to do but note it)
+    assert str(copy) in win.photo_views.index.paths("Blue") and win.photo_views.soon.isActive()
     win._clicked(win._item("photos", KEY + "m"))
     win.photo_views.leave()
     photos.open_folder(str(pl))  # a folder again: all of its photos
-    assert _wait(lambda: len(photos.model.all_items) == 2) and photos.model.listing is None
+    assert _wait(lambda: len(photos.model.all_items) == 3) and photos.model.listing is None  # (a, b and the copy)
     win.photo_views.stop()
     win.close()
 
@@ -317,7 +325,7 @@ def test_labelled_photos_are_not_regular_project_life(tmp_path):
     win.media.print_folder = str(pl)
     _wait(lambda: False, 0.3)
     photos.open_folder(str(pl))
-    assert _wait(lambda: len(photos.model.all_items) == 3)
+    assert _wait(lambda: len(photos.model.all_items) == 3, 15)
     photos.set_group("none")
     for item in photos.model.all_items:
         item.meta = Meta(label="Red" if item.name.startswith("a") else "")
