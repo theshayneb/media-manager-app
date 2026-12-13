@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.58
+
+- Photo Templates: a template that comes as both a PSD and a PNG (or JPG) with the same name is listed once, as the
+  PSD (the one that can be filled).
+
 ## 0.7.57
 
 - Print sheet: every cut's crop-mark line now runs out to the very edge of the paper on all four sides, so the

@@ -261,10 +261,15 @@ def template_files(folder: str) -> list[Path]:
 
 
 def load_templates(folder: str) -> dict[str, list[Template]]:
-    """The Photo Templates (everything that isn't a Layout), by size group, in the groups' order."""
+    """The Photo Templates (everything that isn't a Layout), by size group, in the groups' order. A picture with a
+    PSD of the same name beside it (designers send both) is left out: the PSD is the one that can be filled."""
     groups: dict[str, list[Template]] = {}
-    for entry in template_files(folder):
+    entries = template_files(folder)
+    psds = {(str(e.parent), e.stem.casefold()) for e in entries if e.suffix.lower() == ".psd"}
+    for entry in entries:
         if is_layout(entry):
+            continue
+        if entry.suffix.lower() != ".psd" and (str(entry.parent), entry.stem.casefold()) in psds:
             continue
         group = size_group(entry.stem)
         spots = None

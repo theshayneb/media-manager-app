@@ -469,8 +469,10 @@ def test_psd_photo_spots_and_the_two_tabs(tmp_path):
     (tmp_path / "PL Mine.jpg").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())
     (tmp_path / "Brooklyn.png").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())
     assert [s.shape for s in layouts.psd_spots(str(card))] == ["square"]  # not the text layer, not the tiny one
+    (tmp_path / "3x4 - card.png").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())  # the PSD's PNG
     groups = layouts.load_templates(str(tmp_path))
     assert list(groups) == ["3x4", "6x8", "Other"]  # in the size order; Other last; no Layouts among them
+    assert [t.path for t in groups["3x4"]] == [str(card)]  # a PNG with the PSD's name isn't listed twice
     assert groups["3x4"][0].summary() == "1 photo spot: square"
     assert groups["6x8"][0].summary() == "2 photo spots: 1 tall, 1 wide"
     names = [lay.name for lay in layouts.load_layouts(str(tmp_path))]
