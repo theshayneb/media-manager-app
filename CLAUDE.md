@@ -110,6 +110,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   PAGES, `fill_day` = the day's prints into pockets by the size in their names, DayFill full/started/empty) +
   layouts.Plan.days (day_left = the back of the day before's right, locked); DayStrip counts pockets, sets
   GroupHeader.note/started, `changed` → shell `_day_changed` → LayoutsPanel `_fill_day` / TemplatesPanel `set_day`.
+- `template_fill.py` (no Qt: Placement (zoom, cx/cy), `crop_box` = cover, `fits`, `first_placements` by shape,
+  `save_card` = "<template> - MM-DD-YYYY.jpg" at 600 DPI × the name's inches, photo 1's date + label) and
+  `template_fill_window.py` (FillView/Canvas/PhotoStrip, FillMode = a page of Photos' stack like Edit; approved
+  mock-up). TemplatesPanel: `set_selection` (shell `_chosen_photos`), fit lines, Fill button, `fill_requested`,
+  week's cards (`layouts.card_of`).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

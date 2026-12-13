@@ -471,7 +471,8 @@ def test_psd_photo_spots_and_the_two_tabs(tmp_path):
     assert [s.shape for s in layouts.psd_spots(str(card))] == ["square"]  # not the text layer, not the tiny one
     groups = layouts.load_templates(str(tmp_path))
     assert list(groups) == ["3x4", "6x8", "Other"]  # in the size order; Other last; no Layouts among them
-    assert groups["3x4"][0].summary() == "1 photo spot" and groups["6x8"][0].summary() == "2 photo spots"
+    assert groups["3x4"][0].summary() == "1 photo spot: square"
+    assert groups["6x8"][0].summary() == "2 photo spots: 1 tall, 1 wide"
     names = [lay.name for lay in layouts.load_layouts(str(tmp_path))]
     assert names[0] == "PL Mine" and "6x8 - Page" not in names  # Layouts: only the PL JPGs (and built-ins)
 

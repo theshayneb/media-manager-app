@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.54
+
+- Photo Templates: fill a template's photo spots with your photos. Select photos in the grid; the tab says what you
+  picked ("2 photos selected: 1 tall, 1 wide") and checks each template's spots against them ("✓ fits your 2
+  photos" / "needs 1 more tall"; "Only templates that fit"). Double-click a template (or Fill with the selected
+  photos…) to fill it; right-click › Open in Affinity.
+- The Fill view (where Edit opens): the template big, its spots numbered, your photos in them. Drag inside a spot to
+  move the photo, scroll to zoom it; drag a photo from the strip below onto a spot, or one spot onto another to swap
+  them (or ⇄ Swap photos). Save card makes "<template> - MM-DD-YYYY.jpg" in Project Life at 600 DPI with photo 1's
+  date and label, so it counts in December Daily's pockets and the Print sheet. The template is never changed.
+- Under the templates: the week's cards. (A photo covers its spot's rectangle: a round spot or a frame over it gets
+  covered.)
 ## 0.7.53
 
 - December Daily is planned by day: each day is a spread of two facing pages. In the Layouts tab (with a December

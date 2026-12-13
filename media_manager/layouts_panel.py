@@ -15,7 +15,7 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import QRect, QRectF, QSize, Qt, QUrl
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 from music_manager.ui.workers import Background
 from photo_manager.ui.grid import album_week
 
-from . import day_plan, layouts
+from . import day_plan, layouts, template_fill
 
 FIT_COLOUR, SHORT_COLOUR = "#7cc47c", "#d8a050"
 
@@ -552,9 +552,12 @@ class LayoutsPanel(QWidget):
 class TemplatesPanel(QWidget):
     """Photo Templates: the cards and pages that go inside a pocket (the PSDs in Digital Templates that aren't
     Layouts), grouped by the size their names start with (3x4, 6x4, 3x8, 4x4, 6x8, 6x12…, Other). Click a
-    heading to fold it; double-click (or Enter) opens a template in its program (Affinity). The shell fills it."""
+    heading to fold it. The photos selected in the grid are checked against each template's photo spots (the user's
+    approved mock-up); double-click (Enter, or Fill…) fills one with them (template_fill_window); right-click opens
+    it in its program (Affinity). Below: this week's cards. The shell fills it."""
 
     HEADING = Qt.ItemDataRole.UserRole + 1
+    fill_requested = Signal(object)  # a layouts.Template
 
     def __init__(self, media, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
         super().__init__(parent)
@@ -567,8 +570,32 @@ class TemplatesPanel(QWidget):
         self.list.setIconSize(QSize(72, 96))
         self.list.setSpacing(3)
         self.list.setWordWrap(True)
-        self.list.itemActivated.connect(self._open)
+        self.list.itemActivated.connect(self._activated)
         self.list.itemClicked.connect(self._fold)
+        self.list.currentItemChanged.connect(lambda *_a: self._can_fill())
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._menu)
+        # The photos selected in the grid (the user's approved mock-up)
+        self.selected: list[tuple[str, str | None]] = []  # (path, shape)
+        self._chosen_key: tuple = ()
+        self.chosen = QLabel("")
+        self.chosen.setStyleSheet("color: palette(placeholder-text);")
+        self.chosen.setVisible(False)
+        self.chosen_strip = ThumbStrip(lambda _path: None)
+        self.chosen_strip.setVisible(False)
+        self.only_fit = QCheckBox("Only templates that fit")
+        self.only_fit.setVisible(False)
+        self.only_fit.toggled.connect(lambda _on: self._fill())
+        self.fill_btn = QPushButton("Fill with the selected photos…   (or double-click)")
+        self.fill_btn.setStyleSheet("QPushButton { background: #3b6fc4; color: white; font-weight: bold;"
+                                    " padding: 4px; border-radius: 4px; }"
+                                    " QPushButton:disabled { background: palette(button); color: palette(mid); }")
+        self.fill_btn.clicked.connect(lambda: self._activated(self.list.currentItem()))
+        self.fill_btn.setEnabled(False)
+        self.cards = QLabel("")  # This week's cards
+        self.cards.setTextFormat(Qt.TextFormat.RichText)
+        self.cards.setWordWrap(True)
+        self.cards.setVisible(False)
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
@@ -585,13 +612,99 @@ class TemplatesPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(self.pockets)
+        layout.addWidget(self.chosen)
+        layout.addWidget(self.chosen_strip)
         layout.addWidget(self.only_empty)
+        layout.addWidget(self.only_fit)
         layout.addWidget(self.list, 1)
+        layout.addWidget(self.fill_btn)
         layout.addWidget(self.note)
+        layout.addWidget(self.cards)
 
     def set_templates(self, groups: dict[str, list[layouts.Template]]) -> None:
         self.groups = groups
         self._fill()
+
+    def template(self, path: str | None) -> layouts.Template | None:
+        return next((t for ts in self.groups.values() for t in ts if t.path == path), None) if path else None
+
+    # ---------------------------------------------------------------- the photos selected in the grid
+    def set_selection(self, paths: list[str], day: date | None = None, week_start: str = "sunday") -> None:
+        """The photos selected (pictures only), photo 1's day: what fits, and this week's cards."""
+        from photo_manager.core.media import kind
+
+        paths = [p for p in paths if kind(p) == "image"][:12]
+        self.selected = [(p, layouts.shape_of(p)) for p in paths]
+        n = len(paths)
+        shapes = [shape for _p, shape in self.selected if shape]
+        self.chosen.setText(f"{n} photo{'' if n == 1 else 's'} selected: {template_fill.describe_shapes(shapes)}"
+                            if n else "")
+        self.chosen.setVisible(bool(n))
+        self.chosen_strip.setVisible(bool(n))
+        self.only_fit.setVisible(bool(n))
+        key = tuple(paths)
+        self._chosen_key = key
+        self.chosen_strip.set_pictures([])
+        if n:
+            self.bg.run(lambda: small_pictures(paths),
+                        lambda found, _e: self.chosen_strip.set_pictures(found) if found is not None
+                        and self._chosen_key == key else None)
+        self._show_cards(day, week_start)
+        self._fill()
+
+    def _show_cards(self, day: date | None, week_start: str) -> None:
+        """This week's cards: in the Project Life folder, named "<template> - MM-DD-YYYY" in photo 1's week."""
+        if self.fill is not None or day is None:  # (December Daily shows the day's pockets instead)
+            self.cards.setVisible(False)
+            return
+        _year, number, first, last = album_week(day, week_start)
+        found = []
+        for name in self._print_names():
+            card = layouts.card_of(name, self.groups)
+            if card is not None and first <= card[1] <= last:
+                found.append(card)
+        lines = "".join(f'<br><span style="color: {FIT_COLOUR}">✓ {d:%b} {d.day} — {html.escape(t)}</span>'
+                        for t, d in sorted(found, key=lambda c: c[1]))
+        self.cards.setText(f"<b>Week {number}'s cards</b>" + (lines or '<br><span style="color: '
+                                                                 'palette(placeholder-text)">None yet</span>'))
+        self.cards.setVisible(True)
+
+    def _print_names(self) -> list[str]:
+        folder = self.media.print_folder
+        names: list[str] = []
+        if folder and os.path.isdir(folder):
+            for root, dirs, files in os.walk(folder):
+                dirs[:] = [d for d in dirs if not d.startswith((".", "$"))]
+                names.extend(f for f in files if f.lower().endswith(".jpg"))
+                if root.count(os.sep) - folder.count(os.sep) >= 1:
+                    dirs[:] = []
+        return names
+
+    def _can_fill(self) -> None:
+        item = self.list.currentItem()
+        t = self.template(item.data(Qt.ItemDataRole.UserRole)) if item is not None else None
+        self.fill_btn.setEnabled(bool(t is not None and t.spots))
+
+    def _activated(self, item: QListWidgetItem | None) -> None:
+        """Double-click or Enter (or Fill…): fill a template that has photo spots; open any other one."""
+        if item is None or not item.data(Qt.ItemDataRole.UserRole):
+            return
+        t = self.template(item.data(Qt.ItemDataRole.UserRole))
+        if t is not None and t.spots:
+            self.fill_requested.emit(t)
+        else:
+            self._open(item)
+
+    def _menu(self, pos) -> None:  # type: ignore[no-untyped-def]
+        item = self.list.itemAt(pos)
+        t = self.template(item.data(Qt.ItemDataRole.UserRole)) if item is not None else None
+        if t is None:
+            return
+        menu = QMenu(self)
+        fill = menu.addAction("Fill with the selected photos…", lambda: self.fill_requested.emit(t))
+        fill.setEnabled(bool(t.spots))
+        menu.addAction("Open in Affinity", lambda: self._open(item))
+        menu.exec(self.list.viewport().mapToGlobal(pos))
 
     def set_day(self, day: date | None, fill: day_plan.DayFill | None) -> None:
         """December Daily's day (None: not in December Daily): its pockets above the list."""
@@ -638,9 +751,21 @@ class TemplatesPanel(QWidget):
             if shut:
                 continue
             for t in templates:
-                item = QListWidgetItem(f"{t.name}\n{t.summary()}")
+                text = f"{t.name}\n{t.summary()}"
+                colour = None
+                if self.selected and t.spots is not None:
+                    ok, verdict = template_fill.fits(t.spots, [shape or "" for _p, shape in self.selected])
+                    if self.only_fit.isChecked() and not ok:
+                        continue
+                    text += "\n" + verdict
+                    colour = FIT_COLOUR if ok else SHORT_COLOUR
+                elif self.selected and self.only_fit.isChecked():
+                    continue
+                item = QListWidgetItem(text)
                 item.setData(Qt.ItemDataRole.UserRole, t.path)
                 item.setToolTip(t.path)
+                if colour:
+                    item.setForeground(QColor(colour))
                 self.list.addItem(item)
                 self._icon(item, t.path)
         if hidden:
@@ -652,6 +777,7 @@ class TemplatesPanel(QWidget):
         self.note.setText("" if self.groups else "No templates in the Digital Templates folder yet (their names "
                           "start with the size, e.g. \"3x4 - …\").")
         self.note.setVisible(not self.groups)
+        self._can_fill()
 
     def _fold(self, item: QListWidgetItem) -> None:
         group = item.data(self.HEADING)

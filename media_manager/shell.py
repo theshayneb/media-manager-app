@@ -342,6 +342,15 @@ class MediaWindow(QMainWindow):
         from .edit_mode import EditMode
 
         self.edit = EditMode(self)  # Photos' Edit view: its sliders go where the Folders panel is
+        from .template_fill_window import FillMode
+
+        self.fill_mode = FillMode(self)  # a Photo Template filled with photos (in Photos' photo area, like Edit)
+        self.templates.fill_requested.connect(self.fill_mode.start)
+        self._chosen_timer = QTimer(self)  # the photos selected → the Photo Templates tab (what fits)
+        self._chosen_timer.setSingleShot(True)
+        self._chosen_timer.setInterval(300)
+        self._chosen_timer.timeout.connect(self._chosen_photos)
+        self.photos.grid.selectionModel().selectionChanged.connect(lambda *_a: self._chosen_timer.start())
         self.photos.stack.currentChanged.connect(lambda _i: self._photo_page())
         self.setCentralWidget(self.stack)
         self.setDockOptions(QMainWindow.DockOption.AnimatedDocks | QMainWindow.DockOption.AllowNestedDocks)
@@ -632,6 +641,14 @@ class MediaWindow(QMainWindow):
             self.layouts.refresh(force=True, layouts_too=True)  # the 6x8 tab too (a file renamed into it…)
 
         self.templates_bg.run(lambda: layouts.load_templates(folder), done)
+
+    def _chosen_photos(self) -> None:
+        photos = self.photos
+        paths = photos.grid.selected_paths()
+        item = photos.model.item(paths[0]) if paths else None
+        taken = item.meta.date_taken if item is not None and item.meta else None
+        self.templates.set_selection(paths, taken.date() if taken else None,
+                                     getattr(photos.settings, "week_start", "sunday"))
 
     def _day_changed(self) -> None:
         strip = self.photo_views.strip

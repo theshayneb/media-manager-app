@@ -216,7 +216,33 @@ class Template:
         if self.spots is None:
             return Path(self.path).suffix.lstrip(".").upper()
         n = len(self.spots)
-        return f"{n} photo spot{'' if n == 1 else 's'}" if n else "no photo spots found"
+        if not n:
+            return "no photo spots found"
+        if n == 1:
+            return f"1 photo spot: {self.spots[0].shape}"
+        shapes = [f"{sum(s.shape == shape for s in self.spots)} {shape}" for shape in SHAPES
+                  if any(s.shape == shape for s in self.spots)]
+        return f"{n} photo spots: " + ", ".join(shapes)
+
+
+_CARD_DATE = re.compile(r" - (\d{2})-(\d{2})-(\d{4})(?: \(\d+\))?$")
+
+
+def card_of(file_name: str, groups: dict[str, list[Template]]) -> tuple[str, date] | None:
+    """A card filled from a template (template_fill.card_name: "<template> - MM-DD-YYYY.jpg"): (the template's name
+    without its size, its date); None for any other file."""
+    stem = Path(file_name).stem
+    m = _CARD_DATE.search(stem)
+    if not m:
+        return None
+    name = stem[:m.start()]
+    if not any(t.name == name for ts in groups.values() for t in ts):
+        return None
+    try:
+        day = date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+    except ValueError:
+        return None
+    return re.sub(r"^\s*\d+\s*[x×]\s*\d+\s*-\s*", "", name, flags=re.IGNORECASE), day
 
 
 def template_files(folder: str) -> list[Path]:
