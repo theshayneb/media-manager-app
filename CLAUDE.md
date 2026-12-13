@@ -145,7 +145,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   rebase_spans/toggle_selection; B/I act on a selection, Edit's TextBox and Fill's TextPanel); Edit's Ctrl+C/Ctrl+V
   copies a whole box (card_tools.BOX_MIME, copy_box/paste_box); a press within GRAB px of the typing box holds its
   frame (begin_drag/drag_to); a click away only closes it (_closed_one). print_sheet_window._PRINTER: one QPrinter
-  for the session (the driver's Preferences kept between prints).
+  for the session (the driver's Preferences kept between prints; `kept_printer`, let go at aboutToQuit/atexit:
+  Windows crashed otherwise). 0.7.63: saved sheets selected → `print_saved_sheets` (printed again as they are).
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

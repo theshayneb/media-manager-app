@@ -49,6 +49,31 @@ def _drop_printer() -> None:
     global _PRINTER
     _PRINTER = None
 
+
+def kept_printer(name: str):  # type: ignore[no-untyped-def]
+    """The printer as Media Manager prints: the whole page, 600 DPI, letter (choose the matte paper and borderless
+    settings in the print dialog, as for Affinity). One for as long as the app is open, so the printer and its
+    Preferences chosen in the print dialog (paper, colour correction off) stay chosen for the next print (a new one
+    each time started from Windows' defaults again)."""
+    global _PRINTER
+    import atexit
+
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtGui import QPageSize
+    from PySide6.QtPrintSupport import QPrinter
+
+    if _PRINTER is None:
+        _PRINTER = QPrinter(QPrinter.PrinterMode.HighResolution)
+        app = QCoreApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(_drop_printer)
+        atexit.register(_drop_printer)
+        _PRINTER.setResolution(print_sheet.DPI)
+        _PRINTER.setFullPage(True)
+        _PRINTER.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
+    _PRINTER.setDocName(name)
+    return _PRINTER
+
 class SheetView(QWidget):
     """One sheet as it'll print: the paper, the photos (small copies), the crop marks; click a photo to select it,
     drag it onto another the same size to swap them."""
@@ -508,29 +533,7 @@ class PrintSheetWindow(QDialog):
         return True
 
     def _printer(self, name: str):  # type: ignore[no-untyped-def]
-        """The printer as Media Manager prints: the whole page, 600 DPI, letter (choose the matte paper and
-        borderless settings in the print dialog, as for Affinity). One for as long as the app is open, so the
-        printer and its Preferences chosen in the print dialog (paper, colour correction off) stay chosen for the
-        next print (a new one each time started from Windows' defaults again)."""
-        global _PRINTER
-        from PySide6.QtGui import QPageSize
-        from PySide6.QtPrintSupport import QPrinter
-
-        if _PRINTER is None:
-            import atexit
-
-            from PySide6.QtCore import QCoreApplication
-
-            _PRINTER = QPrinter(QPrinter.PrinterMode.HighResolution)
-            app = QCoreApplication.instance()
-            if app is not None:
-                app.aboutToQuit.connect(_drop_printer)
-            atexit.register(_drop_printer)
-            _PRINTER.setResolution(print_sheet.DPI)
-            _PRINTER.setFullPage(True)
-            _PRINTER.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
-        _PRINTER.setDocName(name)
-        return _PRINTER
+        return kept_printer(name)
 
     # ---------------------------------------------------------------- colours to check
     def _fill_colours(self) -> None:
@@ -681,12 +684,57 @@ class PrintSheetWindow(QDialog):
 
 def open_print_sheet(photos, media) -> None:  # type: ignore[no-untyped-def]
     """Photos' 🖨 Print sheet (Ctrl+P): the selected pictures (print copies). With none selected it opens all the
-    same (for the colour check and the printer settings), with nothing on the sheet."""
+    same (for the colour check and the printer settings), with nothing on the sheet. Saved sheets selected: printed
+    again as they are (print_saved_sheets)."""
     paths = [p for p in photos.grid.selected_paths() if photos.model.item(p) and photos.model.item(p).kind == "image"]
+    sheets = [p for p in paths if print_sheet.is_sheet(p)]
+    if sheets:
+        if len(sheets) < len(paths):
+            QMessageBox.information(photos, "Print sheet", "Select either saved sheets (to print them again) or "
+                                    "print copies (to make a new sheet), not both.")
+            return
+        print_saved_sheets(photos, media, sheets)
+        return
     window = PrintSheetWindow(photos, media, paths)
     window.setWindowState(Qt.WindowState.WindowMaximized)
     window.exec()
 
+
+
+def print_saved_sheets(photos, media, paths: list[str]) -> bool:  # type: ignore[no-untyped-def]
+    """Saved sheets ("Week 46 - Sheet 1.jpg") printed again as they are: each its own page, the whole paper (so
+    every photo at its real size), with the printer profile chosen and the printer's Preferences kept."""
+    from PySide6.QtGui import QPageLayout
+    from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+
+    printer = kept_printer("Print sheet")
+    if QPrintDialog(printer, photos).exec() != QDialog.DialogCode.Accepted:
+        return False
+    painter = QPainter()
+    photos.setCursor(Qt.CursorShape.WaitCursor)
+    try:
+        for n, path in enumerate(paths):
+            with Image.open(path) as im:
+                image = print_sheet.to_printer(im.convert("RGB"), media.printer_profile)
+            printer.setPageOrientation(QPageLayout.Orientation.Landscape if image.width > image.height
+                                       else QPageLayout.Orientation.Portrait)
+            if n == 0:
+                if not painter.begin(printer):
+                    raise OSError("The printer couldn't start")
+            elif not printer.newPage():
+                raise OSError("The printer couldn't start a new page")
+            painter.drawImage(printer.paperRect(QPrinter.Unit.DevicePixel), _qimage(image))
+    except OSError as exc:
+        QMessageBox.warning(photos, "Print sheet", f"Not printed: {exc}")
+        return False
+    finally:
+        if painter.isActive():
+            painter.end()
+        photos.unsetCursor()
+    status = getattr(photos, "status", None)
+    if status is not None:
+        status.setText(f"Sent {len(paths)} saved sheet{'s' if len(paths) != 1 else ''} to the printer.")
+    return True
 
 def _letters(value: str, tip: str) -> QComboBox:
     box = QComboBox()

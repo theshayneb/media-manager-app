@@ -465,3 +465,29 @@ def test_print_sheet_panel_refreshes_cleanly(tmp_path):
     assert sheet.side.width() <= 380
     sheet.close()
     win.close()
+
+
+def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from PIL import Image
+    from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+    from PySide6.QtWidgets import QApplication, QDialog, QLabel, QWidget
+
+    from media_manager import print_sheet_window
+
+    QApplication.instance() or QApplication([])
+    sheet = tmp_path / "Week 46 - Sheet 1.jpg"
+    Image.new("RGB", (510, 660), (200, 60, 60)).save(sheet, dpi=(60, 60))
+    assert print_sheet.is_sheet(str(sheet))
+    printer = print_sheet_window.kept_printer("Print sheet")
+    pdf = tmp_path / "out.pdf"
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    printer.setOutputFileName(str(pdf))
+    monkeypatch.setattr(QPrintDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
+    photos = QWidget()
+    photos.status = QLabel()
+    assert print_sheet_window.print_saved_sheets(photos, SimpleNamespace(printer_profile=""), [str(sheet)])
+    assert pdf.exists() and pdf.stat().st_size > 1000 and "1 saved sheet" in photos.status.text()
+    printer.setOutputFormat(QPrinter.OutputFormat.NativeFormat)
+    printer.setOutputFileName("")

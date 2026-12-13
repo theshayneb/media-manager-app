@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.63
+
+- Print sheet: select saved sheets ("Week 46 - Sheet 1.jpg") and click 🖨 Print sheet (Shift+S) to print them again
+  as they are: each its own page, at real size, with the printer profile and the printer's Preferences as chosen.
+
 ## 0.7.62
 
 - Print sheet: the printer and the Preferences chosen in the print dialog (paper, colour correction) are kept for the
