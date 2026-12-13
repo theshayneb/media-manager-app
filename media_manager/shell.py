@@ -336,6 +336,8 @@ class MediaWindow(QMainWindow):
         self._layouts_timer.setInterval(300)
         self._layouts_timer.timeout.connect(self._refresh_layouts)
         self.photos.grid.selectionModel().currentChanged.connect(lambda *_a: self._layouts_timer.start())
+        # December Daily: another day, or counted again → that day in the Layouts and Templates tabs
+        self.photo_views.strip.changed.connect(self._day_changed)
 
         from .edit_mode import EditMode
 
@@ -630,6 +632,12 @@ class MediaWindow(QMainWindow):
             self.layouts.refresh(force=True, layouts_too=True)  # the 6x8 tab too (a file renamed into it…)
 
         self.templates_bg.run(lambda: layouts.load_templates(folder), done)
+
+    def _day_changed(self) -> None:
+        strip = self.photo_views.strip
+        day = strip.current_day() if strip.wanted() else None
+        self.templates.set_day(day, strip.fill_of(day) if day else None)
+        self._layouts_timer.start()
 
     def _refresh_layouts(self) -> None:
         if self.layouts_dock.isVisible() and not self.layouts.visibleRegion().isEmpty():  # its tab is in front

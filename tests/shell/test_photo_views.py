@@ -103,14 +103,16 @@ def test_december_daily_shows_every_day(tmp_path):
 
     pl = tmp_path / "Print"
     pl.mkdir()
-    for name in ("a.jpg", "b.jpg", "c.jpg", "d.jpg"):
+    days = {"12-06-2026 - 3x4 Border.jpg": 6, "12-06-2026 - 3x4 No.jpg": 6, "12-06-2026 - 6x4 No.jpg": 6,
+            "2026-12-08 - 6x4 Border.jpg": 8, "d.jpg": 9}
+    for name in days:
         Image.new("RGB", (10, 10)).save(pl / name)
     win = build_window()
     win.show()
     win.resize(1200, 800)
+    win.media.print_folder = str(pl)  # (the plan is kept there)
     photos = win.photos
     _wait(lambda: False, 0.5)
-    days = {"a.jpg": 6, "b.jpg": 6, "c.jpg": 8, "d.jpg": 9}
 
     def read():
         for i in photos.model.all_items:
@@ -118,7 +120,7 @@ def test_december_daily_shows_every_day(tmp_path):
                           date_taken=datetime(2026, 12, days[i.name], 12))
 
     photos.open_folder(str(pl))
-    assert _wait(lambda: len(photos.model.all_items) == 4)
+    assert _wait(lambda: len(photos.model.all_items) == 5)
     view = {"id": "dd", "name": "December Daily", "folder": str(pl), "label": "Red", "group": "none", "sort": "date"}
     win.media.photo_views.append(view)
     win.fill()
@@ -131,9 +133,54 @@ def test_december_daily_shows_every_day(tmp_path):
     assert headers[0].title == "Tuesday, December 1, 2026" and headers[0].empty
     assert [h.title for h in headers if not h.empty] == ["Sunday, December 6, 2026", "Tuesday, December 8, 2026"]
     strip = next(w for w in photos.grid.children() if type(w).__name__ == "DayStrip")
-    assert strip.isVisible() and sum(ok for _d, ok in strip.days) == 2 and len(strip.days) == 31
+    assert strip.isVisible() and len(strip.days) == 31 and strip.page == "6x4"
     assert photos.grid.viewportMargins().top() > 0
-    pic = strip.grab()  # draws without trouble
+
+    # No pages chosen: a page = one 6x4 pocket. December 6: its 6x4 in one, the 3x4s in none → started (1 of 2).
+    fills = {d.day: f for d, f in strip.days}
+    assert (fills[6].filled, fills[6].total, fills[6].state, len(fills[6].extra)) == (1, 2, "started", 2)
+    assert fills[1].state == "empty" and fills[8].state == "started"
+    six = next(h for h in headers if h.title.endswith("December 6, 2026"))
+    assert six.note == "1 of 2 pockets" and six.started
+
+    # The Layouts tab shows the day's spread; December 5's right page (2 × 3x4) is December 6's left page.
+    layouts_tab = win.layouts
+    strip.jump(5)
+    layouts_tab.refresh()
+    assert "December 5" in layouts_tab.heading.text() and "6 × 4 pages" in layouts_tab.heading.text()
+    assert [layouts_tab.list.item(n).data(0x0100) for n in range(layouts_tab.list.count())] == [
+        "2 × 3x4", "1 × 6x4", "6 × 2x2", "4x4 + 2 × 2x2"]
+    layouts_tab.choose("right", "2 × 3x4")
+    assert (pl / "Layout plan.json").exists()
+    strip.jump(6)
+    layouts_tab.refresh()
+    assert "🔒\n2 × 3x4" in layouts_tab.left_text.text() and "December 5" in layouts_tab.left_text.text()
+    fills = {d.day: f for d, f in strip.days}
+    assert (fills[6].filled, fills[6].total, fills[6].state) == (3, 3, "full")  # 2 3x4 left, the 6x4 right
+    assert "Planned: 2 3x4 · 1 6x4" in layouts_tab.spread_verdict.text()
+    six = next(r for r in photos.model.rows if isinstance(r, GroupHeader) and r.title.endswith("December 6, 2026"))
+    assert six.note == "3 of 3 pockets" and not six.started
+    layouts_tab.choose("right", "4x4 + 2 × 2x2")  # December 6's right page: now 3 pockets empty
+    fills = {d.day: f for d, f in strip.days}
+    assert fills[6].missing() == "2 2x2 · 1 4x4" and fills[6].state == "started"
+    assert "Missing: 2 2x2 · 1 4x4" in layouts_tab.spread_verdict.text()
+
+    # The Photo Templates tab: the day's pockets; only the sizes with an empty pocket.
+    from media_manager import layouts as lay
+
+    QApplication.processEvents()
+    read()  # (Photos may have read the files' own tags meanwhile)
+    photos.apply_filter()
+    win.templates.set_templates({"2x2": [lay.Template("2x2 - Joy", "x.psd", "2x2", [])],
+                                 "3x4": [lay.Template("3x4 - Merry", "y.psd", "3x4", [])]})
+    assert win.templates.fill is not None and "December 6" in win.templates.pockets.text()
+    texts = [win.templates.list.item(n).text() for n in range(win.templates.list.count())]
+    assert any(t.startswith("2x2 - Joy") for t in texts) and not any(t.startswith("3x4 - Merry") for t in texts)
+    assert "no empty pocket that size" in texts[-1]
+    win.templates.only_empty.setChecked(False)
+    assert any(win.templates.list.item(n).text().startswith("3x4 - Merry") for n in range(win.templates.list.count()))
+
+    pic = strip.grab()  # draws without trouble (full, started and empty days)
     assert not pic.isNull()
     strip.jump(31)
     QApplication.processEvents()

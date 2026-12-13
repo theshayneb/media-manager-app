@@ -36,6 +36,7 @@ LABEL_COLORS = {
 }
 
 EMPTY_DAY = QColor("#f0a04b")  # Media Manager: a December Daily day with nothing yet (approved mock-up)
+STARTED_DAY = QColor("#c9b458")  # … some of its pockets filled
 
 GROUPS = {
     "none": "No grouping",
@@ -128,6 +129,8 @@ class GroupHeader:
     paths: list[str]
     collapsed: bool = False
     empty: bool = False  # Media Manager: a day with nothing yet (every_day)
+    note: str = ""       # Media Manager: said after the title instead of the count ("3 of 5 pockets")
+    started: bool = False  # … in STARTED_DAY (some of the day's pockets filled)
 
 
 def pil_to_qimage(im: Image.Image) -> QImage:
@@ -843,14 +846,15 @@ class ThumbDelegate(QStyledItemDelegate):
         font.setBold(True)
         font.setPointSizeF(option.font.pointSizeF() + 1)
         painter.setFont(font)
-        painter.setPen(EMPTY_DAY if header.empty else text_color)
+        own = EMPTY_DAY if header.empty else STARTED_DAY if header.started else None
+        painter.setPen(own or text_color)
         title = ("▸  " if header.collapsed else "▾  ") + header.title
-        count = "  ·  nothing yet" if header.empty else f"  ·  {len(header.paths)}"
+        count = "  ·  " + (header.note or ("nothing yet" if header.empty else str(len(header.paths))))
         painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
         width = painter.fontMetrics().horizontalAdvance(title)
         painter.setFont(QFont(option.font))
-        dim = QColor(EMPTY_DAY if header.empty else text_color)
-        if not header.empty:
+        dim = QColor(own or text_color)
+        if own is None:
             dim.setAlphaF(0.6)
         painter.setPen(dim)
         painter.drawText(rect.adjusted(width, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, count)

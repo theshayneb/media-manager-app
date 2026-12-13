@@ -9,9 +9,11 @@ layout, or right-click it)."""
 
 from __future__ import annotations
 
+import html
 import os
 import time
-from datetime import date
+from datetime import date, timedelta
+from pathlib import Path
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPen, QPixmap
@@ -34,7 +36,7 @@ from PySide6.QtWidgets import (
 from music_manager.ui.workers import Background
 from photo_manager.ui.grid import album_week
 
-from . import layouts
+from . import day_plan, layouts
 
 FIT_COLOUR, SHORT_COLOUR = "#7cc47c", "#d8a050"
 
@@ -180,6 +182,8 @@ class LayoutsPanel(QWidget):
         self._scanned: tuple[object, float] | None = None
         self._busy = False
         self.album: tuple[int, int, date, date] | None = None  # the scrapbook week shown (year, number, …)
+        self.day: date | None = None  # December Daily: the day shown (its spread instead of a week's)
+        self._day_pictures: tuple = ()
 
         # This week's spread: the left page (locked: the back of last week's right page) and the right page.
         self.spread = QFrame()
@@ -213,6 +217,11 @@ class LayoutsPanel(QWidget):
 
         self.heading = QLabel("")
         self.heading.setWordWrap(True)
+        self.pages_title = QLabel("")  # December Daily: "Pages for a 6 × 4 album"
+        font = self.pages_title.font()
+        font.setBold(True)
+        self.pages_title.setFont(font)
+        self.pages_title.setVisible(False)
         self.only_fit = QCheckBox("Only layouts that fit")
         self.only_fit.toggled.connect(lambda _on: self._fill())
         self.list = QListWidget()
@@ -241,6 +250,7 @@ class LayoutsPanel(QWidget):
         layout.addWidget(self.heading)
         layout.addWidget(self.spread)  # (no "Next…"/"Double-click…" wording: it took room, the user said)
         layout.addWidget(self.only_fit)
+        layout.addWidget(self.pages_title)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.note)
         buttons = QHBoxLayout()
@@ -277,8 +287,20 @@ class LayoutsPanel(QWidget):
             return os.path.basename(folder), [i.path for i in pictures]
         return title, [i.path for i in pictures if i.extra.get("group") == title]
 
+    def day_strip(self):  # type: ignore[no-untyped-def]
+        """December Daily's strip while its view is shown (then the day's spread is shown, not a week's)."""
+        strip = getattr(self.photos, "day_strip", None)
+        return strip if strip is not None and strip.wanted() else None
+
     def refresh(self, force: bool = False, layouts_too: bool = False) -> None:
         """Look at the week's print copies (and read the layouts the first time, or when asked)."""
+        strip = self.day_strip()
+        if strip is not None:
+            self._fill_day(strip)
+            return
+        if self.day is not None:  # back from December Daily: the week again
+            self.day, self._scanned = None, None
+            force = True
         if self._busy:
             return
         group = self.selected_group()
@@ -315,8 +337,11 @@ class LayoutsPanel(QWidget):
     # ---------------------------------------------------------------- showing it
     def _fill(self) -> None:
         week = self.week
-        if week is None:
+        if week is None or self.day is not None:
             return
+        self.only_fit.setVisible(True)
+        self.pages_title.setVisible(False)
+        self.list.setIconSize(QSize(72, 96))
         total = week.tall + week.wide + week.square
         counts = f"{week.tall} tall, {week.wide} wide" + (f", {week.square} square" if week.square else "")
         if week.start is None:  # a group of the grid, in the Project Life folder
@@ -354,6 +379,75 @@ class LayoutsPanel(QWidget):
         self.note.setText("\n".join(notes))
         self.note.setVisible(bool(notes))
 
+    # ---------------------------------------------------------------- December Daily: a day's spread
+    def _fill_day(self, strip) -> None:  # type: ignore[no-untyped-def]
+        """The day's spread (the user's approved mock-up): the left page (the back of the day before's right
+        page, locked), the right page you choose, Planned/Missing by pocket size, the day's prints and cards,
+        and the album's page protectors to choose from (day_plan)."""
+        day = strip.current_day()
+        if day is None:
+            return
+        self.day, self.album = day, None
+        page = strip.page
+        plan = strip.plan()
+        left, locked, right = strip.spread(day, plan)
+        left_name, _locked = plan.day_left(day)
+        right_name = plan.day_right(day)
+        fill = strip.fill_of(day) or day_plan.fill_day(left, right, page, [])
+        when = f"{day:%B} {day.day}"
+        self.heading.setText(f"<b>{when}</b> · December Daily<br>"
+                             f'<span style="color: palette(placeholder-text)">A spread of two '
+                             f"{day_plan.shown(page)} pages</span>")
+        self.heading.setToolTip("")
+        self.spread.setVisible(True)
+        self.left_pic.setPixmap(pocket_picture(left, mirrored=locked, w=96, h=64))
+        if locked:
+            before = day - timedelta(days=1)
+            self.left_text.setText(f"Left page 🔒\n{left_name}\nthe back of {before:%B} {before.day}'s right page")
+        else:
+            self.left_text.setText("Left page:\n" + (left_name if left else "not chosen (right-click a page)"))
+        self.left_text.setToolTip(left.about if left else "")
+        self.left_clear.setVisible(bool(left_name) and not locked)
+        self.right_pic.setPixmap(pocket_picture(right, w=96, h=64))
+        self.right_text.setText("Right page:\n" + (right_name if right else "not chosen (double-click a page)"))
+        self.right_text.setToolTip(right.about if right else "")
+        self.right_clear.setVisible(bool(right_name))
+        planned, missing = fill.planned(), fill.missing()
+        line = f'<span style="color: {FIT_COLOUR}">Planned: {planned or "nothing yet"}</span>'
+        if missing:
+            line += f' ·· <span style="color: {SHORT_COLOUR}">Missing: {missing}</span>'
+        self.spread_verdict.setText(line)
+        paths = tuple(p for _s, _z, p in fill.pockets if p) + tuple(fill.extra)
+        self.waiting.setText(f"{when}'s prints and cards ({len(paths)})")
+        self.waiting.setVisible(bool(paths))
+        self.strip.setVisible(bool(paths))
+        if paths != self._day_pictures:
+            self._day_pictures = paths
+            self.strip.set_pictures([])
+            self.bg.run(lambda: small_pictures(paths),
+                        lambda found, _e: self.strip.set_pictures(found) if found is not None
+                        and self._day_pictures == paths else None)
+        self.only_fit.setVisible(False)
+        self.pages_title.setText(f"Pages for a {day_plan.shown(page)} album")
+        self.pages_title.setVisible(True)
+        self.list.setIconSize(QSize(96, 64))
+        self.list.clear()
+        for lay in day_plan.day_pages(page):
+            chosen = lay.name == right_name
+            item = QListWidgetItem((f"✓ {when}'s right page · " if chosen else "") + f"{lay.name}\n{lay.about}\n"
+                                   "built in")
+            item.setIcon(QIcon(pocket_picture(lay, w=96, h=64)))
+            item.setData(Qt.ItemDataRole.UserRole, lay.name)
+            self.list.addItem(item)
+        notes = []
+        if fill.extra:
+            names = ", ".join(os.path.basename(p) for p in fill.extra[:3]) + ("…" if len(fill.extra) > 3 else "")
+            notes.append(f"Not in a pocket ({len(fill.extra)}): {names}")
+        if not os.path.isdir(self.media.print_folder):
+            notes.append(f"Print copies folder not found (the plan is kept there): {self.media.print_folder}")
+        self.note.setText("\n".join(notes))
+        self.note.setVisible(bool(notes))
+
     # ---------------------------------------------------------------- the spread (page plan)
     def plan(self) -> layouts.Plan:
         return layouts.Plan(self.media.print_folder if os.path.isdir(self.media.print_folder) else "")
@@ -372,6 +466,8 @@ class LayoutsPanel(QWidget):
         right_name = plan.right(year, number)
         left, right = self.by_name(left_name), self.by_name(right_name)
         self.left_pic.setPixmap(pocket_picture(left, mirrored=locked))
+        self.left_text.setToolTip("")
+        self.right_text.setToolTip("")
         if locked:
             self.left_text.setText(f"Left page 🔒 {left_name}\nfrom Week {number - 1}\n"
                                    + (left.summary() if left else "not in your layouts"))
@@ -411,6 +507,16 @@ class LayoutsPanel(QWidget):
 
     def choose(self, side: str, name: str | None) -> None:
         """Put a layout on this week's left or right page (None: clear it)."""
+        strip = self.day_strip()
+        if strip is not None and self.day is not None:  # December Daily: that day's page
+            try:
+                strip.plan().choose_day(self.day, side, name)
+            except OSError as exc:
+                QMessageBox.warning(self, "Layouts", f"Couldn't save the plan in the Project Life folder:\n{exc}")
+                return
+            strip.refresh()  # counted again
+            self._fill_day(strip)
+            return
         if self.album is None:
             return
         try:
@@ -422,6 +528,16 @@ class LayoutsPanel(QWidget):
 
     def _menu(self, pos) -> None:  # type: ignore[no-untyped-def]
         item = self.list.itemAt(pos)
+        strip = self.day_strip()
+        if item is not None and strip is not None and self.day is not None:
+            name, when = item.data(Qt.ItemDataRole.UserRole), f"{self.day:%B} {self.day.day}"
+            _left, locked = strip.plan().day_left(self.day)
+            menu = QMenu(self)
+            menu.addAction(f"Use for {when}'s right page", lambda: self.choose("right", name))
+            if not locked:
+                menu.addAction(f"Use for {when}'s left page", lambda: self.choose("left", name))
+            menu.exec(self.list.viewport().mapToGlobal(pos))
+            return
         if item is None or self.album is None:
             return
         name, number = item.data(Qt.ItemDataRole.UserRole), self.album[1]
@@ -456,8 +572,20 @@ class TemplatesPanel(QWidget):
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+        # December Daily (the user's approved mock-up): the day's pockets, and only the sizes still to fill
+        self.fill: day_plan.DayFill | None = None
+        self.pockets = QLabel("")
+        self.pockets.setTextFormat(Qt.TextFormat.RichText)
+        self.pockets.setWordWrap(True)
+        self.pockets.setVisible(False)
+        self.only_empty = QCheckBox("Only sizes with an empty pocket")
+        self.only_empty.setChecked(True)
+        self.only_empty.setVisible(False)
+        self.only_empty.toggled.connect(lambda _on: self._fill())
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
+        layout.addWidget(self.pockets)
+        layout.addWidget(self.only_empty)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.note)
 
@@ -465,11 +593,39 @@ class TemplatesPanel(QWidget):
         self.groups = groups
         self._fill()
 
+    def set_day(self, day: date | None, fill: day_plan.DayFill | None) -> None:
+        """December Daily's day (None: not in December Daily): its pockets above the list."""
+        self.fill = fill if day is not None else None
+        on = self.fill is not None
+        self.pockets.setVisible(on)
+        self.only_empty.setVisible(on)
+        if on:
+            rows = []
+            for side, size, path in fill.pockets:  # type: ignore[union-attr]
+                if path:
+                    what = f'<span style="color: {FIT_COLOUR}"><b>✓ {html.escape(Path(path).stem)}</b></span>'
+                else:
+                    what = f'<span style="color: {SHORT_COLOUR}">empty</span>'
+                rows.append(f'<tr><td style="color: palette(placeholder-text); padding-right: 10px">{side} · '
+                            f"{size}</td><td>{what}</td></tr>")
+            extra = ""
+            if fill.extra:  # type: ignore[union-attr]
+                extra = (f'<br><span style="color: palette(placeholder-text)">Not in a pocket: '
+                         f"{len(fill.extra)}</span>")  # type: ignore[union-attr]
+            self.pockets.setText(f"<b>{day:%B} {day.day} · the pockets</b>"  # type: ignore[union-attr]
+                                 f"<table>{''.join(rows)}</table>{extra}")
+        self._fill()
+
     def _fill(self) -> None:
         top = self.list.verticalScrollBar().value()
         self.list.clear()
         folded = set(self.media.template_folded)
+        empty = self.fill.empty_sizes() if self.fill is not None and self.only_empty.isChecked() else None
+        hidden = []
         for group, templates in self.groups.items():
+            if empty is not None and group not in empty:  # no empty pocket that size today
+                hidden.append(f"▸  {group} · {len(templates)}")
+                continue
             shut = group in folded
             head = QListWidgetItem(f"{'▸' if shut else '▾'}  {group} · {len(templates)}")
             head.setData(self.HEADING, group)
@@ -487,6 +643,11 @@ class TemplatesPanel(QWidget):
                 item.setToolTip(t.path)
                 self.list.addItem(item)
                 self._icon(item, t.path)
+        if hidden:
+            rest = QListWidgetItem("    ".join(hidden) + "   (no empty pocket that size)")
+            rest.setFlags(Qt.ItemFlag.NoItemFlags)
+            rest.setForeground(QColor("#9aa0a8"))
+            self.list.addItem(rest)
         self.list.verticalScrollBar().setValue(top)
         self.note.setText("" if self.groups else "No templates in the Digital Templates folder yet (their names "
                           "start with the size, e.g. \"3x4 - …\").")

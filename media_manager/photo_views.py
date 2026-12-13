@@ -11,8 +11,10 @@ import copy
 import os
 import uuid
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -20,9 +22,11 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QVBoxLayout,
     QWidget,
 )
 
+from . import day_plan
 from .december_daily import DayStrip, is_december_daily
 
 LABELS = ["Red", "Yellow", "Green", "Blue", "Purple"]
@@ -64,7 +68,8 @@ class PhotoViews:
                 self._apply_group()
 
         photos.open_folder, photos.set_group = opening, grouping
-        self.strip = DayStrip(photos)  # December Daily
+        self.strip = DayStrip(photos, self.media)  # December Daily
+        photos.day_strip = self.strip  # (the Layouts and Templates tabs read the day from it)
         photos.sort_combo.currentIndexChanged.connect(self._sorted)
 
     # -------------------------------------------------------------- the Folders list
@@ -90,6 +95,7 @@ class PhotoViews:
         if is_december_daily(view.get("name", "")):  # every day of December, by day (approved mock-up)
             photos.model.every_day = 12
             view["group"] = "day"
+            self.strip.page = view.get("page") or day_plan.DEFAULT_PAGE
         else:
             photos.model.every_day = None
         photos.view_passes = lambda item: bool(item.meta and item.meta.label == label)
@@ -175,6 +181,25 @@ class PhotoViews:
         where = QLabel(view["folder"])
         where.setWordWrap(True)
         form.addRow("Look in", where)
+        # December Daily: the album's page size (it changes each year; pages for 6 × 4 are built in)
+        page = QComboBox()
+        for size in day_plan.PAGE_SIZES:
+            page.addItem(f"{day_plan.shown(size)} in", size)
+        page.setCurrentIndex(max(0, page.findData(view.get("page") or day_plan.DEFAULT_PAGE)))
+        page_note = QLabel("Set it each year; pages for 6 × 4 are built in.")
+        page_note.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+        page_box = QWidget()
+        page_col = QVBoxLayout(page_box)
+        page_col.setContentsMargins(0, 0, 0, 0)
+        page_col.addWidget(page, 0, Qt.AlignmentFlag.AlignLeft)
+        page_col.addWidget(page_note)
+        form.addRow("Album page", page_box)
+
+        def daily(text: str) -> None:
+            form.setRowVisible(page_box, is_december_daily(text))
+
+        name.textChanged.connect(daily)
+        daily(name.text())
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
@@ -184,6 +209,8 @@ class PhotoViews:
         checked = group.checkedButton()
         view["label"] = checked.property("label") if checked else view["label"]
         view["name"] = name.text().strip() or f"{view['label']} photos"
+        if is_december_daily(view["name"]):
+            view["page"] = page.currentData()
         return True
 
     def change(self, key: str) -> None:

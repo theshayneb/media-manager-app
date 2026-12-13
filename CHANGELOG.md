@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.53
+
+- December Daily is planned by day: each day is a spread of two facing pages. In the Layouts tab (with a December
+  Daily day showing) you choose the day's right page; its left page is the back of the day before's right page 🔒.
+  The four 6 × 4 page protectors are built in: 2 × 3x4, 1 × 6x4, 6 × 2x2, and 4x4 + 2 × 2x2.
+- A day's prints and cards fill its pockets by the size in their names (3x4, 2x2…), so you never say which pocket a
+  card went in. Planned / Missing by size, and the day's prints, under the spread.
+- The day strip counts pockets: green = all filled, half green = started (hover: "3 of 5 pockets"), orange = nothing
+  yet; "4 of 31 days done · 1 started · 26 to go". The day headers say "3 of 5 pockets". Click a day to show it in
+  the Layouts and Photo Templates tabs (selecting a photo does too).
+- Photo Templates (in December Daily): the day's pockets, and "Only sizes with an empty pocket".
+- The label view's dialog has "Album page" (for December Daily; 6 × 4 this year).
 ## 0.7.52
 
 - Print size: 2x2 and 4x4 (square), with or without the white border like the other sizes, for December Daily's

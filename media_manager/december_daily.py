@@ -1,18 +1,23 @@
-"""December Daily (the user's approved mock-up): a label view named "December Daily" is grouped by day with every day of
-December shown, the ones with nothing yet in orange (grid.PhotoModel.every_day), and this strip above the grid:
-"December Daily · 3 of 31 days done · 28 to go" and a box per day (green = has a card, orange = still to do; a click
-jumps to that day).
+"""December Daily (the user's approved mock-ups): a label view named "December Daily" is grouped by day with every day
+of December shown, the ones with nothing yet in orange (grid.PhotoModel.every_day), and this strip above the grid:
+"December Daily · 4 of 31 days done · 1 started · 26 to go" and a box per day: green = every pocket of the day's spread
+filled (day_plan), half green = started, orange = nothing yet; hover = "3 of 5 pockets"; a click jumps to that day
+and shows it in the Layouts and Photo Templates tabs. The day headers say "3 of 5 pockets" too.
 """
 
 from __future__ import annotations
 
+import os
+from collections import Counter
 from datetime import date
 
-from PySide6.QtCore import QEvent, QObject, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen
+from PySide6.QtCore import QEvent, QObject, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QWidget
 
-from photo_manager.ui.grid import EMPTY_DAY, GroupHeader
+from photo_manager.ui.grid import EMPTY_DAY, STARTED_DAY, GroupHeader
+
+from . import day_plan, layouts
 
 DONE = QColor("#3e8e5e")
 TOP = 42  # the title line
@@ -25,29 +30,59 @@ def is_december_daily(name: str) -> bool:
 
 
 class DayStrip(QWidget):
-    """Sits at the top of Photos' grid (in its viewport margin) while a December Daily view is shown."""
+    """Sits at the top of Photos' grid (in its viewport margin) while a December Daily view is shown. Each day's
+    pockets (day_plan: its spread's pages, from layouts.Plan) are counted against the day's prints and cards."""
 
-    def __init__(self, photos) -> None:  # type: ignore[no-untyped-def]
+    changed = Signal()  # counted again, or another day chosen (the Layouts and Templates tabs follow)
+
+    def __init__(self, photos, media=None) -> None:  # type: ignore[no-untyped-def]
         super().__init__(photos.grid)
         self.photos = photos
+        self.media = media
         self.grid = photos.grid
         self.model = photos.model
-        self.days: list[tuple[int, bool]] = []  # (day, has a card)
+        self.page = day_plan.DEFAULT_PAGE  # the album's page size (the label view's "page")
+        self.days: list[tuple[date, day_plan.DayFill]] = []
+        self.day: date | None = None  # the day the tabs show (a click on a box, or the selected photo's)
         self._boxes: list[QRectF] = []
         self.setVisible(False)
+        self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.model.modelReset.connect(self.refresh)
         self.grid.installEventFilter(self)
+        self.grid.selectionModel().currentChanged.connect(lambda *_a: self._picked_photo())
 
     # ---------------------------------------------------------------- shown or not
     def wanted(self) -> bool:
         return bool(self.model.every_day) and self.model.group_by == "day"
 
+    def plan(self) -> layouts.Plan:
+        folder = getattr(self.media, "print_folder", "") or ""
+        return layouts.Plan(folder if os.path.isdir(folder) else "")
+
+    def spread(self, day: date, plan: layouts.Plan | None = None) -> tuple[layouts.Layout | None, bool,
+                                                                          layouts.Layout | None]:
+        """(left page, locked, right page) of a day: None = not chosen."""
+        plan = plan or self.plan()
+        left_name, locked = plan.day_left(day)
+        return (day_plan.by_name(self.page, left_name), locked,
+                day_plan.by_name(self.page, plan.day_right(day)))
+
     def refresh(self) -> None:
         on = self.wanted()
         if on:
-            filled = {h.title for h in self.model.rows if isinstance(h, GroupHeader) and not h.empty}
-            self.days = [(d.day, _title(d) in filled) for d in self.model.month_days()]
+            plan = self.plan()
+            headers = {h.title: h for h in self.model.rows if isinstance(h, GroupHeader)}
+            self.days = []
+            for d in self.model.month_days():
+                header = headers.get(_title(d))
+                left, _locked, right = self.spread(d, plan)
+                fill = day_plan.fill_day(left, right, self.page, header.paths if header else [])
+                self.days.append((d, fill))
+                if header is not None and not header.empty:
+                    header.note = f"{fill.filled} of {fill.total} pocket{'' if fill.total == 1 else 's'}"
+                    header.started = fill.state == "started"
+            self.grid.viewport().update()
         if on != self.isVisible():
             self.setVisible(on)
         if on:
@@ -55,6 +90,31 @@ class DayStrip(QWidget):
             self.update()
         else:
             self.grid.setViewportMargins(0, 0, 0, 0)
+        self.changed.emit()
+
+    def fill_of(self, day: date) -> day_plan.DayFill | None:
+        return next((f for d, f in self.days if d == day), None)
+
+    def current_day(self) -> date | None:
+        """The day the tabs show: the one chosen, else today (in December), else the first."""
+        if not self.days:
+            return None
+        days = [d for d, _f in self.days]
+        if self.day in days:
+            return self.day
+        return date.today() if date.today() in days else days[0]
+
+    def _picked_photo(self) -> None:
+        if not self.isVisible():
+            return
+        path = self.grid.current_path()
+        item = self.model.item(path) if path else None
+        meta = getattr(item, "meta", None)
+        taken = meta.date_taken.date() if meta is not None and meta.date_taken is not None else None
+        if taken is not None and taken != self.day and any(d == taken for d, _f in self.days):
+            self.day = taken
+            self.update()
+            self.changed.emit()
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
         if obj is self.grid and event.type() == QEvent.Type.Resize and self.isVisible():
@@ -86,19 +146,22 @@ class DayStrip(QWidget):
         text = pal.color(QPalette.ColorRole.Text)
         dim = QColor(text)
         dim.setAlphaF(0.6)
-        done = sum(1 for _d, ok in self.days if ok)
+        states = Counter(f.state for _d, f in self.days)
+        done, started = states["full"], states["started"]
         x = PAD
         font = QFont(self.font())
         font.setBold(True)
         font.setPointSizeF(self.font().pointSizeF() + 1)
         top = QRectF(x, 8, self.width(), 26)
-        for words, colour, bold in (("December Daily", text, True),
-                                    (f"   ·   {done} of {len(self.days)} days done   ·   ", dim, False),
-                                    (f"{len(self.days) - done} to go", EMPTY_DAY, False)):
+        words = [("December Daily", text, True), (f"   ·   {done} of {len(self.days)} days done", dim, False)]
+        if started:
+            words += [("   ·   ", dim, False), (f"{started} started", STARTED_DAY, False)]
+        words += [("   ·   ", dim, False), (f"{len(self.days) - done - started} to go", EMPTY_DAY, False)]
+        for said, colour, bold in words:
             p.setFont(font if bold else self.font())
             p.setPen(colour)
-            p.drawText(top.adjusted(x - PAD, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, words)
-            x += p.fontMetrics().horizontalAdvance(words)
+            p.drawText(top.adjusted(x - PAD, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, said)
+            x += p.fontMetrics().horizontalAdvance(said)
         size = BOX
         cols = self._columns(self.width())
         small = QFont(self.font())
@@ -106,30 +169,60 @@ class DayStrip(QWidget):
         small.setPixelSize(12)
         p.setFont(small)
         self._boxes = []
-        for n, (day, ok) in enumerate(self.days):
+        for n, (day, fill) in enumerate(self.days):
             box = QRectF(PAD + n % cols * (size + GAP), TOP + n // cols * (size + GAP), size, size)
             self._boxes.append(box)
-            if ok:
+            state = fill.state
+            if state == "full":
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(DONE)
                 p.drawRoundedRect(box, 5, 5)
                 p.setPen(QColor("white"))
+            elif state == "started":  # the bottom half green
+                path = QPainterPath()
+                path.addRoundedRect(box, 5, 5)
+                p.save()
+                p.setClipRect(QRectF(box.left(), box.center().y(), box.width(), box.height() / 2))
+                p.fillPath(path, DONE)
+                p.restore()
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(DONE, 1.6))
+                p.drawRoundedRect(box.adjusted(0.8, 0.8, -0.8, -0.8), 5, 5)
+                p.setPen(text)
             else:
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(QPen(EMPTY_DAY, 1.4))
                 p.drawRoundedRect(box.adjusted(0.7, 0.7, -0.7, -0.7), 5, 5)
-            p.drawText(box, Qt.AlignmentFlag.AlignCenter, str(day))
+            p.drawText(box, Qt.AlignmentFlag.AlignCenter, str(day.day))
         p.end()
 
     # ---------------------------------------------------------------- a click: that day
+    def _box_at(self, pos) -> int:  # type: ignore[no-untyped-def]
+        return next((n for n, box in enumerate(self._boxes) if box.contains(pos)), -1)
+
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        for n, box in enumerate(self._boxes):
-            if box.contains(event.position()):
-                self.jump(self.days[n][0])
-                return
+        n = self._box_at(event.position())
+        if n >= 0:
+            self.jump(self.days[n][0].day)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        n = self._box_at(event.position())
+        if n < 0:
+            self.setToolTip("")
+            return
+        day, fill = self.days[n]
+        tip = f"{day:%B} {day.day}: {fill.filled} of {fill.total} pocket{'' if fill.total == 1 else 's'}"
+        if fill.extra:
+            tip += f" · {len(fill.extra)} more not in a pocket"
+        self.setToolTip(tip)
 
     def jump(self, day: int) -> None:
-        title = _title(date(self.model.every_day_year, self.model.every_day or 12, day))
+        """Show that day: its header at the top of the grid, and in the Layouts and Templates tabs."""
+        chosen = date(self.model.every_day_year, self.model.every_day or 12, day)
+        self.day = chosen
+        self.update()
+        self.changed.emit()
+        title = _title(chosen)
         for row, r in enumerate(self.model.rows):
             if isinstance(r, GroupHeader) and r.title == title:
                 self.grid.scrollTo(self.model.index(row), QAbstractItemView.ScrollHint.PositionAtTop)

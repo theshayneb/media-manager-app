@@ -31,6 +31,7 @@ class Pocket:
     w: float
     h: float
     shape: str  # "tall" | "wide" | "square"
+    size: str = ""  # a December Daily page's pocket: "3x4", "2x2"… (day_plan)
 
 
 @dataclass
@@ -39,6 +40,7 @@ class Layout:
     path: str
     pockets: list[Pocket]
     built_in: bool = False
+    about: str = ""  # a December Daily page's description (day_plan)
 
     def count(self, shape: str) -> int:
         return sum(p.shape == shape for p in self.pockets)
@@ -421,17 +423,40 @@ class Plan:
     def __init__(self, folder: str):
         self.path = Path(folder) / PLAN_FILE if folder else None
         self.weeks: dict[str, dict[str, str]] = {}
+        self.days: dict[str, dict[str, str]] = {}  # December Daily: "2026-12-06" → {"right": "2 × 3x4"}
         try:
             import json
 
             data = json.loads(self.path.read_text(encoding="utf-8")) if self.path else {}
             self.weeks = {k: dict(v) for k, v in data.get("weeks", {}).items() if isinstance(v, dict)}
+            self.days = {k: dict(v) for k, v in data.get("days", {}).items() if isinstance(v, dict)}
         except (OSError, ValueError, AttributeError):
-            self.weeks = {}
+            self.weeks, self.days = {}, {}
 
     @staticmethod
     def key(year: int, number: int) -> str:
         return f"{year}-{number:02d}"
+
+    # December Daily (day_plan): each day is a spread too; its left page is the back of the day before's right page.
+    def day_right(self, day: date) -> str | None:
+        return self.days.get(day.isoformat(), {}).get("right")
+
+    def day_left(self, day: date) -> tuple[str | None, bool]:
+        if day.day > 1:
+            back = self.day_right(day - timedelta(days=1))
+            if back:
+                return back, True
+        return self.days.get(day.isoformat(), {}).get("left"), False
+
+    def choose_day(self, day: date, side: str, name: str | None) -> None:
+        entry = self.days.setdefault(day.isoformat(), {})
+        if name:
+            entry[side] = name
+        else:
+            entry.pop(side, None)
+        if not entry:
+            self.days.pop(day.isoformat(), None)
+        self.save()
 
     def right(self, year: int, number: int) -> str | None:
         return self.weeks.get(self.key(year, number), {}).get("right")
@@ -460,6 +485,8 @@ class Plan:
         if self.path is None:
             raise OSError("No Project Life folder")
         tmp = self.path.with_name(self.path.name + ".tmp")
-        tmp.write_text(json.dumps({"weeks": dict(sorted(self.weeks.items()))}, indent=2, ensure_ascii=False),
-                       encoding="utf-8")
+        data: dict = {"weeks": dict(sorted(self.weeks.items()))}
+        if self.days:
+            data["days"] = dict(sorted(self.days.items()))
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, self.path)
