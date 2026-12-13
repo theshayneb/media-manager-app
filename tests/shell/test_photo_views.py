@@ -47,6 +47,7 @@ def test_label_view_is_its_own_folder(tmp_path):
     photos.apply_filter()
     main_sort = photos.settings.sort_by
 
+    win.media.print_folder = str(pl)  # (views look in Camera Roll and the print folder)
     view = {"id": "v1", "name": "Mini album", "folder": str(pl), "label": "Red", "group": "type", "sort": "name"}
     win.media.photo_views.append(view)
     photos.settings.favorites.append(str(pl))
@@ -238,7 +239,8 @@ def test_label_index_finds_labels_in_every_folder(tmp_path):
 
 
 def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
-    """The user's request: a view's label photos from Camera Roll, Project Life, "01 January 2026"… together."""
+    """The user's request: a view's label photos from Camera Roll and Project Life together (since 0.7.68 only
+    those two: all of Pictures took too long)."""
     import os
 
     QApplication.instance() or QApplication([])
@@ -252,7 +254,7 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
     from media_manager.app import build_window
     from media_manager.photo_views import KEY
 
-    pl, month = tmp_path / "Project Life", tmp_path / "01 January 2026"
+    pl, month = tmp_path / "Project Life", tmp_path / "Camera Roll"
     for folder in (pl, month):
         folder.mkdir()
     for p in (pl / "a.jpg", pl / "b.jpg", month / "c.jpg", month / "d.jpg"):
@@ -265,10 +267,13 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
         st = p.stat()
         win.photo_views.index.note(str(p), st.st_size, st.st_mtime, "Red")
     win.media.print_folder = str(pl)
-    view = {"id": "m", "name": "Mini album", "folder": str(month), "label": "Red", "group": "folder", "sort": "name"}
+    photos.settings.favorites = [str(month)]
+    (tmp_path / "Other").mkdir()
+    view = {"id": "m", "name": "Mini album", "folder": str(tmp_path / "Other"), "label": "Red", "group": "folder",
+            "sort": "name"}
     win.media.photo_views.append(view)
     win.fill()
-    assert set(win.photo_views.roots()) >= {str(pl), str(month)}
+    assert sorted(win.photo_views.roots()) == sorted([str(pl), str(month)])  # (not the view's own folder)
     win._clicked(win._item("photos", KEY + "m"))
     assert _wait(lambda: len(photos.model.all_items) == 2)
     assert sorted(os.path.basename(i.path) for i in photos.model.all_items) == ["a.jpg", "c.jpg"]
@@ -277,7 +282,7 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
     photos.apply_filter()
     assert sorted(i.name for i in photos.model.items) == ["a.jpg", "c.jpg"]
     subs = sorted(os.path.basename(i.extra.get("subfolder") or "") for i in photos.model.items)
-    assert subs == ["01 January 2026", "Project Life"]  # (from what every folder has in common)
+    assert subs == ["Camera Roll", "Project Life"]  # (from what every folder has in common)
     photos.sync_folder()  # (autorefresh: still the view's photos)
     assert len(photos.model.all_items) == 2
     win._clicked(win._item("photos", KEY + "m"))

@@ -1,7 +1,7 @@
 """Which photos have which label, everywhere (no Qt): the label views' photos from any folder (the user's request:
 Camera Roll, Project Life, "01 January 2026"… all in one view).
 
-Looks through the roots (OneDrive's Pictures, the print folder and each view's own folder): a photo Photos has read
+Looks through the roots (since 0.7.68 Camera Roll and the print folder: PhotoViews.roots): a photo Photos has read
 already (its meta cache, by size + modified time) costs nothing; any other is read with ExifTool (its label only),
 once, and kept in cache_dir()/photo-labels.json by size + modified time. Photos only in OneDrive (not on this PC)
 are skipped, so nothing is downloaded.

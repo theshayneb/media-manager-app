@@ -1,9 +1,9 @@
 """Photos' label views (the user's approved mock-up): a label saved as its own Folders-list entry, e.g. "Mini album"
 = the Red photos in Project Life. Clicking it shows only those photos, grouped and sorted its own way, with its own
 Filter; the folder's own view (its Filter, grouping and sort) is left as it was and comes back when you leave.
-Since 0.7.65 (the user's request) a view shows its label's photos from ANY folder: OneDrive's Pictures (Camera Roll,
-"01 January 2026"…), the print folder (Project Life) and every view's own folder (label_index: looked through in the
-background when a view is shown and every 30 minutes).
+Since 0.7.65 (the user's request) a view shows its label's photos from more than one folder; since 0.7.68 those are
+Camera Roll and the print folder (Project Life) only (label_index: looked through in the background when a view is
+shown and every 30 minutes).
 
 A view: {"id", "name", "folder", "label", "group", "sort"} in MediaSettings.photo_views.
 """
@@ -105,11 +105,15 @@ class PhotoViews:
     # -------------------------------------------------------------- showing one
     # -------------------------------------------------------------- where the photos are
     def roots(self) -> list[str]:
-        """OneDrive's Pictures, the print folder and every view's own folder."""
+        """Where views look (the user's choice, 0.7.68: all of Pictures took too long): Camera Roll and the print
+        folder (Project Life). Camera Roll = a Photos favourite of that name, else OneDrive's Pictures › Camera Roll."""
         from .faces.scan import pictures_folder
 
-        return roots_of([pictures_folder() or "", self.media.print_folder]
-                        + [v.get("folder", "") for v in self.media.photo_views])
+        camera = next((f for f in self.photos.settings.favorites
+                       if os.path.basename(os.path.normpath(f)).casefold() == "camera roll"), "")
+        if not camera and (pictures := pictures_folder()):
+            camera = os.path.join(pictures, "Camera Roll")
+        return roots_of([camera, self.media.print_folder])
 
     def look(self) -> None:
         """Look through the roots again (in the background); the view showing is brought up to date after."""

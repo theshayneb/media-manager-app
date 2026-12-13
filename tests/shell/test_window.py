@@ -912,6 +912,7 @@ def test_folders_list_shows_item_counts(tmp_path):
     for name, label in (("a.jpg", "Red"), ("b.png", "Red"), ("c.mp4", "Blue")):
         st = (pics / name).stat()
         cache.entries[os.path.normcase(str(pics / name))] = [st.st_size, st.st_mtime, {"label": label}]
+    win.media.print_folder = str(pics)  # (views look in Camera Roll and the print folder)
     win.media.photo_views = [{"id": "r", "name": "Mini album", "folder": str(pics), "label": "Red",
                               "group": "week", "sort": "date"}]
     win.fill()
