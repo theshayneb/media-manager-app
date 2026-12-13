@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.57
+
+- Print sheet: every cut's crop-mark line now runs out to the very edge of the paper on all four sides, so the
+  cutter can be lined up on it (the printer leaves off only the sliver it can't print). The crosses where cuts meet
+  are still there.
+- Music: Trim is a button in the top bar (after Volume) instead of in the right-click menu; Ctrl+T still works.
+- Music › Tags › Extra: the Obsidian tag chips are a little smaller.
+
 ## 0.7.56
 
 - Filling a Photo Template now uses the template's own layers (PSDs): each photo is cut to its spot's real shape

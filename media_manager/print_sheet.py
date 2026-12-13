@@ -7,6 +7,7 @@
   the prints' sizes (and white borders) must stay exactly as Print size made them.
 - Light grey crop marks: a cross where cuts meet, every corner (outside ones too), so each piece keeps its marks
   whichever cut comes first; in white or on the line between two touching prints' borders, never on a picture.
+  And every cut's line carried on out to the paper's edges (the user's request: the cutter is lined up on them).
 - "Brighter" per photo, its own amount (21 by default, the user's Affinity brightness layer), on the sheet only.
 No Qt here except in the window (print_sheet_window.py).
 """
@@ -220,6 +221,13 @@ def crop_marks(sheet: Sheet) -> list[tuple[int, int, int, int]]:
                 y0, y1 = max(MARGIN, y0), min(height - MARGIN, y1)
                 if (x0 < x1 and y0 == y1) or (y0 < y1 and x0 == x1):
                     marks.add((x0, y0, x1, y1))
+    # Each cut's line on out to the very edge of the paper, on all sides (the user's request: a rotary cutter is
+    # lined up on them; the printer leaves off only what it can't print)
+    left, right, top, bottom = xs[0], xs[-1], ys[0], ys[-1]
+    for x in xs:
+        marks.update(m for m in ((x, 0, x, top), (x, bottom, x, height)) if m[1] < m[3])
+    for y in ys:
+        marks.update(m for m in ((0, y, left, y), (right, y, width, y)) if m[0] < m[2])
     return sorted(marks)
 
 

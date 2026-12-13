@@ -739,8 +739,8 @@ class TagEditor(QWidget):
 
     # ------------------------------------------------------------ Obsidian tag chips
     # Style A: brighter text on a filled pill; the song's tags in solid blue and bold.
-    CHIP_STYLE = ("QToolButton { color: #e8eaee; background: #3a3e45; border: 1px solid #5a5f68; border-radius: 11px;"
-                  " padding: 3px 10px; font-size: 13px; }"
+    CHIP_STYLE = ("QToolButton { color: #e8eaee; background: #3a3e45; border: 1px solid #5a5f68; border-radius: 10px;"
+                  " padding: 2px 8px; font-size: 11px; }"  # (slightly smaller: the user's request; was 13px)
                   "QToolButton:hover { border-color: #8a9099; }"
                   "QToolButton:checked { background: #3b6fc4; border-color: #5b8fe4; color: white; font-weight: 600; }"
                   "QToolButton:disabled { color: #8a8f97; background: #2e3136; }")

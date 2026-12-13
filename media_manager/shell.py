@@ -252,14 +252,15 @@ class MediaWindow(QMainWindow):
 
         scrub.install(self.music, self.movies)  # drag along any timeline to scrub
         self.photos.quiet_steam_import = True  # no pop-up after a Steam import (the status bar says it)
-        # Music › Trim… (right-click a song, or Ctrl+T): cut its start/end, with fades (media_manager.trim)
-        self.music.extra_menu_items = lambda tracks: (
-            [("✂ Trim… (Ctrl+T)", self.trim_song)] if len(tracks) == 1 and trim.can_trim(tracks[0].path) else [])
-        trim_action = QAction("Trim…", self.music)
+        # Music › Trim (its top bar, the user's request; was in the right-click menu; Ctrl+T): cut a song's start/end,
+        # with fades (media_manager.trim)
+        trim_action = QAction("Trim", self.music)
         trim_action.setShortcut(QKeySequence("Ctrl+T"))
         trim_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        trim_action.setToolTip("Cut the selected song's start or end, with fades (Ctrl+T)")
         trim_action.triggered.connect(self.trim_song)
         self.music.addAction(trim_action)
+        self.music.trim_action = trim_action  # (bars.music_bar puts it after Volume)
         self._build_tray()
         # The same top-bar layout in every section.
         self.music_folder = bars.music_bar(self.music, self)

@@ -233,6 +233,9 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     label_as(music.keep_action, "Keep", "keep")
     label_as(music.convert_action, "Convert", "convert")
     label_as(music.gain_action, "Measure volume", "gain", "Volume")
+    trim_action = getattr(music, "trim_action", None)
+    if trim_action is not None:
+        label_as(trim_action, "Trim", "trim", "Trim")
     icons.search_box(music.search)
     shared_icons(rename, move_btn, music.delete_action, explorer, refresh)
     layout_set_text = music.layout_btn.setText
@@ -245,7 +248,7 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
                        if isinstance(bar.widgetForAction(a), QLabel) and "Show" in bar.widgetForAction(a).text()),
                       None)
     rearrange(music, bar, [
-        music.keep_action, music.convert_action, music.gain_action, "|",
+        music.keep_action, music.convert_action, music.gain_action, *([trim_action] if trim_action else []), "|",
         rename, move_btn, music.delete_action, *([explorer] if explorer else []), "|",
         music.search, *([show_label] if show_label else []), music.show_filter, spacer(),
         folder, music.layout_btn, *([refresh] if refresh else []), gear,

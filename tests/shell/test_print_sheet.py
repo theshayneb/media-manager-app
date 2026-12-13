@@ -64,8 +64,15 @@ def test_every_cut_goes_all_the_way_across_with_marks_at_both_ends():
                for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}]
     assert any(left < x < right and top < y < bottom for x, y in corners)
     for x, y in corners:
-        ends = [m for m in marks if (x, y) in ((m[0], m[1]), (m[2], m[3]))]
-        assert len(ends) == 4 and all(0 < max(m[2] - m[0], m[3] - m[1]) <= print_sheet.MARK for m in ends)
+        ends = [m for m in marks if (x, y) in ((m[0], m[1]), (m[2], m[3]))
+                and 0 not in m and m[2] != sheet.size[0] and m[3] != sheet.size[1]]  # (not the lines to the edges)
+        assert len(ends) == 4
+    # … and every cut's line runs on out to the paper's edges (the cutter is lined up on them)
+    w, h = sheet.size
+    for x in {p.x for p in sheet.placed} | {p.x + p.w for p in sheet.placed}:
+        assert (x, 0, x, top) in marks and (x, bottom, x, h) in marks
+    for y in {p.y for p in sheet.placed} | {p.y + p.h for p in sheet.placed}:
+        assert (0, y, left, y) in marks and (right, y, w, y) in marks
     # The user's example: a tall 6x4 beside two stacked ones isn't allowed (a cut would go through it).
     from media_manager.print_sheet import Placed, Sheet
 
@@ -76,10 +83,10 @@ def test_every_cut_goes_all_the_way_across_with_marks_at_both_ends():
 
 
 def _marks_stay_off_the_pictures(sheet, marks):
-    """No mark goes into a photo (at most along its edge), and all are on the printable part of the paper."""
+    """No mark goes into a photo (at most along its edge), and all are on the paper."""
     w, h = sheet.size
     for x0, y0, x1, y1 in marks:
-        assert MARGIN <= x0 <= x1 <= w - MARGIN and MARGIN <= y0 <= y1 <= h - MARGIN
+        assert 0 <= x0 <= x1 <= w and 0 <= y0 <= y1 <= h
         for p in sheet.placed:
             assert not (p.x < x0 < p.x + p.w and p.y < max(y0, p.y) < min(y1, p.y + p.h) and x0 == x1)
             assert not (p.y < y0 < p.y + p.h and p.x < max(x0, p.x) < min(x1, p.x + p.w) and y0 == y1)

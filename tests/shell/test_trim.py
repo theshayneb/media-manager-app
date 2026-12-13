@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 import pytest
+from PySide6.QtWidgets import QToolBar
 
 from media_manager import trim
 
@@ -174,7 +175,10 @@ def test_trim_from_music(tmp_path, monkeypatch):
     music = win.music
     track = tags.read_track(str(song))
     monkeypatch.setattr(music, "selected_tracks", lambda: [track])
-    assert [t for t, _ in music.extra_menu_items([track])] == ["✂ Trim… (Ctrl+T)"]
+    bar_actions = [a for bar in music.findChildren(QToolBar) for a in bar.actions()]
+    assert win.music.trim_action in bar_actions  # a button in Music's top bar (the user's request)
+    assert "Ctrl+T" in win.music.trim_action.shortcut().toString()
+    assert not getattr(music, "extra_menu_items", lambda _t: [])([track])  # no longer in the right-click menu
     monkeypatch.setattr(trim_window.TrimWindow, "exec", lambda self: True)
     monkeypatch.setattr(trim_window.TrimWindow, "values", lambda self: (1.0, 4.0, 0.5, 0.5))
     binned = []

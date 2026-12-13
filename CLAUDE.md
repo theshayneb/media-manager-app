@@ -15,7 +15,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   "Obsidian notes" (TXXX:Obsidian Notes / Vorbis OBSIDIAN NOTES, one line of text) on the Extra tab, above
   Obsidian tags; the tag cache accepts versions 9 and 10, and Music reads the Library at start when the cache
   has none of it (`_fill_cache`).
-  And a hook in its right-click menu, `extra_menu_items(tracks)`, for Media Manager's ✂ Trim… (Ctrl+T):
+  The Extra tab's Obsidian tag chips are 11px (editor.CHIP_STYLE, the user's request).
+  And a hook in its right-click menu, `extra_menu_items(tracks)` (unused since 0.7.57: Trim is a top-bar button,
+  `music.trim_action` placed by bars.music_bar after Volume, the user's request), for Media Manager's Trim (Ctrl+T):
   `trim.py` (no Qt: MP3 cut between frames + fades by lowering each frame's global_gain, never re-encoded; Xing
   header rebuilt; FLAC via ffmpeg) and `trim_window.py` (waveform with handles, preview copies); `MediaWindow.trim_song`.
 - `scrub.py`: every timeline slider jumps to a click and follows a drag (a QProxyStyle per slider; Photos'
@@ -66,7 +68,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   QFileSystemWatcher on settings.layouts_folder.
   `print_sheet.py` (no Qt: grid packing — every cut goes all the way across, the user's rule — on 8.5 × 11 at
   600 DPI, centred, never resized; one sheet, the rest left over; crop marks at both ends of every cut;
-  a full cross at every corner where cuts meet, outside ones too (each piece keeps marks after any cut), MARK = 0.5 in; per-photo brightness; week labels in the margin (`week_labels`: Piece.label, a label view's name or the label, else Piece.week; the saved file is named `sheet_weeks` = what's printed, in week order); render/save) + `print_sheet_window.py` (Photos' 🖨 Print sheet, Shift+S; prints via
+  a full cross at every corner where cuts meet, outside ones too (each piece keeps marks after any cut), MARK = 0.5 in,
+  and every cut's line carried on out to the paper's very edges (0.7.57, the user's request: the cutter lines up on them); per-photo brightness; week labels in the margin (`week_labels`: Piece.label, a label view's name or the label, else Piece.week; the saved file is named `sheet_weeks` = what's printed, in week order); render/save) + `print_sheet_window.py` (Photos' 🖨 Print sheet, Shift+S; prints via
   QPrinter full page; marks print copies with XMP-photoshop:Instructions = metadata.PRINTED_MARK → Meta.printed,
   the 🖨 drawn by grid.paint_flags next to ✨; Photos' Filter → Printed / Not printed). Colour check:
   `colour_check_page` (swatches) / `colour_check_photos` (pieces of the sheet's photos), `colour_fix` (greys,
