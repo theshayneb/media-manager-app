@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.60
+
+- Photo Templates: a PNG (or JPG) with the same name as a PSD is left out wherever it is in Digital Templates, not
+  only beside the PSD (packs often keep them in separate "PNG" and "PSD" folders), so templates aren't listed twice.
+
 ## 0.7.59
 
 - Fill window: a template's text box can be moved (drag the text) and made wider or narrower (drag its side

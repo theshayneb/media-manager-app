@@ -62,7 +62,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   folder: right page chosen, next week's left page = its back, locked). Print size's Week sets the copy's date
   (`print_size.week_date`). Layouts = only "PL …" JPGs (`layouts.is_layout`: the album's page protectors);
   everything else in Digital Templates is a Photo Template (a card inside a pocket): one tab, grouped by the
-  name's size (`size_group`, GROUP_ORDER; a PNG/JPG beside a PSD of the same name is left out; `psd_layers`/`psd_spots`: a PSD's layers named "photo" are its photo
+  name's size (`size_group`, GROUP_ORDER; a PNG/JPG with a PSD's name anywhere in the folder is left out; `psd_layers`/`psd_spots`: a PSD's layers named "photo" are its photo
   spots; `TemplatesPanel`). Spread box (approved mock-up): `layouts.planned_missing` (Planned green ·· Missing orange), `ThumbStrip`
   = the week's print copies (`Week.paths`, date order; double-click = `show_in_grid`). Both tabs behind Details (`MediaWindow._behind_details`), refilled by a
   QFileSystemWatcher on settings.layouts_folder.
