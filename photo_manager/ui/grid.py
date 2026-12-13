@@ -624,11 +624,41 @@ def missing_data(item: "Item", name_regex) -> list[str]:  # type: ignore[no-unty
     return out
 
 
+def draw_basket(painter: QPainter, c) -> None:  # type: ignore[no-untyped-def]
+    """Media Manager: the Print sheet basket's mark (approved mock-up): a white line basket in circle c."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPainterPath
+
+    painter.save()
+    pen = QPen(QColor("white"))
+    pen.setWidthF(max(1.2, c.width() * 0.075))
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    x, y, w, h = c.x(), c.y(), c.width(), c.height()
+    from PySide6.QtCore import QRectF
+
+    painter.drawArc(QRectF(x + w * 0.30, y + h * 0.20, w * 0.40, h * 0.42), 0, 180 * 16)  # handle
+    painter.drawLine(QPointF(x + w * 0.20, y + h * 0.44), QPointF(x + w * 0.80, y + h * 0.44))  # rim
+    body = QPainterPath()
+    body.moveTo(x + w * 0.24, y + h * 0.44)
+    body.lineTo(x + w * 0.32, y + h * 0.76)
+    body.lineTo(x + w * 0.68, y + h * 0.76)
+    body.lineTo(x + w * 0.76, y + h * 0.44)
+    painter.drawPath(body)
+    painter.drawLine(QPointF(x + w * 0.27, y + h * 0.59), QPointF(x + w * 0.73, y + h * 0.59))  # weave
+    for fx in (0.43, 0.57):
+        painter.drawLine(QPointF(x + w * fx, y + h * 0.46), QPointF(x + w * fx, y + h * 0.74))
+    painter.restore()
+
+
 def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: float = 1.0,
-                missing: bool = False) -> None:
+                missing: bool = False, basket: bool = False) -> None:
     """⭐ for Star and 🔖 for Bookmark (the same emoji as the Labels buttons), top-left;
-    ✨ bottom-right on a photo saved from Media Manager's Edit window."""
-    if meta is None:
+    ✨ bottom-right on a photo saved from Media Manager's Edit window. Media Manager: basket = in the Print sheet
+    basket (drawn after the !)."""
+    if meta is None and not basket:
         return
     from PySide6.QtCore import QRectF
 
@@ -638,6 +668,7 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
     # Bottom-right, right to left: ✨ (edited), 🖨 (printed from Media Manager's Print sheet).
     marks = (["✨"] if getattr(meta, "edited", False) else []) + (["🖨"] if getattr(meta, "printed", False) else [])
     marks += ["!"] if missing else []  # Media Manager: missing data (an orange !)
+    marks += ["basket"] if basket else []  # Media Manager: in the Print sheet basket
     for n, mark in enumerate(marks):
         step = n * (size + 2 * pad + 3 * s)
         circle = QRectF(target.right() - 4 * s - size - 2 * pad - step, target.bottom() - 4 * s - size - 2 * pad,
@@ -647,6 +678,10 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(MISSING_COLOR if mark == "!" else QColor(0, 0, 0, 140))
         painter.drawEllipse(circle)
+        if mark == "basket":
+            draw_basket(painter, circle)
+            painter.restore()
+            continue
         if mark == "!":
             bold = QFont()
             bold.setPixelSize(round(size * 0.85))
@@ -658,7 +693,7 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
             painter.setPen(QColor("white"))
         painter.drawText(circle, Qt.AlignmentFlag.AlignCenter, mark)
         painter.restore()
-    if not (meta.starred or meta.bookmarked):
+    if meta is None or not (meta.starred or meta.bookmarked):
         return
     icons = (["⭐"] if meta.starred else []) + (["🔖"] if meta.bookmarked else [])
     width = len(icons) * size + (len(icons) + 1) * pad
@@ -710,6 +745,7 @@ class ThumbDelegate(QStyledItemDelegate):
         self.display_format = dates.DEFAULT_DISPLAY_FORMAT
         self.show_type_badges = True
         self.name_regex = None  # files whose names don't match get highlighted
+        self.in_basket = None  # Media Manager: path -> in the Print sheet basket (basket.py)
 
     def helpEvent(self, event, view, option, index) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
         """Media Manager: hovering over a photo missing data says what's missing."""
@@ -817,7 +853,8 @@ class ThumbDelegate(QStyledItemDelegate):
                 painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, length)
 
         missing = bool(missing_data(item, self.name_regex)) if self.name_regex is not None else False
-        paint_flags(painter, target, item.meta, missing=missing)
+        basket = self.in_basket is not None and self.in_basket(item.path)  # Media Manager: Print sheet basket
+        paint_flags(painter, target, item.meta, missing=missing, basket=basket)
 
         if self.show_type_badges:
             paint_type_badge(painter, target, item.path, item.kind, option.font)

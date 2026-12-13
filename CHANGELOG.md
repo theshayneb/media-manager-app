@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.70
+
+- Print sheet basket: select photos in any folder or label view and press * to put them in the basket (* again
+  takes them out). Each shows a basket mark with ✨ / 🖨 / !, and Print shows how many wait ("Print (5)").
+  Print sheet opens with the basket's photos plus whatever is selected. Only the photos that go on a sheet you
+  print or save leave the basket; the ones left over stay for the next sheet. The basket keeps a photo that's moved
+  or renamed, and is kept between runs.
+
 ## 0.7.69
 
 - The Project Life folder (and its folders) no longer shows photos with a label: they're for their label's album

@@ -269,6 +269,9 @@ class MediaWindow(QMainWindow):
         self.music_folder = bars.music_bar(self.music, self)
         self.photo_folder, self.photo_search = bars.photo_bar(self.photos)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
+        from .basket import Basket
+
+        self.basket = Basket(self.photos, media, getattr(self.photos, "print_action", None))  # * → Print sheet
 
         # The panels: Folders and Selected (album art + check-up) here, and Music's Tags panel moved out
         # of Music so all three can be dragged by their titles to any edge of the window.

@@ -167,6 +167,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   for the session (the driver's Preferences kept between prints; `kept_printer`, let go at aboutToQuit/atexit:
   Windows crashed otherwise). 0.7.63: saved sheets selected → `print_saved_sheets` (printed again as they are).
   0.7.64: profiles listed by the name inside them (`print_sheet.profile_name`; Canon's files are CNBC4xx0.ICC).
+  0.7.70 (approved mock-up): `basket.py` = the Print sheet basket (media.print_basket; * on the grid = `toggle`,
+  an event filter; `grid.draw_basket` via `paint_flags(basket=)`/delegate.in_basket; "Print (N)" = print_action's
+  icon text; follows fileops.move (wrapped once, `_LISTENERS`) and model.rename_paths). open_print_sheet = basket +
+  selection; `PrintSheetWindow._out_of_basket` after print/save takes out only the placed photos (the user's rule:
+  left-over ones stay).
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

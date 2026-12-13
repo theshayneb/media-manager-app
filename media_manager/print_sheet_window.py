@@ -455,6 +455,8 @@ class PrintSheetWindow(QDialog):
         item = self.photos.model.item(path)
         meta = getattr(item, "meta", None)
         label = getattr(meta, "label", "") or ""
+        if item is None and getattr(self.photos, "label_of", None) is not None:  # (a basket photo from elsewhere)
+            label = self.photos.label_of(path)
         if not label or label == "None":
             return ""
         folder = os.path.normcase(os.path.dirname(path))
@@ -489,7 +491,14 @@ class PrintSheetWindow(QDialog):
         finally:
             self.unsetCursor()
         self.note.setText("Saved " + ", ".join(os.path.basename(p) for p in saved) + f" in {folder}")
+        self._out_of_basket()
         return saved
+
+    def _out_of_basket(self) -> None:
+        """The photos on the sheet leave the Print sheet basket; the ones left over stay for the next sheet."""
+        basket = getattr(self.photos, "basket", None)
+        if basket is not None:
+            basket.printed([p.piece.path for s in self.sheets for p in s.placed])
 
     def print_sheets(self) -> None:
         from PySide6.QtPrintSupport import QPrintDialog
@@ -529,6 +538,7 @@ class PrintSheetWindow(QDialog):
                 painter.end()
             self.unsetCursor()
         self.mark_printed([p.piece.path for s in self.sheets for p in s.placed])
+        self._out_of_basket()
         self.note.setText(f"Sent {len(self.sheets)} sheet{'s' if len(self.sheets) != 1 else ''} to the printer; "
                           "the print copies have a 🖨 now.")
         return True
@@ -689,6 +699,11 @@ def open_print_sheet(photos, media) -> None:  # type: ignore[no-untyped-def]
     again as they are (print_saved_sheets)."""
     paths = [p for p in photos.grid.selected_paths() if photos.model.item(p) and photos.model.item(p).kind == "image"]
     sheets = [p for p in paths if print_sheet.is_sheet(p)]
+    basket = getattr(photos, "basket", None)
+    if basket is not None and not sheets:  # the Print sheet basket's photos, from any folder, then the selected
+        waiting = [p for p in basket.paths() if not print_sheet.is_sheet(p)]
+        chosen = {os.path.normcase(p) for p in waiting}
+        paths = waiting + [p for p in paths if os.path.normcase(p) not in chosen]
     if sheets:
         if len(sheets) < len(paths):
             QMessageBox.information(photos, "Print sheet", "Select either saved sheets (to print them again) or "

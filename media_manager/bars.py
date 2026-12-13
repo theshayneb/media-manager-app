@@ -386,7 +386,9 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     sheet = QAction("Print sheet", photos)  # print copies on 8.5 × 11 paper (the shell sets open_print_sheet)
     sheet.setShortcuts([QKeySequence("Ctrl+P"), QKeySequence("Shift+S")])
     sheet.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
-    sheet.setToolTip("Print the selected print copies on 8.5 × 11 paper, laid out to waste the least (Ctrl+P)")
+    sheet.setToolTip("Print the basket's photos (* puts the selected ones in) and the selected print copies on "
+                     "8.5 × 11 paper, laid out to waste the least (Ctrl+P)")
+    photos.print_action = sheet  # (basket.py shows how many wait: "Print (5)")
     sheet.triggered.connect(lambda: getattr(photos, "open_print_sheet", lambda: None)())
     photos.extra_menu_items = lambda paths: [
         ("Edit…", lambda: edit_selected(photos), "Shift+E", len(paths) == 1 and can_edit(paths[0])),
