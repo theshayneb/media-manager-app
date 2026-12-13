@@ -4,7 +4,10 @@ photo from below onto a spot, or a spot's photo onto another spot to swap them (
 
 A PSD is drawn from its layers (template_layers, read once in the background and cached; until then its flat
 picture): each photo cut to its spot's shape, under the layers above it; its text on the right ("Text on this card",
-TextPanel) to change. The Print size row is Edit's (size, White border, Week): its frame on the card, dragged to move
+TextPanel) to change; a text's box dragged to move it, its side handles to make it wider or narrower (the text
+re-wraps). Pictures put on the card (＋ Add picture…, or dropped from Explorer or the strip outside the spots): on
+top of everything, dragged to move, a corner to resize, Delete removes ("Pictures on this card"). The Print size
+row is Edit's (size, White border, Week): its frame on the card, dragged to move
 it when the shapes differ. Save card makes the print copy "<size> - <template> - MM-DD-YYYY.jpg" in the Project
 Life folder (template_paint.render → print_size.make_print → template_fill.write_card)."""
 
@@ -42,8 +45,9 @@ from PySide6.QtWidgets import (
 
 from music_manager.ui.workers import Background
 
-from . import layouts, print_size, template_fill, template_layers, template_paint
-from .card_edit import TextStep
+from . import card_edit, layouts, print_size, template_fill, template_layers, template_paint
+from .card_edit import PictureStep, TextStep
+from .card_tools import HANDLE_CURSORS, draw_handles, handle_at
 from .template_fill import Placement
 
 PREVIEW = 1400  # the photos and the template are shown from copies this big
@@ -68,8 +72,11 @@ class Canvas(QWidget):
         self.setMouseTracking(True)
         self.setMinimumSize(300, 300)
         self.selected = 0
+        self.picked = -1  # the picture put on the card that's chosen (view.extras)
         self._press: tuple[int, QPointF, Placement | None] | None = None
         self._frame_press: tuple[QPointF, tuple[float, float]] | None = None
+        # a text's box or a picture being dragged: ("text"|"picture", n, handle ("" = move), start, its box, moved)
+        self._box_press: tuple[str, int, str, QPointF, tuple, bool] | None = None
 
     # ------------------------------------------------------------ where things are
     def template_size(self) -> tuple[int, int]:
@@ -133,11 +140,53 @@ class Canvas(QWidget):
         doc = text_document(step, step.size * self.screen_dpi() / 72, width)
         return QRectF(left, page.top() + y0 * page.height(), max(used, 8), max(doc.size().height(), 8))
 
+    def text_box_rect(self, n: int) -> QRectF:
+        """The chosen text's box: as wide as its step's box (where it wraps), as tall as its text."""
+        from .card_edit import text_document
+
+        page, step = self.page_rect(), self.view.steps[n]
+        x0, y0, x1, _y1 = step.box
+        width = (x1 - x0) * page.width()
+        doc = text_document(step, step.size * self.screen_dpi() / 72, width)
+        return QRectF(page.left() + x0 * page.width(), page.top() + y0 * page.height(), width,
+                      max(doc.size().height(), 8))
+
     def text_at(self, pos: QPointF) -> int:
-        if self.view.layers is None:
+        view = self.view
+        if view.layers is None:
             return -1
-        return next((n for n in range(len(self.view.areas)) if self.text_rect(n).adjusted(-4, -4, 4, 4).contains(pos)),
+        current = view.text_panel.current
+        if 0 <= current < len(view.steps) and self.text_box_rect(current).adjusted(-4, -4, 4, 4).contains(pos):
+            return current
+        return next((n for n in range(len(view.areas)) if self.text_rect(n).adjusted(-4, -4, 4, 4).contains(pos)),
                     -1)
+
+    def extra_rect(self, n: int) -> QRectF:
+        page = self.page_rect()
+        x0, y0, x1, y1 = self.view.extras[n].box
+        return QRectF(page.left() + x0 * page.width(), page.top() + y0 * page.height(), (x1 - x0) * page.width(),
+                      (y1 - y0) * page.height())
+
+    def extra_at(self, pos: QPointF) -> int:
+        """The top picture put on the card under pos, -1 = none."""
+        return next((n for n in reversed(range(len(self.view.extras))) if self.extra_rect(n).contains(pos)), -1)
+
+    def _grab_at(self, pos: QPointF) -> tuple[str, int, str] | None:
+        """What a press at pos takes hold of: the chosen picture's or text's handle, a picture, the chosen text."""
+        view = self.view
+        if 0 <= self.picked < len(view.extras):
+            corner = handle_at(self.extra_rect(self.picked), pos)
+            if corner:
+                return ("picture", self.picked, corner)
+        current = view.text_panel.current
+        if view.layers is not None and 0 <= current < len(view.steps):
+            side = handle_at(self.text_box_rect(current).adjusted(-4, -4, 4, 4), pos, sides=True)
+            if side:
+                return ("text", current, side)
+        n = self.extra_at(pos)
+        if n >= 0:
+            return ("picture", n, "")
+        return None
 
     def screen_dpi(self) -> float:
         """Screen px per inch of the card."""
@@ -163,7 +212,7 @@ class Canvas(QWidget):
         if view.pictures is not None:
             p.fillRect(page, QColor("white"))
             template_paint.paint(p, page, view.pictures, view.places, view.shown_photos(), view.steps, view.areas,
-                                 self.screen_dpi())
+                                 self.screen_dpi(), extras=view.shown_extras())
         else:  # its flat picture, until its layers are read
             p.drawImage(page, view.template_image)
             for n, place in enumerate(view.places):
@@ -173,6 +222,7 @@ class Canvas(QWidget):
                     x0, y0, x1, y1 = template_fill.crop_box((photo.width(), photo.height()), (r.width(), r.height()),
                                                             place)
                     p.drawImage(r, photo, QRectF(x0, y0, x1 - x0, y1 - y0))
+            template_paint.draw_pictures(p, page, view.shown_extras())
         self._paint_print(p, page)
         badge = QFont(self.font())
         badge.setBold(True)
@@ -196,15 +246,16 @@ class Canvas(QWidget):
             p.setPen(QColor("white"))
             p.setFont(badge)
             p.drawText(b, Qt.AlignmentFlag.AlignCenter, str(n + 1))
-        if view.layers is not None:  # the text areas: dashed, the one being changed orange
+        if view.layers is not None:  # the text areas: dashed; the one being changed orange, with its handles
             for n in range(len(view.areas)):
-                r = self.text_rect(n).adjusted(-4, -4, 4, 4)
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 if n == view.text_panel.current:
-                    p.setPen(QPen(ORANGE, 2))
-                else:
-                    p.setPen(QPen(QColor(128, 128, 128, 200), 1.2, Qt.PenStyle.DashLine))
-                p.drawRect(r)
+                    draw_handles(p, self.text_box_rect(n).adjusted(-4, -4, 4, 4), sides=True, colour=ORANGE.name())
+                    continue
+                p.setPen(QPen(QColor(128, 128, 128, 200), 1.2, Qt.PenStyle.DashLine))
+                p.drawRect(self.text_rect(n).adjusted(-4, -4, 4, 4))
+        if 0 <= self.picked < len(view.extras):
+            draw_handles(p, self.extra_rect(self.picked))
         if view.loading:
             p.setPen(QColor("#e6e7ea"))
             note = QRectF(page.left(), page.bottom() + 2, page.width(), 20)
@@ -245,12 +296,36 @@ class Canvas(QWidget):
 
     # ------------------------------------------------------------ the mouse
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        pos = event.position()
+        if event.button() == Qt.MouseButton.RightButton:
+            n = self.extra_at(pos)
+            if n >= 0:
+                self.picked = n
+                self.view.changed()
+                menu = QMenu(self)
+                menu.addAction("Remove picture", lambda: self.view.remove_picture(n))
+                menu.exec(event.globalPosition().toPoint())
+            return
         if event.button() != Qt.MouseButton.LeftButton:
             return
-        pos = event.position()
+        grab = self._grab_at(pos)
+        if grab is not None:
+            kind, n, handle = grab
+            if kind == "picture":
+                self.picked = n
+                box = self.view.extras[n].box
+            else:
+                box = self.view.steps[n].box
+            self._box_press = (kind, n, handle, pos, box, False)
+            self.view.changed()
+            return
+        if self.picked >= 0:
+            self.picked = -1
+            self.view.changed()
         t = self.text_at(pos)
         if t >= 0:
             self.view.text_panel.select(t, focus=True)
+            self._box_press = ("text", t, "", pos, self.view.steps[t].box, False)
             self.update()
             return
         n = self.spot_at(pos)
@@ -265,6 +340,9 @@ class Canvas(QWidget):
         self.update()
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._box_press is not None:
+            self._drag_box(event.position())
+            return
         if self._frame_press is not None:
             start, (ax, ay) = self._frame_press
             frame, page = self.frame_rect(), self.page_rect()
@@ -277,6 +355,10 @@ class Canvas(QWidget):
             return
         if self._press is None:
             pos = event.position()
+            grab = self._grab_at(pos)
+            if grab is not None:
+                self.setCursor(HANDLE_CURSORS.get(grab[2], Qt.CursorShape.SizeAllCursor))
+                return
             self.setCursor(Qt.CursorShape.IBeamCursor if self.text_at(pos) >= 0 else
                            Qt.CursorShape.OpenHandCursor if self.spot_at(pos) >= 0 else
                            Qt.CursorShape.SizeAllCursor if self.view.frame_movable() and
@@ -297,8 +379,41 @@ class Canvas(QWidget):
                        else Qt.CursorShape.DragMoveCursor)
         self.update()
 
+    def _drag_box(self, pos: QPointF) -> None:
+        """A text's box or a picture moved (or resized by its handle) as the mouse goes."""
+        kind, n, handle, start, box, moved = self._box_press  # type: ignore[misc]
+        if not moved and (pos - start).manhattanLength() < 3:
+            return  # (a click: a text stays exactly as the template drew it)
+        self._box_press = (kind, n, handle, start, box, True)
+        page = self.page_rect()
+        if page.width() <= 0 or page.height() <= 0:
+            return
+        dx, dy = (pos.x() - start.x()) / page.width(), (pos.y() - start.y()) / page.height()
+        view = self.view
+        if kind == "picture":
+            new = (card_edit.resize_box(box, handle, dx, dy, (page.width(), page.height())) if handle
+                   else card_edit.move_box(box, dx, dy))
+            view.extras[n] = replace(view.extras[n], box=new)
+        else:
+            x0, y0, x1, y1 = box
+            least = 24 / page.width()  # (never narrower than this on screen)
+            if "l" in handle:
+                x0 = min(x0 + dx, x1 - least)
+            elif "r" in handle:
+                x1 = max(x1 + dx, x0 + least)
+            else:
+                x0, y0, x1, y1 = card_edit.move_box(box, dx, dy)
+            view.steps[n] = replace(view.steps[n], box=(x0, y0, x1, y1))
+        self.update()
+
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         self.unsetCursor()
+        if self._box_press is not None:
+            kind, _n, _handle, _start, _box, moved = self._box_press
+            self._box_press = None
+            if moved:
+                self.view.changed()
+            return
         if self._frame_press is not None:
             self._frame_press = None
             return
@@ -323,24 +438,49 @@ class Canvas(QWidget):
         self.selected = n
         self.update()
 
-    # ------------------------------------------------------------ photos dropped from the strip
+    # ------------------------------------------------------------ photos dropped from the strip, pictures from Explorer
+    @staticmethod
+    def _files(event) -> list[str]:  # type: ignore[no-untyped-def]
+        data = event.mimeData()
+        if not data.hasUrls():
+            return []
+        return [u.toLocalFile() for u in data.urls() if u.isLocalFile() and card_edit.is_picture(u.toLocalFile())]
+
+    def _at(self, pos: QPointF) -> tuple[float, float]:
+        page = self.page_rect()
+        if page.width() <= 0:
+            return (0.5, 0.5)
+        return (min(max((pos.x() - page.left()) / page.width(), 0.0), 1.0),
+                min(max((pos.y() - page.top()) / page.height(), 0.0), 1.0))
+
     def dragEnterEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        if event.mimeData().hasFormat(MIME):
+        if event.mimeData().hasFormat(MIME) or self._files(event):
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        if event.mimeData().hasFormat(MIME) and self.spot_at(event.position()) >= 0:
+        if (event.mimeData().hasFormat(MIME) or self._files(event)) and self.page_rect().contains(event.position()):
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dropEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        n = self.spot_at(event.position())
-        if n < 0 or not event.mimeData().hasFormat(MIME):
+        """A photo from the strip: into the spot it's dropped on (elsewhere on the card: put on it as a picture);
+        pictures from Explorer: put on the card where they're dropped."""
+        pos = event.position()
+        if event.mimeData().hasFormat(MIME):
+            path = bytes(event.mimeData().data(MIME)).decode("utf-8")
+            n = self.spot_at(pos)
+            if n >= 0:
+                self.view.put(path, n)
+            else:
+                self.view.add_picture(path, self._at(pos))
+            event.acceptProposedAction()
             return
-        path = bytes(event.mimeData().data(MIME)).decode("utf-8")
-        self.view.put(path, n)
-        event.acceptProposedAction()
+        files = self._files(event)
+        for path in files:
+            self.view.add_picture(path, self._at(pos))
+        if files:
+            event.acceptProposedAction()
 
 
 class PhotoStrip(QListWidget):
@@ -485,6 +625,7 @@ class TextPanel(QFrame):
         self.current = -1
         self.select(0 if self.edits else -1)
         self.setVisible(bool(self.edits))
+        self.view.show_side()
 
     def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
         from PySide6.QtCore import QEvent
@@ -575,6 +716,65 @@ class TextPanel(QFrame):
         self.select(n)
 
 
+class PicturesBox(QFrame):
+    """"Pictures on this card" (the user's approved mock-up): each picture put on the card, ✕ to take it off."""
+
+    def __init__(self, view: FillView):
+        super().__init__(view)
+        self.view = view
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        title = QLabel("Pictures on this card")
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        self.rows = QVBoxLayout()
+        self.rows.setSpacing(2)
+        hint = QLabel("Drag to move · a corner to resize · Delete removes")
+        hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.addWidget(title)
+        layout.addLayout(self.rows)
+        layout.addWidget(hint)
+        self.setVisible(False)
+
+    def fill(self) -> None:
+        while self.rows.count():
+            item = self.rows.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        view = self.view
+        for n, step in enumerate(view.extras):
+            row = QFrame()
+            chosen = n == view.canvas.picked
+            row.setStyleSheet("QFrame { border: 2px solid #4c8dff; border-radius: 3px; }" if chosen else "")
+            line = QHBoxLayout(row)
+            line.setContentsMargins(4, 2, 2, 2)
+            thumb = QLabel()
+            image = view.extra_image(step.path)
+            if image is not None and not image.isNull():
+                thumb.setPixmap(QPixmap.fromImage(image).scaled(QSize(28, 28), Qt.AspectRatioMode.KeepAspectRatio,
+                                                                Qt.TransformationMode.SmoothTransformation))
+            thumb.setFixedSize(30, 30)
+            thumb.setStyleSheet("border: none;")
+            name = QLabel(os.path.basename(step.path))
+            name.setToolTip(step.path)
+            name.setStyleSheet("border: none;")
+            name.mousePressEvent = lambda _e, n=n: view.pick_picture(n)  # type: ignore[method-assign]
+            thumb.mousePressEvent = lambda _e, n=n: view.pick_picture(n)  # type: ignore[method-assign]
+            remove = QToolButton()
+            remove.setText("✕")
+            remove.setAutoRaise(True)
+            remove.setToolTip("Take this picture off the card")
+            remove.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            remove.clicked.connect(lambda _c=False, n=n: view.remove_picture(n))
+            line.addWidget(thumb)
+            line.addWidget(name, 1)
+            line.addWidget(remove)
+            self.rows.addWidget(row)
+        self.setVisible(bool(view.extras))
+
+
 class FillView(QWidget):
     finished = Signal(str)  # "save" | "cancel"
 
@@ -599,6 +799,8 @@ class FillView(QWidget):
         self.loading = False
         self.dpi = 300.0  # the template's pixels per inch (its pixels / the inches in its name)
         self.frame_at = (0.5, 0.5)  # Print size's frame, in the room left over
+        self.extras: list[PictureStep] = []  # pictures put on the card (boxes: fractions of the template)
+        self._extra_images: dict[str, QImage] = {}
 
         self.title = QLabel("")
         font = self.title.font()
@@ -608,6 +810,10 @@ class FillView(QWidget):
         self.swap_btn = QPushButton("⇄  Swap photos")
         self.swap_btn.setToolTip("Swap the selected spot's photo with the next spot's")
         self.swap_btn.clicked.connect(self.swap_selected)
+        self.add_btn = QPushButton("＋  Add picture…")
+        self.add_btn.setToolTip("Put a picture on the card: a QR code, a small image (or drag one onto the card "
+                                "from Explorer)")
+        self.add_btn.clicked.connect(self.choose_picture)
         self.open_btn = QPushButton("Open")  # "Open in PhotoCraft": Windows' program for it (open_with)
         self.open_btn.setToolTip("Open the template itself in its program")
         self.open_btn.clicked.connect(self.open_template)
@@ -618,11 +824,12 @@ class FillView(QWidget):
         more.addAction("Open with…", self.open_template_with)
         self.open_more.setMenu(more)
         self.open_more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        for b in (self.swap_btn, self.open_btn, self.open_more):
+        for b in (self.swap_btn, self.add_btn, self.open_btn, self.open_more):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
         top.addWidget(self.swap_btn)
+        top.addWidget(self.add_btn)
         top.addWidget(self.open_btn)
         top.addWidget(self.open_more)
         top.setSpacing(4)
@@ -660,16 +867,25 @@ class FillView(QWidget):
         self.canvas = Canvas(self)
         self.text_panel = TextPanel(self)
         self.text_panel.setVisible(False)
+        self.pictures_box = PicturesBox(self)
+        self.side = QWidget()
+        self.side.setFixedWidth(320)
+        side = QVBoxLayout(self.side)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.addWidget(self.text_panel, 1)
+        side.addWidget(self.pictures_box)
+        side.addStretch(0)
         middle = QHBoxLayout()
         middle.addWidget(self.canvas, 1)
-        middle.addWidget(self.text_panel)
+        middle.addWidget(self.side)
         self.choose = QLabel("Photos to choose from:")
         self.choose.setStyleSheet("color: palette(placeholder-text);")
         self.strip = PhotoStrip()
         self.strip.itemDoubleClicked.connect(
             lambda item: self.put(item.data(Qt.ItemDataRole.UserRole), self.canvas.selected))
         self.hint = QLabel("Drag inside a spot to move the photo · scroll to zoom it · drag a photo from below onto a "
-                           "spot, or onto another spot to swap · click text to change it")
+                           "spot, or onto another spot to swap · click text to change it, drag it to move it · "
+                           "drop pictures from Explorer onto the card")
         self.hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
 
         self.note = QLabel("")
@@ -711,6 +927,7 @@ class FillView(QWidget):
         self.template_image = to_qimage(layouts.template_image(template.path, PREVIEW) or
                                         template_fill.template_picture(template.path))
         self.layers, self.pictures, self.areas, self.steps = None, None, [], []
+        self.extras, self.canvas.picked = [], -1
         self.text_panel.fill()
         self.title.setText(template.name)
         self.open_btn.setText(open_label(template.path))
@@ -800,6 +1017,50 @@ class FillView(QWidget):
                 if image is not None and not image.isNull():
                     out[place.path] = image
         return out
+
+    # ------------------------------------------------------------ pictures put on the card
+    def extra_image(self, path: str) -> QImage | None:
+        return self._extra_images.get(path)
+
+    def shown_extras(self) -> list[tuple[PictureStep, QImage]]:
+        return [(step, self._extra_images[step.path]) for step in self.extras if step.path in self._extra_images]
+
+    def choose_picture(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        start = os.path.dirname(self.template.path) if self.template is not None else ""
+        path, _f = QFileDialog.getOpenFileName(self, "A picture to put on the card", start, card_edit.PICTURE_FILTER)
+        if path:
+            self.add_picture(path)
+
+    def add_picture(self, path: str, at: tuple[float, float] = (0.5, 0.5)) -> bool:
+        """A picture put on the card, centred at at (fractions of the card), chosen."""
+        w, h = self.canvas.template_size()
+        if not w or not h:
+            return False
+        try:
+            picture = card_edit.open_picture(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Add picture", f"Couldn't open {os.path.basename(path)}:\n{exc}")
+            return False
+        if path not in self._extra_images:
+            shown = picture.copy()
+            shown.thumbnail((PREVIEW, PREVIEW))
+            self._extra_images[path] = template_paint.to_qimage(shown)
+        self.extras.append(PictureStep(path, card_edit.place_picture((w, h), picture.size, at)))
+        self.canvas.picked = len(self.extras) - 1
+        self.changed()
+        return True
+
+    def remove_picture(self, n: int) -> None:
+        if 0 <= n < len(self.extras):
+            del self.extras[n]
+            self.canvas.picked = -1
+            self.changed()
+
+    def pick_picture(self, n: int) -> None:
+        self.canvas.picked = n
+        self.changed()
 
     # ------------------------------------------------------------ Print size
     def chosen_size(self) -> print_size.PrintSize:
@@ -911,7 +1172,13 @@ class FillView(QWidget):
 
     def changed(self) -> None:
         self._badges()
+        self.pictures_box.fill()
+        self.show_side()
         self.canvas.update()
+
+    def show_side(self) -> None:
+        """The right-hand column: shown while the card has text to change or pictures put on it."""
+        self.side.setVisible(bool(self.text_panel.edits) or bool(self.extras))
         empty = sum(1 for place in self.places if place is None)
         self.note.setText(self.save_note() + (f"  ·  {empty} spot{'' if empty == 1 else 's'} still empty" if empty
                                             else ""))
@@ -931,6 +1198,8 @@ class FillView(QWidget):
     def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         if isinstance(self.focusWidget(), QPlainTextEdit) and event.key() != Qt.Key.Key_Escape:
             super().keyPressEvent(event)
+        elif event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.canvas.picked >= 0:
+            self.remove_picture(self.canvas.picked)
         elif event.key() == Qt.Key.Key_Escape:
             self.finished.emit("cancel")
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -1058,6 +1327,7 @@ class FillMode:
         template = view.template
         spots, places = list(view.spots), [copy.copy(p) for p in view.places]
         layers, steps, areas, dpi = view.layers, list(view.steps), list(view.areas), view.dpi
+        extras = list(view.extras)
         size, border, box = view.chosen_size(), view.border.isChecked(), view.print_box()
         folder, taken, label, et = media.print_folder, self._card_date(), self._label(), self.photos.et
         if view.week.currentData():
@@ -1080,13 +1350,14 @@ class FillMode:
                 panel.refresh(force=True)
 
         self.photos.bg.run(lambda: make_card(template.path, spots, places, layers, steps, areas, dpi, size, border,
-                                             box, folder, taken, label, et), done)
+                                             box, folder, taken, label, et, extras), done)
 
 
 def make_card(path: str, spots, places, layers, steps, areas, dpi, size, border, box,  # type: ignore[no-untyped-def]
-              folder, taken, label, et) -> str:
-    """The card as a Print size print copy: drawn from the template's layers at the print's own pixels, cut to
-    Print size's frame, the white border added; saved by template_fill.write_card."""
+              folder, taken, label, et, extras=()) -> str:
+    """The card as a Print size print copy: drawn from the template's layers at the print's own pixels (the
+    pictures put on it at full size, on top), cut to Print size's frame, the white border added; saved by
+    template_fill.write_card."""
     if layers is None:  # (saved before its layers were read)
         layers = template_layers.read(path, spots)
         areas = template_paint.text_areas(layers, dpi)
@@ -1096,6 +1367,8 @@ def make_card(path: str, spots, places, layers, steps, areas, dpi, size, border,
     part_w, _part_h = size.photo_part(border)
     scale = part_w / max(1.0, box[2] - box[0])
     photos = {p.path: to_qimage(template_fill.open_photo(p.path)) for p in places if p is not None}
-    card = template_paint.to_pil(template_paint.render(layers, places, photos, steps, areas, dpi, scale))
+    on_top = [(step, template_paint.to_qimage(card_edit.open_picture(step.path))) for step in extras]
+    card = template_paint.to_pil(template_paint.render(layers, places, photos, steps, areas, dpi, scale,
+                                                       extras=on_top))
     out = print_size.make_print(card, tuple(v * scale for v in box), size, border)
     return template_fill.write_card(out, template_fill.card_name(path, taken, size.name), folder, taken, label, et)

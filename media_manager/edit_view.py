@@ -88,6 +88,31 @@ class CompareView(QWidget):
         self.setMinimumSize(360, 240)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCursor(Qt.CursorShape.SplitHCursor)
+        self.setAcceptDrops(True)  # pictures from Explorer: onto a card (card_tools' Picture)
+
+    def _dropped_pictures(self, event) -> list[str]:  # type: ignore[no-untyped-def]
+        from .card_edit import is_picture
+
+        if self.tools is None or not self.tools.allowed() or not event.mimeData().hasUrls():
+            return []
+        return [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile() and is_picture(u.toLocalFile())]
+
+    def dragEnterEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._dropped_pictures(event):
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._dropped_pictures(event):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        rect, pos = self.picture_rect(), event.position()
+        at = ((pos.x() - rect.left()) / rect.width(), (pos.y() - rect.top()) / rect.height()) \
+            if rect.width() > 0 else (0.5, 0.5)
+        at = (min(max(at[0], 0.0), 1.0), min(max(at[1], 0.0), 1.0))
+        for path in self._dropped_pictures(event):
+            self.tools.add_picture(path, at)  # type: ignore[union-attr]
+        event.acceptProposedAction()
 
     def set_after(self, image: QImage) -> None:
         self.after = image
@@ -349,7 +374,8 @@ class EditView(QWidget):
         from .card_tools import CardTools
 
         self.card = CardTools(self)
-        top.insertWidget(top.indexOf(self.crop_btn), self.card.fill_btn)
+        top.insertWidget(top.indexOf(self.crop_btn), self.card.picture_btn)
+        top.insertWidget(top.indexOf(self.card.picture_btn), self.card.fill_btn)
         top.insertWidget(top.indexOf(self.card.fill_btn), self.card.text_btn)
         self.crop_bar = QWidget()
         bar = QHBoxLayout(self.crop_bar)
@@ -428,6 +454,7 @@ class EditView(QWidget):
         layout.addWidget(self.print_bar)
         layout.addWidget(self.card.text_bar)
         layout.addWidget(self.card.fill_bar)
+        layout.addWidget(self.card.picture_bar)
         middle = QHBoxLayout()  # the card, and the photo beside it to take colours from (Photo…)
         middle.addWidget(self.pages, 1)
         middle.addWidget(self.card.photo)
@@ -615,7 +642,7 @@ class EditView(QWidget):
 
     def _render(self) -> None:
         shown = self.turn.image(apply(self.original, self.adjustments(), self._cache))
-        if self.card.steps:  # Text and Fill, at the preview's size
+        if self.card.steps:  # Text, Fill and Pictures, at the preview's size
             from .card_edit import apply_steps
 
             shown = apply_steps(shown, self.card.steps, self.card.dpi / 72 * shown.width / max(1, self.card.full_width))
@@ -818,11 +845,15 @@ class EditView(QWidget):
             if key == Qt.Key.Key_Escape:
                 self.card.set_picking(False) if self.card.picking_row is not None else self.card.close_tool()
                 return
-            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.card.tool == "fill":
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.card.tool in ("fill", "picture"):
                 self.card.close_tool()
                 return
-        elif not self.cropping and not mods and key in (Qt.Key.Key_T, Qt.Key.Key_F) and self.card.allowed():
-            self.card.open_tool("text" if key == Qt.Key.Key_T else "fill")
+            if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.card.tool == "picture":
+                self.card.remove_picture()
+                return
+        elif not self.cropping and not mods and key in (Qt.Key.Key_T, Qt.Key.Key_F, Qt.Key.Key_I) and \
+                self.card.allowed():
+            self.card.open_tool({Qt.Key.Key_T: "text", Qt.Key.Key_F: "fill"}.get(key, "picture"))
             return
         if self.cropping:
             if key == Qt.Key.Key_Escape:

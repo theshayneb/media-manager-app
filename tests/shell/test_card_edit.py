@@ -186,3 +186,88 @@ def test_photo_panel_shows_a_photos_colours(tmp_path):
     r, g, b = card_edit.hex_rgb(picked[0])
     assert r > 150 and g < 80  # the photo's main colour: the red
     assert not panel.show_photo(str(tmp_path / "missing.jpg"))
+
+
+def _drag(widget, start: QPointF, end: QPointF) -> None:
+    def send(kind, pos, buttons):
+        ev = QMouseEvent(kind, pos, widget.mapToGlobal(pos), Qt.MouseButton.LeftButton, buttons,
+                         Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(widget, ev)
+
+    send(QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton)
+    mid = QPointF((start.x() + end.x()) / 2, (start.y() + end.y()) / 2)
+    for pos in (mid, end):
+        send(QEvent.Type.MouseMove, pos, Qt.MouseButton.LeftButton)
+    send(QEvent.Type.MouseButtonRelease, end, Qt.MouseButton.NoButton)
+
+
+def test_picture_boxes_keep_their_shape():
+    box = card_edit.place_picture((300, 400), (100, 100), (0.5, 0.5))
+    assert abs((box[2] - box[0]) * 300 - 100) < 0.01 and abs((box[3] - box[1]) * 400 - 100) < 0.01  # 1/3 of 300
+    bigger = card_edit.resize_box(box, "br", 0.1, 0.0, (300, 400))
+    assert bigger[:2] == box[:2]  # the opposite corner stays
+    w, h = (bigger[2] - bigger[0]) * 300, (bigger[3] - bigger[1]) * 400
+    assert abs(w - 130) < 0.01 and abs(h - 130) < 0.01  # still square
+    smaller = card_edit.resize_box(box, "tl", 0.5, 0.5, (300, 400))
+    assert abs(smaller[2] - box[2]) < 1e-9 and (smaller[2] - smaller[0]) * 300 >= 12 - 1e-6
+    moved = card_edit.move_box(box, 2.0, -2.0)  # its middle stays on the card
+    assert (moved[0] + moved[2]) / 2 == 1.0 and (moved[1] + moved[3]) / 2 == 0.0
+
+
+def test_a_picture_is_put_on_a_card(tmp_path):
+    qr = tmp_path / "qr.png"
+    pic = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+    pic.paste((10, 10, 10, 255), (0, 0, 10, 20))  # left half black, right half see-through
+    pic.save(qr)
+    card = Image.new("RGB", (200, 100), (250, 240, 230))
+    out = card_edit.apply_steps(card, [card_edit.PictureStep(str(qr), (0.5, 0.0, 1.0, 1.0))], 1.0)
+    assert out.mode == "RGB" and out.size == (200, 100)
+    assert out.getpixel((110, 50)) == (10, 10, 10)        # the picture's black half
+    assert out.getpixel((190, 50)) == (250, 240, 230)     # its see-through half shows the card
+    assert out.getpixel((50, 50)) == (250, 240, 230)      # outside it
+
+
+def test_edit_view_puts_a_picture_on_a_card(tmp_path, monkeypatch):
+    _app()
+    from media_manager import photo_edit
+    from media_manager.edit_view import EditView
+
+    path = tmp_path / "Day 4.jpg"
+    _card().save(path, quality=95, dpi=(300, 300))
+    qr = tmp_path / "qr.png"
+    Image.new("RGB", (50, 50), (20, 160, 60)).save(qr)
+    view = EditView()
+    view.resize(900, 700)
+    view.load(str(path))
+    view.show()
+    QApplication.processEvents()
+    card = view.card
+    assert card.picture_btn.isEnabled()
+    assert card.add_picture(str(qr), (0.5, 0.5))
+    QApplication.processEvents()
+    assert card.tool == "picture" and card.chosen == 0 and card.picture_bar.isVisibleTo(view)
+    step = card.steps[0]
+    rect = view.view.picture_rect()
+    box = step.box
+    # Drag it to the right, then its bottom-right corner out: it moves, then grows square.
+    start = QPointF(rect.left() + rect.width() * (box[0] + box[2]) / 2,
+                    rect.top() + rect.height() * (box[1] + box[3]) / 2)
+    _drag(view.view, start, QPointF(start.x() + rect.width() * 0.1, start.y()))
+    assert abs(step.box[0] - (box[0] + 0.1)) < 0.01 and abs(step.box[1] - box[1]) < 0.01
+    moved = step.box
+    corner = QPointF(rect.left() + rect.width() * moved[2], rect.top() + rect.height() * moved[3])
+    _drag(view.view, corner, QPointF(corner.x() + 30, corner.y() + 30))
+    w, h = (step.box[2] - step.box[0]) * rect.width(), (step.box[3] - step.box[1]) * rect.height()
+    assert abs(w - h) < 1.5 and w > (moved[2] - moved[0]) * rect.width() + 20
+    assert step.box[:2] == moved[:2]
+    assert view.changed()
+    out = photo_edit.save_edit(str(path), view.adjustments(), steps=card.all_steps(), dpi=card.dpi)
+    with Image.open(out) as im:
+        x0, y0, x1, y1 = step.box
+        cx, cy = (x0 + x1) / 2 * im.width, (y0 + y1) / 2 * im.height
+        r, g, b = im.convert("RGB").getpixel((int(cx), int(cy)))
+        assert g > 130 and r < 60  # the green picture on the saved copy
+    # Delete takes the chosen one off.
+    card.remove_picture()
+    assert card.steps == [] and card.chosen == -1
+    view.close()

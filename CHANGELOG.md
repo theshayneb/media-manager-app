@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.59
+
+- Fill window: a template's text box can be moved (drag the text) and made wider or narrower (drag its side
+  handles; the text re-wraps). "Back to the template's text" puts it back where it was.
+- Fill window: put other pictures on a card (a QR code, a small image) with ＋ Add picture…, or drag them onto the
+  card from Explorer (or a photo from the strip onto the card outside the spots). They go on top of everything:
+  drag to move, drag a corner to resize (proportions kept), Delete or right-click › Remove picture to take one off.
+  "Pictures on this card" lists them, with ✕. The saved card has them; the template isn't changed.
+- Edit: a Picture tool (I) for JPG/PNG cards does the same: Add picture…, or drop pictures from Explorer onto the
+  card; drag to move, a corner to resize, Delete removes. Saved as the "- journaled" copy, like Text and Fill.
+
 ## 0.7.58
 
 - Photo Templates: a template that comes as both a PSD and a PNG (or JPG) with the same name is listed once, as the

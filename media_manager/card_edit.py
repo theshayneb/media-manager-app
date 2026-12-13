@@ -10,6 +10,8 @@ sliders: a colour picked is the colour that comes out.
   amount, so the card's texture (paper grain, shading) stays.
 - Text: in a box (wrapped to its width), any installed font, size in points (at the card's DPI), bold, italic,
   colour, alignment, line spacing; colour emoji come from the system's emoji font.
+- Picture: another picture (a QR code, a small image) put on the card in a box, its proportions kept (also used on
+  a Photo Template in the Fill window).
 The saved card is a copy ("<name> - journaled.jpg"): the blank card stays (the user's choice).
 """
 
@@ -56,7 +58,16 @@ class TextStep:
     kind: str = field(default="text", init=False)
 
 
-Step = FillStep | TextStep
+@dataclass
+class PictureStep:
+    path: str
+    box: tuple[float, float, float, float]  # left, top, right, bottom: fractions of the picture (may hang off it)
+    kind: str = field(default="picture", init=False)
+
+
+Step = FillStep | TextStep | PictureStep
+PICTURE_FILTER = "Pictures (*.png *.jpg *.jpeg *.heic *.heif *.webp *.gif *.bmp *.tif *.tiff)"
+PICTURE_EXTS = {".png", ".jpg", ".jpeg", ".heic", ".heif", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
 
 
 def can_card_edit(path: str) -> bool:
@@ -244,4 +255,95 @@ def apply_steps(image: Image.Image, steps: list, px_per_pt: float) -> Image.Imag
             image = do_fill(image, step)
         elif isinstance(step, TextStep) and step.text.strip():
             image = draw_text(image, step, px_per_pt)
+        elif isinstance(step, PictureStep):
+            image = draw_picture(image, step)
     return image
+
+
+# ------------------------------------------------------------------ pictures put on a card
+_opened: dict[tuple[str, float], Image.Image] = {}
+
+
+def is_picture(path: str) -> bool:
+    return os.path.splitext(path)[1].lower() in PICTURE_EXTS
+
+
+def open_picture(path: str) -> Image.Image:
+    """A picture to put on a card: upright, RGBA (a PNG's transparency kept); the last few kept open."""
+    try:
+        key = (path, os.path.getmtime(path))
+    except OSError:
+        key = (path, 0.0)
+    if key not in _opened:
+        try:
+            with Image.open(path) as im:
+                from PIL import ImageOps
+
+                im.seek(0)
+                picture = ImageOps.exif_transpose(im).convert("RGBA")
+        except OSError:  # (HEIC and the like: Photo Manager's opener)
+            from photo_manager.core.thumbs import open_image
+
+            picture = open_image(path).convert("RGBA")
+        while len(_opened) >= 6:
+            _opened.pop(next(iter(_opened)))
+        _opened[key] = picture
+    return _opened[key]
+
+
+def place_picture(card: tuple[float, float], picture: tuple[int, int], at: tuple[float, float] = (0.5, 0.5),
+                  share: float = 1 / 3) -> tuple[float, float, float, float]:
+    """A new picture's box: its longer side share of the card's shorter side, centred at at (fractions), kept on
+    the card."""
+    cw, ch = card
+    pw, ph = max(1, picture[0]), max(1, picture[1])
+    scale = min(cw, ch) * share / max(pw, ph)
+    w, h = min(1.0, pw * scale / cw), min(1.0, ph * scale / ch)
+    x0 = min(max(at[0] - w / 2, 0.0), 1 - w)
+    y0 = min(max(at[1] - h / 2, 0.0), 1 - h)
+    return (x0, y0, x0 + w, y0 + h)
+
+
+def move_box(box: tuple[float, float, float, float], dx: float, dy: float) -> tuple[float, float, float, float]:
+    """A picture moved by dx, dy (fractions); its middle stays on the card (it may hang off an edge)."""
+    x0, y0, x1, y1 = box
+    cx = min(max((x0 + x1) / 2 + dx, 0.0), 1.0)
+    cy = min(max((y0 + y1) / 2 + dy, 0.0), 1.0)
+    hw, hh = (x1 - x0) / 2, (y1 - y0) / 2
+    return (cx - hw, cy - hh, cx + hw, cy + hh)
+
+
+def resize_box(box: tuple[float, float, float, float], corner: str, dx: float, dy: float, card: tuple[float, float],
+               least: float = 12) -> tuple[float, float, float, float]:
+    """A picture's corner ("tl", "tr", "bl", "br") dragged by dx, dy (fractions): its proportions kept, the
+    opposite corner staying put; never under least px (card = the card's size in px)."""
+    cw, ch = card
+    x0, y0, x1, y1 = box
+    w, h = (x1 - x0) * cw, (y1 - y0) * ch
+    sx = 1 if "r" in corner else -1
+    sy = 1 if "b" in corner else -1
+    scale = max((w + sx * dx * cw) / max(w, 1e-9), (h + sy * dy * ch) / max(h, 1e-9))
+    scale = max(scale, least / max(min(w, h), 1e-9))
+    nw, nh = w * scale / cw, h * scale / ch
+    left = x0 if sx > 0 else x1 - nw
+    top = y0 if sy > 0 else y1 - nh
+    return (left, top, left + nw, top + nh)
+
+
+def draw_picture(image: Image.Image, step: PictureStep) -> Image.Image:
+    """The picture drawn in its box (stretched to it: its box keeps its proportions), on top."""
+    try:
+        picture = open_picture(step.path)
+    except (OSError, ValueError):
+        return image
+    w, h = image.size
+    x0, y0, x1, y1 = step.box
+    left, top = round(x0 * w), round(y0 * h)
+    pw, ph = max(1, round((x1 - x0) * w)), max(1, round((y1 - y0) * h))
+    piece = picture.resize((pw, ph), Image.Resampling.LANCZOS)
+    mode = image.mode
+    out = image.convert("RGBA")
+    layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
+    layer.paste(piece, (left, top))
+    out = Image.alpha_composite(out, layer)
+    return out if mode == "RGBA" else out.convert(mode if mode in ("RGB", "L") else "RGB")

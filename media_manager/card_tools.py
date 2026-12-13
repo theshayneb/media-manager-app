@@ -6,7 +6,9 @@ until changed (media settings card_text). Fill: Flat fill or Recolour (the colou
 picked; the texture stays), Tolerance, All matching, Undo (Ctrl+Z); its own colour and settings (card_fill).
 Colours: the swatch (Windows' colour picker), the eyedropper (the card, or the photo beside it), recent colours
 (card_recent), and Photo…: a photo shown beside the card, with its main colours as swatches (kept while going from
-card to card). The steps themselves are card_edit's; Save makes a copy (photo_edit.save_edit)."""
+card to card). Picture: put another picture on the card (Picture…, or dropped from Explorer): drag to move, a corner
+to resize (its proportions kept), Delete removes it. The steps themselves are card_edit's; Save makes a copy
+(photo_edit.save_edit)."""
 
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import card_edit, icons
-from .card_edit import FillStep, TextStep
+from .card_edit import FillStep, PictureStep, TextStep
 
 TEXT_DEFAULTS = {"family": "Segoe UI", "size": 24, "bold": False, "italic": False, "colour": "#3a2a20",
                  "align": "left", "spacing": 1.15}
@@ -43,6 +45,40 @@ RECENT = 8
 SPACINGS = ["0.8", "1.0", "1.15", "1.5", "2.0"]
 CHECKED = "QToolButton:checked, QPushButton:checked { background: #3b6fc4; color: white; }"
 EDGE = 7  # the typing box's frame: this wide, its handles drawn on it
+HANDLE = 9  # a picture's (or a template text's) handles: this big, grabbed this near
+
+
+def draw_handles(p: QPainter, r: QRectF, sides: bool = False, colour: str = "#4c8dff") -> None:
+    """A dashed frame with square handles at its corners (and, with sides, the middle of its left and right)."""
+    p.save()
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(QColor(colour), 1.5, Qt.PenStyle.DashLine))
+    p.drawRect(r)
+    p.setPen(QPen(QColor(colour), 1.5))
+    p.setBrush(QColor("white"))
+    points = [r.topLeft(), r.topRight(), r.bottomLeft(), r.bottomRight()]
+    if sides:
+        points += [QPointF(r.left(), r.center().y()), QPointF(r.right(), r.center().y())]
+    for pt in points:
+        p.drawRect(QRectF(pt.x() - HANDLE / 2, pt.y() - HANDLE / 2, HANDLE, HANDLE))
+    p.restore()
+
+
+def handle_at(r: QRectF, pos: QPointF, sides: bool = False) -> str:
+    """The handle under pos: "tl", "tr", "bl", "br" (or, with sides, "l", "r"); "" = none."""
+    near = HANDLE
+    corners = {"tl": r.topLeft(), "tr": r.topRight(), "bl": r.bottomLeft(), "br": r.bottomRight()}
+    if sides:
+        corners |= {"l": QPointF(r.left(), r.center().y()), "r": QPointF(r.right(), r.center().y())}
+    for name, pt in corners.items():
+        if abs(pos.x() - pt.x()) <= near and abs(pos.y() - pt.y()) <= near:
+            return name
+    return ""
+
+
+HANDLE_CURSORS = {"tl": Qt.CursorShape.SizeFDiagCursor, "br": Qt.CursorShape.SizeFDiagCursor,
+                  "tr": Qt.CursorShape.SizeBDiagCursor, "bl": Qt.CursorShape.SizeBDiagCursor,
+                  "l": Qt.CursorShape.SizeHorCursor, "r": Qt.CursorShape.SizeHorCursor}
 
 
 def _swatch(colour: str, size: int, tip: str = "") -> QToolButton:
@@ -340,13 +376,18 @@ class CardTools:
         self._opened_at = 0            # how many steps there were when the tool was opened (Cancel goes back)
         self.dpi = card_edit.DEFAULT_DPI
         self.full_width = 1            # the card's full width as shown (turned), for point sizes on screen
+        self.chosen = -1               # Picture: the picture chosen (its place in steps)
+        self._grab: tuple[str, QPointF, tuple] | None = None  # Picture: the handle ("" = move), start, its box
 
         self.text_btn = QPushButton("T  Text")
         self.text_btn.setToolTip("Type onto the card (T)")
         self.fill_btn = QPushButton("Fill")
         self.fill_btn.setToolTip("Fill or recolour part of the card (F)")
         icons.put(self.fill_btn, "fill")
-        for b, name in ((self.text_btn, "text"), (self.fill_btn, "fill")):
+        self.picture_btn = QPushButton("Picture")
+        self.picture_btn.setToolTip("Put a picture on the card: a QR code, a small image (I)")
+        icons.put(self.picture_btn, "image")
+        for b, name in ((self.text_btn, "text"), (self.fill_btn, "fill"), (self.picture_btn, "picture")):
             b.setCheckable(True)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setStyleSheet(CHECKED)
@@ -479,6 +520,34 @@ class CardTools:
         fv.addLayout(f2)
         self.fill_bar.setVisible(False)
 
+        # -- Picture's bar
+        self.picture_bar = QWidget()
+        pv = QHBoxLayout(self.picture_bar)
+        pv.setContentsMargins(0, 0, 0, 0)
+        add = QPushButton("Add picture…")
+        add.setToolTip("Choose a picture to put on the card (or drag one here from Explorer)")
+        add.clicked.connect(self.choose_picture)
+        self.remove_btn = QPushButton("Remove (Delete)")
+        self.remove_btn.setToolTip("Take the chosen picture off the card")
+        self.remove_btn.clicked.connect(self.remove_picture)
+        hint = QLabel("Drag a picture to move it · drag a corner to resize it · drag pictures here from Explorer")
+        hint.setStyleSheet("color: #9aa0a8;")
+        done_pic = QPushButton("Done (Enter)")
+        done_pic.clicked.connect(self.close_tool)
+        cancel_pic = QPushButton("Cancel")
+        cancel_pic.setToolTip("Take back what was done since Picture was opened")
+        cancel_pic.clicked.connect(self.cancel_tool)
+        pv.addWidget(add)
+        pv.addWidget(self.remove_btn)
+        pv.addSpacing(10)
+        pv.addWidget(hint)
+        pv.addStretch(1)
+        for b in (add, self.remove_btn, done_pic, cancel_pic):
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        pv.addWidget(done_pic)
+        pv.addWidget(cancel_pic)
+        self.picture_bar.setVisible(False)
+
         self.photo = PhotoPanel()
         self.photo.closed.connect(lambda: self.photo.setVisible(False))
         self.photo.picked.connect(self._photo_colour)
@@ -585,7 +654,7 @@ class CardTools:
 
     def enable(self) -> None:
         ok = self.allowed()
-        for b in (self.text_btn, self.fill_btn):
+        for b in (self.text_btn, self.fill_btn, self.picture_btn):
             b.setEnabled(ok)
             b.setToolTip(b.toolTip().split("\n")[0] + ("" if ok else "\n(for JPG and PNG cards)"))
         if not ok and self.tool:
@@ -593,8 +662,8 @@ class CardTools:
 
     def open_tool(self, name: str) -> None:
         if not self.allowed():
-            self.text_btn.setChecked(False)
-            self.fill_btn.setChecked(False)
+            for b in (self.text_btn, self.fill_btn, self.picture_btn):
+                b.setChecked(False)
             return
         if self.tool and self.tool != name:
             self.close_tool()
@@ -605,26 +674,37 @@ class CardTools:
         self._opened_at = len(self.steps)
         self.text_btn.setChecked(name == "text")
         self.fill_btn.setChecked(name == "fill")
+        self.picture_btn.setChecked(name == "picture")
         self.text_bar.setVisible(name == "text")
         self.fill_bar.setVisible(name == "fill")
+        self.picture_bar.setVisible(name == "picture")
         view.view.split = 0.0  # all of it as it'll be
         self._cursor()
         view.view.update()
+        if name == "picture":
+            pictures = [i for i, s in enumerate(self.steps) if isinstance(s, PictureStep)]
+            self.chosen = pictures[-1] if pictures else -1
+            self._picture_buttons()
+            if not pictures:
+                self.choose_picture()
 
     def close_tool(self) -> None:
         if self.tool == "text":
             self.add_text()
         self.tool = ""
+        self.chosen, self._grab = -1, None
         self.set_picking(False)
-        self.text_btn.setChecked(False)
-        self.fill_btn.setChecked(False)
+        for b in (self.text_btn, self.fill_btn, self.picture_btn):
+            b.setChecked(False)
         self.text_bar.setVisible(False)
         self.fill_bar.setVisible(False)
+        self.picture_bar.setVisible(False)
         self._cursor()
+        self.view.view.update()
         self.view.setFocus()
 
     def cancel_tool(self) -> None:
-        """Fill's Cancel: what was done since it was opened is taken back."""
+        """Fill's (and Picture's) Cancel: what was done since it was opened is taken back."""
         if self.tool == "text":
             self.cancel_text()
         del self.steps[self._opened_at:]
@@ -687,6 +767,9 @@ class CardTools:
             return True
         if at is None:
             return True
+        if self.tool == "picture":
+            self._picture_press(event.position())
+            return True
         if self.tool == "fill":
             self.steps.append(FillStep(at[0], at[1], self._colours["fill"], self.tolerance.value(), self.mode(),
                                        self.everywhere.isChecked()))
@@ -704,6 +787,9 @@ class CardTools:
         return False
 
     def move(self, event) -> bool:  # type: ignore[no-untyped-def]
+        if self.tool == "picture":
+            self._picture_move(event.position())
+            return True
         if self._band is None:
             return self.active()
         self._band = (self._band[0], event.position())
@@ -711,6 +797,9 @@ class CardTools:
         return True
 
     def release(self, event) -> bool:  # type: ignore[no-untyped-def]
+        if self.tool == "picture":
+            self._grab = None
+            return True
         if self._band is None:
             return self.active()
         start, end = self._band
@@ -735,6 +824,8 @@ class CardTools:
             p.drawRect(QRectF(*self._band).normalized())
         if self.editing is not None:
             self.box.place()
+        if self.tool == "picture" and 0 <= self.chosen < len(self.steps):
+            draw_handles(p, self._picture_rect(self.steps[self.chosen]))
 
     def _text_at(self, fx: float, fy: float) -> int:
         for i in range(len(self.steps) - 1, -1, -1):
@@ -742,6 +833,101 @@ class CardTools:
             if isinstance(s, TextStep) and s.box[0] <= fx <= s.box[2] and s.box[1] <= fy <= s.box[3]:
                 return i
         return -1
+
+    # ---------------------------------------------------------------- pictures
+    def _picture_rect(self, step: PictureStep) -> QRectF:
+        rect = self.view.view.picture_rect()
+        x0, y0, x1, y1 = step.box
+        return QRectF(rect.left() + x0 * rect.width(), rect.top() + y0 * rect.height(),
+                      (x1 - x0) * rect.width(), (y1 - y0) * rect.height())
+
+    def _picture_at(self, pos: QPointF) -> int:
+        """The top picture under pos (its place in steps), -1 = none."""
+        for i in range(len(self.steps) - 1, -1, -1):
+            s = self.steps[i]
+            if isinstance(s, PictureStep) and self._picture_rect(s).contains(pos):
+                return i
+        return -1
+
+    def _picture_buttons(self) -> None:
+        self.remove_btn.setEnabled(0 <= self.chosen < len(self.steps))
+
+    def _picture_press(self, pos: QPointF) -> None:
+        if 0 <= self.chosen < len(self.steps):
+            corner = handle_at(self._picture_rect(self.steps[self.chosen]), pos)
+            if corner:
+                self._grab = (corner, pos, self.steps[self.chosen].box)
+                return
+        self.chosen = self._picture_at(pos)
+        self._grab = ("", pos, self.steps[self.chosen].box) if self.chosen >= 0 else None
+        self._picture_buttons()
+        self.view.view.update()
+
+    def _picture_move(self, pos: QPointF) -> None:
+        v = self.view.view
+        if self._grab is None or not 0 <= self.chosen < len(self.steps):
+            at = -1 if self.chosen < 0 else self.chosen
+            corner = handle_at(self._picture_rect(self.steps[at]), pos) if at >= 0 else ""
+            v.setCursor(HANDLE_CURSORS[corner] if corner else
+                        Qt.CursorShape.SizeAllCursor if self._picture_at(pos) >= 0 else Qt.CursorShape.ArrowCursor)
+            return
+        corner, start, box = self._grab
+        rect = v.picture_rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        dx, dy = (pos.x() - start.x()) / rect.width(), (pos.y() - start.y()) / rect.height()
+        step = self.steps[self.chosen]
+        step.box = (card_edit.resize_box(box, corner, dx, dy, (rect.width(), rect.height())) if corner
+                    else card_edit.move_box(box, dx, dy))
+        self._changed()
+
+    def choose_picture(self) -> None:
+        start = os.path.dirname(self.view.path)
+        path, _f = QFileDialog.getOpenFileName(self.view, "A picture to put on the card", start,
+                                               card_edit.PICTURE_FILTER)
+        if path:
+            self.add_picture(path)
+
+    def add_picture(self, path: str, at: tuple[float, float] = (0.5, 0.5)) -> bool:
+        """A picture onto the card at at (fractions), chosen, with the Picture tool open."""
+        if not self.allowed():
+            return False
+        try:
+            picture = card_edit.open_picture(path)
+        except (OSError, ValueError):
+            return False
+        if self.tool != "picture":  # (the tool opened without asking for a file again)
+            if self.tool:
+                self.close_tool()
+            if self.view.cropping:
+                self.view.cancel_crop()
+            self._opened_at = len(self.steps)
+        rect = self.view.view.picture_rect()
+        card = (rect.width(), rect.height()) if rect.width() > 0 else (1.0, 1.0)
+        self.steps.append(PictureStep(path, card_edit.place_picture(card, picture.size, at)))
+        self.chosen = len(self.steps) - 1
+        self._show_picture_tool()
+        self._changed()
+        return True
+
+    def _show_picture_tool(self) -> None:
+        self.tool = "picture"
+        for b, name in ((self.text_btn, "text"), (self.fill_btn, "fill"), (self.picture_btn, "picture")):
+            b.setChecked(name == "picture")
+        self.text_bar.setVisible(False)
+        self.fill_bar.setVisible(False)
+        self.picture_bar.setVisible(True)
+        self.view.view.split = 0.0
+        self._picture_buttons()
+        self._cursor()
+        self.view.view.update()
+
+    def remove_picture(self) -> None:
+        if 0 <= self.chosen < len(self.steps) and isinstance(self.steps[self.chosen], PictureStep):
+            del self.steps[self.chosen]
+            self.chosen = -1
+            self._picture_buttons()
+            self._changed()
 
     # ---------------------------------------------------------------- typing
     def screen_pixels(self, step: TextStep) -> float:
@@ -809,6 +995,7 @@ class CardTools:
             return
         if self.steps:
             self.steps.pop()
+            self.chosen = -1
             self._changed()
 
     # ---------------------------------------------------------------- the card
@@ -817,6 +1004,7 @@ class CardTools:
         self.editing, self._edit_at = None, -1
         self.box.hide()
         self.steps = []
+        self.chosen, self._grab = -1, None
         self.dpi = card_edit.card_dpi(path)
         self.full_width = full_width
         self.enable()

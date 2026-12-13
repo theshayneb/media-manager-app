@@ -10,7 +10,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QPainter
 
 from . import template_fill
-from .card_edit import TextStep, text_document
+from .card_edit import PictureStep, TextStep, text_document
 from .template_fill import Placement
 from .template_layers import Layers, TextInfo
 
@@ -131,9 +131,9 @@ def _alpha(mask):  # type: ignore[no-untyped-def]
 
 def paint(p: QPainter, page: QRectF, pictures: Pictures, places: list[Placement | None],
           photos: dict[str, QImage], steps: list[TextStep], areas: list[TextArea], dpi: float,
-          show_text: bool = True) -> None:
+          show_text: bool = True, extras: list[tuple[PictureStep, QImage]] = ()) -> None:  # type: ignore[assignment]
     """The card in page (the template's whole picture fitted there): its pieces bottom to top, each photo cut to
-    its spot's shape, each text as the template had it or as changed."""
+    its spot's shape, each text as the template had it or as changed; the pictures put on it (extras) on top."""
     layers = pictures.layers
     w, h = layers.size
     sx, sy = page.width() / w, page.height() / h
@@ -183,6 +183,21 @@ def paint(p: QPainter, page: QRectF, pictures: Pictures, places: list[Placement 
                             original)
             elif step.text.strip():
                 draw_step(p, page, step, dpi)
+    draw_pictures(p, page, extras)
+    p.restore()
+
+
+def draw_pictures(p: QPainter, page: QRectF, extras) -> None:  # type: ignore[no-untyped-def]
+    """Pictures put on the card (a QR code, a small image), each in its box (fractions of the card), on top."""
+    p.save()
+    p.setClipRect(page)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    for step, image in extras:
+        if image is None or image.isNull():
+            continue
+        x0, y0, x1, y1 = step.box
+        p.drawImage(QRectF(page.left() + x0 * page.width(), page.top() + y0 * page.height(),
+                           (x1 - x0) * page.width(), (y1 - y0) * page.height()), image)
     p.restore()
 
 
@@ -199,13 +214,15 @@ def draw_step(p: QPainter, page: QRectF, step: TextStep, dpi: float) -> None:
 
 
 def render(layers: Layers, places: list[Placement | None], photos: dict[str, QImage], steps: list[TextStep],
-           areas: list[TextArea], dpi: float, scale: float = 1.0) -> QImage:
-    """The whole card at scale × the template's own pixels, on white (the photos and text drawn at that size)."""
+           areas: list[TextArea], dpi: float, scale: float = 1.0,
+           extras: list[tuple[PictureStep, QImage]] = ()) -> QImage:  # type: ignore[assignment]
+    """The whole card at scale × the template's own pixels, on white (the photos, text and pictures put on it
+    drawn at that size)."""
     w, h = round(layers.size[0] * scale), round(layers.size[1] * scale)
     out = QImage(w, h, QImage.Format.Format_ARGB32)
     out.fill(QColor("white"))
     p = QPainter(out)
-    paint(p, QRectF(0, 0, w, h), Pictures(layers, scale), places, photos, steps, areas, dpi * scale)
+    paint(p, QRectF(0, 0, w, h), Pictures(layers, scale), places, photos, steps, areas, dpi * scale, extras=extras)
     p.end()
     return out
 

@@ -178,3 +178,87 @@ def test_text_panel_changes_a_templates_text(tmp_path, monkeypatch):
     panel.reset()
     assert view.steps[0] == view.areas[0].step and panel.edits[0].toPlainText() == "hello"
     view.close()
+
+
+def test_fill_view_moves_text_and_puts_pictures_on_the_card(tmp_path, monkeypatch):
+    QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    from media_manager import layouts
+    from media_manager.template_fill_window import FillView, make_card
+
+    def drag(widget, start, end):
+        for kind, pos, buttons in ((QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton),
+                                   (QEvent.Type.MouseMove, end, Qt.MouseButton.LeftButton),
+                                   (QEvent.Type.MouseButtonRelease, end, Qt.MouseButton.NoButton)):
+            QApplication.sendEvent(widget, QMouseEvent(kind, pos, widget.mapToGlobal(pos), Qt.MouseButton.LeftButton,
+                                                       buttons, Qt.KeyboardModifier.NoModifier))
+
+    monkeypatch.setattr(template_layers, "cache_root", lambda: tmp_path / "cache")
+    path = _psd(tmp_path / "3x4 - Round.psd")
+    photo = tmp_path / "p.jpg"
+    Image.new("RGB", (600, 400), (30, 80, 200)).save(photo)
+    qr = tmp_path / "qr.png"
+    Image.new("RGB", (40, 40), (20, 160, 60)).save(qr)
+    template = layouts.Template("3x4 - Round", path, "3x4", layouts.psd_spots(path))
+    view = FillView()
+    view.resize(1100, 800)
+    view.show()
+    view.load(template, [str(photo)], [])
+    assert _wait(lambda: view.layers is not None and view.photo_image(str(photo)) is not None)
+    canvas = view.canvas
+
+    # A picture: put on the card (top left), chosen, listed; dragged, a corner pulled out (square kept).
+    assert view.add_picture(str(qr), (0.2, 0.15))
+    assert canvas.picked == 0 and view.pictures_box.isVisibleTo(view) and view.side.isVisibleTo(view)
+    r = canvas.extra_rect(0)
+    before = view.extras[0].box
+    drag(canvas, r.center(), r.center() + QPointF(20, 10))
+    after = view.extras[0].box
+    page = canvas.page_rect()
+    assert abs((after[0] - before[0]) * page.width() - 20) < 1 and abs((after[1] - before[1]) * page.height() - 10) < 1
+    r = canvas.extra_rect(0)
+    drag(canvas, r.bottomRight(), r.bottomRight() + QPointF(30, 0))
+    r2 = canvas.extra_rect(0)
+    assert abs(r2.width() - r2.height()) < 1.5 and r2.width() > r.width() + 20 and r2.topLeft() == r.topLeft()
+
+    # A (pretend) live text: dragged by its middle it moves; its right handle makes it narrower.
+    layers = view.layers
+    Image.new("RGBA", (60, 20), (40, 40, 40, 255)).save(f"{layers.folder}/text0.png")
+    layers.texts = [template_layers.TextInfo("hello there", "NoSuchFont-Regular", 20.0, "#282828", "left", 0, False,
+                                             0.0, point=False, box=(20, 300, 280, 360), shown=(20, 300, 140, 320))]
+    layers.pieces = [*layers.pieces, ("text", 0)]
+    view.pictures = template_paint.Pictures(layers)
+    view.areas = template_paint.text_areas(layers, view.dpi)
+    view.steps = [a.step for a in view.areas]
+    view.text_panel.fill()
+    view.changed()
+    QApplication.processEvents()
+    box = view.steps[0].box
+    middle = canvas.text_rect(0).center()
+    drag(canvas, middle, middle + QPointF(0, -30))
+    moved = view.steps[0].box
+    assert abs((box[1] - moved[1]) * page.height() - 30) < 1 and abs(moved[0] - box[0]) < 1e-6
+    assert view.text_panel.current == 0 and view.steps[0] != view.areas[0].step
+    edge = canvas.text_box_rect(0).adjusted(-4, -4, 4, 4)
+    drag(canvas, QPointF(edge.right(), edge.center().y()), QPointF(edge.right() - 50, edge.center().y()))
+    assert abs((moved[2] - view.steps[0].box[2]) * page.width() - 50) < 1 and view.steps[0].box[0] == moved[0]
+    view.text_panel.reset()
+    assert view.steps[0].box == box  # back where the template had it
+    assert view.grab() is not None
+
+    # Saved: the picture on top of the card at its place.
+    step = view.extras[0]
+    dest = make_card(path, view.spots, view.places, view.layers, view.steps, view.areas, view.dpi,
+                     view.chosen_size(), False, view.print_box(), str(tmp_path / "PL"), datetime(2026, 12, 6, 9), "",
+                     None, list(view.extras))
+    with Image.open(dest) as im:
+        x0, y0, x1, y1 = step.box
+        r, g, b = im.convert("RGB").getpixel((int((x0 + x1) / 2 * im.width), int((y0 + y1) / 2 * im.height)))
+        assert g > 130 and r < 60
+    # Taken off again: Delete.
+    canvas.setFocus()
+    view.remove_picture(0)
+    assert view.extras == [] and canvas.picked == -1 and not view.pictures_box.isVisibleTo(view)
+    view.close()

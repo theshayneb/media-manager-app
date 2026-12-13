@@ -128,10 +128,17 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `make_card` renders at the print's pixels, `print_size.make_print`, `template_fill.write_card`
   ("<size> - <template> - MM-DD-YYYY.jpg"; `card_of` ignores the size). `print_size.week_choices`/`week_range` shared
   with Edit. TextStep gained tracking/caps/leading.
+  Since 0.7.59 (approved mock-up): a text's box moves (drag) and its width changes (side handles; Canvas.text_box_rect,
+  _drag_box); pictures put on the card = FillView.extras (card_edit.PictureStep, boxes as fractions of the template;
+  ＋ Add picture…, drops from Explorer, a strip photo dropped outside the spots), drawn on top by
+  template_paint.draw_pictures (paint/render `extras`), PicturesBox ("Pictures on this card"), make_card(extras).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
   approved mock-ups). JPG/PNG only; `save_edit(steps=...)` saves a copy "<name> - journaled" (the blank card stays).
+  Picture (0.7.59, key I): PictureStep(path, box) drawn by card_edit.draw_picture (open_picture keeps PNG alpha;
+  place_picture/move_box/resize_box = proportions kept); CardTools' "picture" tool, CompareView takes Explorer drops;
+  card_tools.draw_handles/handle_at shared with the Fill window.
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,
