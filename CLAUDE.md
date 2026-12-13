@@ -89,6 +89,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   PC's Microsoft Graph: device-code sign-in, DPAPI-protected onedrive.dat in config_dir, `share_link` = anonymous view
   link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items, and the
   top bar's QR code button `photos.qr_action`, on for one selected video: no right-click needed, the user's request).
+- Folders list: `shell.SECTION_GAP` = 14 px above each section heading after the first (approved mock-up A, 0.7.67).
 - `folder_counts.py` (approved mock-up): the Folders list's item counts (shell COUNT_ROLE, drawn small by
   `FolderList._paint_counts`; counted in the background like each part lists; label views by Photos' meta cache: photos never read not counted; none for searches).
 - `autorefresh.py`: new files show without F5 (watcher + every 30 s; Photos' own sync_folder, Music/Movies reload only
@@ -121,6 +122,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   PAGES, `fill_day` = the day's prints into pockets by the size in their names, DayFill full/started/empty) +
   layouts.Plan.days (day_left = the back of the day before's right, locked); DayStrip counts pockets, sets
   GroupHeader.note/started, `changed` → shell `_day_changed` → LayoutsPanel `_fill_day` / TemplatesPanel `set_day`.
+  0.7.67: a photo with no size in its name fills a pocket of its shape (`fill_day(shape_of=)`,
+  `december_daily.photo_shape`: PIL header + EXIF orientation, cached, online-only skipped); LayoutsPanel's week
+  read finishing after the day view opened no longer puts the week's prints in the day's strip.
 - `template_fill.py` (no Qt: Placement (zoom, cx/cy), `crop_box` = cover, `fits` (by count only, the user's choice: any photo in any spot), `first_placements` by shape,
   `save_card` = "<template> - MM-DD-YYYY.jpg" at 600 DPI × the name's inches, photo 1's date + label) and
   `template_fill_window.py` (FillView/Canvas/PhotoStrip, FillMode = a page of Photos' stack like Edit; approved

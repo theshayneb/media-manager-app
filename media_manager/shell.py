@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, QRect, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -58,6 +58,9 @@ COUNT_COLOUR = "#8a9099"
 
 ORDER_MIME = "application/x-media-manager-folder"
 DROP_COLOUR = QColor(59, 111, 196, 150)  # the folder a photo will be dropped in
+
+
+SECTION_GAP = 14  # px above each section heading after the first (approved mock-up A)
 
 
 class FolderList(QListWidget):
@@ -472,6 +475,11 @@ class MediaWindow(QMainWindow):
                 self.list.addItem(item)
                 if (kind, key) == keep:
                     self.list.setCurrentItem(item)
+        for row in range(1, self.list.count()):  # more room above Music and Movies & TV (the user's choice: A)
+            head = self.list.item(row)
+            if head.flags() == Qt.ItemFlag.NoItemFlags:
+                head.setSizeHint(QSize(0, self.list.sizeHintForRow(row) + SECTION_GAP))
+                head.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
         self._filling = False
         if getattr(self, "folder_counts", None) is not None:
             self.folder_counts.soon.start()  # (a folder added, removed or changed: counted again)

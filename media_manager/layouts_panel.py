@@ -326,9 +326,12 @@ class LayoutsPanel(QWidget):
                 self.note.setText(f"Couldn't read: {error}")
                 return
             found, week, pictures = result
-            self.strip.set_pictures(pictures)
             if found is not None:
                 self.layouts, self._loaded_from = found, templates
+            if self.day_strip() is not None:  # December Daily opened meanwhile: its day's pictures, not the week's
+                return
+            self.strip.set_pictures(pictures)
+            self._day_pictures = ()
             self.week, self._scanned = week, (what, time.time())
             self._fill()
 

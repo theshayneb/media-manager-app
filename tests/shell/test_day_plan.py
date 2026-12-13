@@ -64,3 +64,29 @@ def test_the_left_page_is_the_back_of_the_day_befores_right(tmp_path):
     again.choose_day(dec1, "right", None)
     again.choose_day(dec1, "left", None)
     assert "days" not in json.loads((tmp_path / "Layout plan.json").read_text(encoding="utf-8"))
+
+
+def test_photos_with_no_size_in_their_names_fill_pockets_by_shape(tmp_path):
+    """The user's December 1: two originals ("12-01-2026 07-17-50 PM.jpg") with no print size in their names were
+    "nothing yet". A photo with no size goes into a pocket of its shape (as seen: EXIF orientation counts)."""
+    from PIL import Image
+
+    from media_manager.december_daily import photo_shape
+
+    wide, turned, square = tmp_path / "12-01-2026 07-17-50 PM.jpg", tmp_path / "12-01-2026 10-20-11 PM.jpg", \
+        tmp_path / "sq.jpg"
+    Image.new("RGB", (60, 40)).save(wide)
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored sideways, seen tall
+    Image.new("RGB", (60, 40)).save(turned, exif=exif.tobytes())
+    Image.new("RGB", (40, 40)).save(square)
+    assert (photo_shape(str(wide)), photo_shape(str(turned)), photo_shape(str(square))) == ("wide", "tall", "square")
+    assert photo_shape(str(tmp_path / "gone.jpg")) is None
+
+    pages = {lay.name: lay for lay in day_plan.day_pages("6x4")}
+    fill = day_plan.fill_day(pages["1 × 6x4"], pages["2 × 3x4"], "6x4", [str(wide), str(turned)], photo_shape)
+    assert fill.planned() == "1 3x4 · 1 6x4" and fill.missing() == "1 3x4" and not fill.extra
+    # a print's size wins its pocket first; a photo whose shape has no pocket left is extra
+    fill = day_plan.fill_day(pages["1 × 6x4"], pages["2 × 3x4"], "6x4", [str(wide), "a - 6x4 Border.jpg"], photo_shape)
+    assert fill.pockets[0][2] == "a - 6x4 Border.jpg" and fill.extra == [str(wide)]
+    assert day_plan.fill_day(None, None, "6x4", [str(wide)]).extra == [str(wide)]  # (no shape_of: as before)

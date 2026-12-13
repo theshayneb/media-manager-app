@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.67
+
+- December Daily: photos with no print size in their names (the originals, "12-01-2026 07-17-50 PM.jpg") now count
+  as Planned: each goes into a pocket of its shape (a tall photo into a 3x4, a wide one into a 6x4).
+- December Daily: the day's strip ("December 1's prints and cards") no longer shows the Project Life week's prints
+  when the week was still being read as the view opened.
+- Folders list: more room above each section (Music, Movies & TV), the approved mock-up A.
+
 ## 0.7.66
 
 - **Bug 35:** clicking a photo (often the first of a group) sometimes did nothing until you did something else.

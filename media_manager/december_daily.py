@@ -19,6 +19,36 @@ from photo_manager.ui.grid import EMPTY_DAY, STARTED_DAY, GroupHeader
 
 from . import day_plan, layouts
 
+_SHAPES: dict[tuple, str | None] = {}
+
+
+def photo_shape(path: str) -> str | None:
+    """A photo's shape as it's seen (turned by its EXIF orientation), read from its header once per version of the
+    file; None when it can't be read or is only in OneDrive (nothing is downloaded)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (os.path.normcase(path), st.st_size, st.st_mtime)
+    if key in _SHAPES:
+        return _SHAPES[key]
+    from .faces.engine import online_only
+
+    found = None
+    if not online_only(path):
+        try:
+            from PIL import Image
+
+            with Image.open(path) as im:
+                w, h = im.size
+                if im.getexif().get(0x0112, 1) in (5, 6, 7, 8):
+                    w, h = h, w
+            found = day_plan.shape(w, h)
+        except Exception:  # noqa: BLE001 - not a picture it can read: no pocket by shape
+            found = None
+    _SHAPES[key] = found
+    return found
+
 DONE = QColor("#3e8e5e")
 TOP = 42  # the title line
 PAD = 12
@@ -77,7 +107,7 @@ class DayStrip(QWidget):
             for d in self.model.month_days():
                 header = headers.get(_title(d))
                 left, _locked, right = self.spread(d, plan)
-                fill = day_plan.fill_day(left, right, self.page, header.paths if header else [])
+                fill = day_plan.fill_day(left, right, self.page, header.paths if header else [], photo_shape)
                 self.days.append((d, fill))
                 if header is not None and not header.empty:
                     header.note = f"{fill.filled} of {fill.total} pocket{'' if fill.total == 1 else 's'}"

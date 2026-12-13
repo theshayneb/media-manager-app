@@ -5,7 +5,8 @@ the day before's right page (layouts.Plan.day_left). A 6 × 4 page is one of fou
 A page not chosen yet counts as one pocket of the page size.
 
 A day's prints and cards fill its pockets by the size in their names ("… - 3x4 Border.jpg", "3x4 - Joy - …jpg"),
-left page first, in name order; so nobody has to say which pocket a card went in.
+left page first, in name order; so nobody has to say which pocket a card went in. A photo with no size in its name
+(the original, "12-01-2026 07-17-50 PM.jpg") goes into a pocket of its shape: tall, wide or square (0.7.67).
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .layouts import Layout, Pocket
@@ -32,13 +34,13 @@ def shown(size: str) -> str:
     return f"{w} × {h}"
 
 
-def _shape(w: float, h: float) -> str:
+def shape(w: float, h: float) -> str:
     return "tall" if w < h * 0.92 else "wide" if w > h * 1.08 else "square"
 
 
 def _page(name: str, page: str, boxes: list[tuple[int, int, int, int]], about: str) -> Layout:
     pw, ph = inches(page)
-    pockets = [Pocket(x / pw, y / ph, w / pw, h / ph, _shape(w, h), f"{w}x{h}") for x, y, w, h in boxes]
+    pockets = [Pocket(x / pw, y / ph, w / pw, h / ph, shape(w, h), f"{w}x{h}") for x, y, w, h in boxes]
     return Layout(name, "", pockets, built_in=True, about=about)
 
 
@@ -63,7 +65,7 @@ def day_pages(page: str) -> list[Layout]:
 
 def whole_page(page: str) -> Layout:
     w, h = inches(page)
-    return _page(f"1 × {page}", page, [(0, 0, w, h)], f"1 {_shape(w, h)} {page}")
+    return _page(f"1 × {page}", page, [(0, 0, w, h)], f"1 {shape(w, h)} {page}")
 
 
 def by_name(page: str, name: str | None) -> Layout | None:
@@ -118,15 +120,24 @@ def describe(counts: Counter) -> str:
     return " · ".join(f"{counts[s]} {s}" for s in sorted(counts, key=order) if counts[s])
 
 
-def fill_day(left: Layout | None, right: Layout | None, page: str, paths: list[str]) -> DayFill:
-    """Put the day's prints into the spread's pockets by size (a page not chosen: one pocket the page's size)."""
+def fill_day(left: Layout | None, right: Layout | None, page: str, paths: list[str],
+             shape_of: Callable[[str], str | None] | None = None) -> DayFill:
+    """Put the day's prints into the spread's pockets by size (a page not chosen: one pocket the page's size).
+    shape_of(path): a photo's shape ("tall"/"wide"/"square"), for those with no size in their names."""
     fill = DayFill()
     for side, layout in (("Left", left), ("Right", right)):
         for pocket in (layout or whole_page(page)).pockets:
             fill.pockets.append((side, pocket.size, None))
-    for path in sorted(paths, key=lambda p: os.path.basename(p).casefold()):
+    ordered = sorted(paths, key=lambda p: os.path.basename(p).casefold())
+    sized = [p for p in ordered if size_in_name(p)]
+    for path in sized + [p for p in ordered if not size_in_name(p)]:  # (prints first: their size is certain)
         size = size_in_name(path)
-        spot = next((n for n, (_s, z, p) in enumerate(fill.pockets) if p is None and z == size), None)
+        if size:
+            spot = next((n for n, (_s, z, p) in enumerate(fill.pockets) if p is None and z == size), None)
+        else:
+            form = shape_of(path) if shape_of is not None else None
+            spot = next((n for n, (_s, z, p) in enumerate(fill.pockets)
+                         if p is None and form and shape(*inches(z)) == form), None)
         if spot is None:
             fill.extra.append(path)
         else:
