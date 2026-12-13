@@ -1,6 +1,6 @@
 """December Daily (the user's approved mock-ups): a label view named "December Daily" is grouped by day with every day
 of December shown, the ones with nothing yet in orange (grid.PhotoModel.every_day), and this strip above the grid:
-"December Daily · 4 of 31 days done · 1 started · 26 to go" and a box per day: green = every pocket of the day's spread
+a box per day (no title line since 0.7.72, the user's request): green = every pocket of the day's spread
 filled (day_plan), half green = started, orange = nothing yet; hover = "3 of 5 pockets"; a click jumps to that day
 and shows it in the Layouts and Photo Templates tabs. The day headers say "3 of 5 pockets" too.
 """
@@ -8,14 +8,13 @@ and shows it in the Layouts and Photo Templates tabs. The day headers say "3 of 
 from __future__ import annotations
 
 import os
-from collections import Counter
 from datetime import date
 
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QWidget
 
-from photo_manager.ui.grid import EMPTY_DAY, STARTED_DAY, GroupHeader
+from photo_manager.ui.grid import EMPTY_DAY, GroupHeader
 
 from . import day_plan, layouts
 
@@ -50,7 +49,7 @@ def photo_shape(path: str) -> str | None:
     return found
 
 DONE = QColor("#3e8e5e")
-TOP = 42  # the title line
+TOP = 8  # above the boxes (no title line: the user's request, 0.7.72)
 PAD = 12
 BOX, GAP = 26, 6
 
@@ -174,24 +173,6 @@ class DayStrip(QWidget):
         pal = self.palette()
         p.fillRect(self.rect(), pal.color(QPalette.ColorRole.Base))
         text = pal.color(QPalette.ColorRole.Text)
-        dim = QColor(text)
-        dim.setAlphaF(0.6)
-        states = Counter(f.state for _d, f in self.days)
-        done, started = states["full"], states["started"]
-        x = PAD
-        font = QFont(self.font())
-        font.setBold(True)
-        font.setPointSizeF(self.font().pointSizeF() + 1)
-        top = QRectF(x, 8, self.width(), 26)
-        words = [("December Daily", text, True), (f"   ·   {done} of {len(self.days)} days done", dim, False)]
-        if started:
-            words += [("   ·   ", dim, False), (f"{started} started", STARTED_DAY, False)]
-        words += [("   ·   ", dim, False), (f"{len(self.days) - done - started} to go", EMPTY_DAY, False)]
-        for said, colour, bold in words:
-            p.setFont(font if bold else self.font())
-            p.setPen(colour)
-            p.drawText(top.adjusted(x - PAD, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, said)
-            x += p.fontMetrics().horizontalAdvance(said)
         size = BOX
         cols = self._columns(self.width())
         small = QFont(self.font())

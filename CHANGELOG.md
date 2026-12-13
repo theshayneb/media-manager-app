@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.72
+
+- December Daily: the strip above the grid shows only the day boxes (the "N of 31 days done" line is gone), so the
+  photos start higher up.
+
 ## 0.7.71
 
 - Label views (December Daily…) show a new Print size copy or saved card of a labelled photo straight away, no

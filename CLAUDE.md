@@ -126,7 +126,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   copy in the index and syncs the shown view; `soon` timer = look() every LOOK_WHILE_SHOWN_MS (60 s) while a view is shown.
   December Daily (approved mock-up): a view whose name has "December Daily" → group "day" + `grid.PhotoModel.every_day`
   = 12 (empty GroupHeaders for missing days, `GroupHeader.empty`, drawn orange EMPTY_DAY "nothing yet"; year = most of
-  its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows).
+  its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows; no title line since 0.7.72,
+  the user's request).
   Planned by day (approved mock-up): `day_plan.py` (no Qt: the album page (view["page"], "6x4") and its page protectors
   PAGES, `fill_day` = the day's prints into pockets by the size in their names, DayFill full/started/empty) +
   layouts.Plan.days (day_left = the back of the day before's right, locked); DayStrip counts pockets, sets
