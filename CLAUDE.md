@@ -53,7 +53,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   recent[0] first; Date taken has no "Also set Windows dates" box (always set); Location's places in a FlowLayout.
   And keyword suggestions while typing (`ui/keyword_completer.py`, set in KeywordPanel.refresh); Android: chips under + Add.
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
-  sizes at 600 DPI, an even 63 px border taken off the photo part, copies to settings.print_folder) and
+  sizes at 600 DPI (+ 2x2/4x4 square, user's request: 1170/2340 px), an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (the Layouts tab with Details: pockets read from layout pictures in
   settings.layouts_folder + assets/layouts; fit against the week's print copies, or, inside the print
   folder, the grid group of the selected picture; the spread = `layouts.Plan`, "Layout plan.json" in the print

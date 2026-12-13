@@ -34,7 +34,7 @@ class PrintSize:
     name: str     # "3x4"
     width: int    # finished pixels at DPI
     height: int
-    shape: str    # "tall" | "wide" (how it goes in the album)
+    shape: str    # "tall" | "wide" | "square" (how it goes in the album)
 
     def photo_part(self, border: bool) -> tuple[int, int]:
         """The photo inside the border (or all of it)."""
@@ -54,6 +54,9 @@ SIZES = [
     PrintSize("6x4", 3520, 2340, "wide"),
     PrintSize("3x8", 1782, 4680, "tall"),
     PrintSize("6x8", 3520, 4723, "tall"),
+    # December Daily's pockets (the user's request): 4 in = 2340 px like the sizes above, 2 in = half of it
+    PrintSize("2x2", 1170, 1170, "square"),
+    PrintSize("4x4", 2340, 2340, "square"),
 ]
 BY_NAME = {s.name: s for s in SIZES}
 

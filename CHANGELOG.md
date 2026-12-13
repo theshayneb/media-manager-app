@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.52
+
+- Print size: 2x2 and 4x4 (square), with or without the white border like the other sizes, for December Daily's
+  pockets. 4x4 = 2340 × 2340 px and 2x2 = 1170 × 1170 px at 600 DPI (4 in = 2340 px, as in your other sizes).
 ## 0.7.51
 
 - December Daily: a label view named "December Daily" is grouped by day with every day of December shown; the days

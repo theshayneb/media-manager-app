@@ -12,7 +12,8 @@ from photo_manager.core.exiftool import ExifTool, find_exiftool
 
 def test_sizes_are_the_affinity_macros_and_the_border_is_even():
     assert [(s.name, s.width, s.height) for s in print_size.SIZES] == [
-        ("3x4", 1782, 2340), ("6x4", 3520, 2340), ("3x8", 1782, 4680), ("6x8", 3520, 4723)]
+        ("3x4", 1782, 2340), ("6x4", 3520, 2340), ("3x8", 1782, 4680), ("6x8", 3520, 4723), ("2x2", 1170, 1170),
+        ("4x4", 2340, 2340)]
     for size in print_size.SIZES:
         w, h = size.photo_part(border=True)
         assert (size.width - w) == (size.height - h) == 2 * print_size.BORDER  # the same all round
@@ -39,6 +40,17 @@ def test_print_copy(tmp_path):
     with Image.open(plain) as im:
         assert Path(plain).name == "IMG_2041 - 6x8 No.jpg" and im.size == (3520, 4723)
         assert im.getpixel((5, 5))[2] > 120  # no border
+    # December Daily's square pockets
+    small = print_size.save_print(str(src), Adjustments(), Turn(), (500, 0, 3500, 3000), print_size.BY_NAME["2x2"],
+                                  True, str(out))
+    with Image.open(small) as im:
+        assert Path(small).name == "IMG_2041 - 2x2 Border.jpg" and im.size == (1170, 1170)
+        assert min(im.getpixel((10, 10))) > 245 and im.getpixel((585, 585))[2] > 120
+    big = print_size.save_print(str(src), Adjustments(), Turn(), (500, 0, 3500, 3000), print_size.BY_NAME["4x4"],
+                                False, str(out))
+    with Image.open(big) as im:
+        assert Path(big).name == "IMG_2041 - 4x4 No.jpg" and im.size == (2340, 2340)
+        assert im.getpixel((5, 5))[2] > 120
 
 
 def test_print_copy_keeps_the_date_and_600_dpi(tmp_path):
@@ -112,7 +124,8 @@ def test_print_size_in_the_edit_view(tmp_path):
     assert abs(box.width() / box.height() - print_size.BY_NAME["3x4"].ratio(True)) < 0.01
     w, h = view.cropper.full_size
     assert abs(box.height() - h) < 0.01 and abs(box.center().x() - w / 2) < 0.01  # as big as it goes (tall on wide)
-    assert [b.text() for b in view.size_buttons.values()] == ["3x4 (tall)", "6x4 (wide)", "3x8 (tall)", "6x8 (tall)"]
+    assert [b.text() for b in view.size_buttons.values()] == ["3x4 (tall)", "6x4 (wide)", "3x8 (tall)", "6x8 (tall)",
+                                                                 "2x2 (square)", "4x4 (square)"]
     view.size_buttons["6x4"].click()  # 6x4 (wide)
     view.print_border.setChecked(False)
     box = view.cropper.box
