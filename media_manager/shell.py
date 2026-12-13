@@ -331,6 +331,7 @@ class MediaWindow(QMainWindow):
 
         self.photos.open_print_sheet = lambda: open_print_sheet(self.photos, media)  # 🖨 Print sheet (Shift+S)
         self.templates = TemplatesPanel(media)
+        self.templates.photos = self.photos
         self.templates.cache_dir = getattr(self.photos.model, "cache_dir", None)  # thumbnails kept on disk
         self.templates_dock = self._dock("Photo Templates", "media-photo-templates", self.templates)
         self._watch_templates()

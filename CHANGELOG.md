@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.68
+
+- Label views look for their photos in Camera Roll and Project Life only (all of Pictures took too long).
+- A photo with a label is for that label's album (December Daily, a mini album…), not regular Project Life: the
+  Layouts tab's week (Planned/Missing, fits, the week's prints) and the week's cards leave labelled photos out. In a
+  label view, the Layouts tab uses that view's own photos.
+
 ## 0.7.67
 
 - December Daily: photos with no print size in their names (the originals, "12-01-2026 07-17-50 PM.jpg") now count

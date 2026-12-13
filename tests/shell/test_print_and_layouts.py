@@ -103,6 +103,9 @@ def test_week_prints_and_fit(tmp_path):
     assert layouts.fit(found["Two 3x4 and a 6x4"], week) == (True, "✓ fits this week")
     assert layouts.fit(found["Four 3x4"], week) == (False, "needs 2 more tall")
     assert layouts.fit(found["Two 6x4"], week)[0] is False
+    # A labelled photo is for its label's album, not regular Project Life (the user's rule)
+    week = layouts.week_prints(str(tmp_path), start, skip=lambda p: p.endswith("c - 6x4 No.jpg"))
+    assert (week.tall, week.wide) == (2, 0) and "c - 6x4 No.jpg" not in week.names
 
 
 def test_print_size_in_the_edit_view(tmp_path):

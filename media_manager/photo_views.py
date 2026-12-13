@@ -70,6 +70,7 @@ class PhotoViews:
         photos = self.photos
         photos.view_passes = None  # bars' search filter asks this too
         photos.save_label_view = self.new
+        photos.label_of = self.label_of  # (the Layouts tab: a labelled photo isn't regular Project Life)
         open_folder, set_group = photos.open_folder, photos.set_group
 
         def opening(folder: str) -> None:
@@ -114,6 +115,22 @@ class PhotoViews:
         if not camera and (pictures := pictures_folder()):
             camera = os.path.join(pictures, "Camera Roll")
         return roots_of([camera, self.media.print_folder])
+
+    def label_of(self, path: str) -> str:
+        """A photo's label as far as Photos (its meta cache) or the label index knows it ("" = none or not known).
+        Safe from a background thread (only reads)."""
+        try:
+            st = os.stat(path)
+        except OSError:
+            return ""
+        key = os.path.normcase(path)
+        e = self.photos.model.meta_cache.entries.get(key)
+        if e and e[0] == st.st_size and e[1] == st.st_mtime and isinstance(e[2], dict):
+            return str(e[2].get("label") or "")
+        e = self.index.entries.get(key)
+        if e and e[1] == st.st_size and e[2] == st.st_mtime:
+            return str(e[3] or "")
+        return ""
 
     def look(self) -> None:
         """Look through the roots again (in the background); the view showing is brought up to date after."""

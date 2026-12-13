@@ -115,6 +115,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   else ExifTool -XMP:Label once, kept in cache_dir()/photo-labels.json; online-only skipped); `PhotoViews.look` (at
   show + every 30 min, background), shown as `common_folder(roots)` (`self.where`); Photos' grid lists it via the
   `PhotoModel.listing` hook (`PhotoModel.scan`, also used by sync_folder). Folders-list counts for views = index.count.
+  0.7.68 (user's choice): roots = Camera Roll (a favourite of that name, else OneDrive Pictures › Camera Roll) + the
+  print folder only. The user's rule: a labelled photo is for its label's album, NOT regular Project Life —
+  `photos.label_of` (PhotoViews: meta cache, else the label index), `layouts_panel.labelled`; LayoutsPanel's
+  selected_group/week_prints(skip=) and TemplatesPanel's week cards leave labelled photos out, except inside a label
+  view (photos.view_passes set: its photos are the album's).
   December Daily (approved mock-up): a view whose name has "December Daily" → group "day" + `grid.PhotoModel.every_day`
   = 12 (empty GroupHeaders for missing days, `GroupHeader.empty`, drawn orange EMPTY_DAY "nothing yet"; year = most of
   its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows).

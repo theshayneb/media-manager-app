@@ -291,3 +291,50 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
     assert _wait(lambda: len(photos.model.all_items) == 2) and photos.model.listing is None
     win.photo_views.stop()
     win.close()
+
+
+def test_labelled_photos_are_not_regular_project_life(tmp_path):
+    """The user's rule: a photo with a label is for that label's album (December Daily, a mini album…), not regular
+    Project Life: the Layouts tab leaves it out of the Project Life folder's groups, but a label view's own Layouts
+    tab uses its photos."""
+    QApplication.instance() or QApplication([])
+    from music_manager.core.settings import Settings as MusicSettings
+
+    m = MusicSettings.load()
+    for name in ("Review", "Library"):
+        (tmp_path / name).mkdir()
+    m.review_folder, m.library_folder = str(tmp_path / "Review"), str(tmp_path / "Library")
+    m.save()
+    from media_manager.app import build_window
+
+    pl = tmp_path / "Project Life"
+    pl.mkdir()
+    for name in ("a - 3x4 No.jpg", "b - 3x4 No.jpg", "c - 6x4 No.jpg"):
+        Image.new("RGB", (30, 40)).save(pl / name)
+    win = build_window()
+    win.show()
+    photos = win.photos
+    win.media.print_folder = str(pl)
+    _wait(lambda: False, 0.3)
+    photos.open_folder(str(pl))
+    assert _wait(lambda: len(photos.model.all_items) == 3)
+    photos.set_group("none")
+    for item in photos.model.all_items:
+        item.meta = Meta(label="Red" if item.name.startswith("a") else "")
+    photos.apply_filter()
+    group = win.layouts.selected_group()
+    assert group is not None and sorted(__import__("os").path.basename(p) for p in group[1]) == \
+        ["b - 3x4 No.jpg", "c - 6x4 No.jpg"]
+    # label_of: what Photos knows (its meta cache) or the label index
+    a = pl / "a - 3x4 No.jpg"
+    st = a.stat()
+    photos.model.meta_cache.put(str(a), st.st_size, st.st_mtime, Meta(label="Red"))
+    from media_manager.layouts_panel import labelled
+
+    assert photos.label_of(str(a)) == "Red" and labelled(photos, str(a))
+    assert photos.label_of(str(pl / "b - 3x4 No.jpg")) == ""
+    photos.view_passes = lambda item: True  # (inside a label view: its photos count)
+    assert len(win.layouts.selected_group()[1]) == 3
+    photos.view_passes = None
+    win.photo_views.stop()
+    win.close()

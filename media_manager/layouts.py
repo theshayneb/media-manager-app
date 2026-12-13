@@ -13,6 +13,7 @@ import os
 import re
 import struct
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -383,8 +384,10 @@ def group_prints(paths: list[str], title: str) -> Week:
     return week
 
 
-def week_prints(folder: str, start: date, last: date | None = None) -> Week:
-    """The print copies in folder taken from start to last (a scrapbook week): how many tall, wide, square."""
+def week_prints(folder: str, start: date, last: date | None = None,
+                skip: Callable[[str], bool] | None = None) -> Week:
+    """The print copies in folder taken from start to last (a scrapbook week): how many tall, wide, square.
+    skip(path): left out (a labelled photo: it's for its label's album, not regular Project Life)."""
     week = Week(start)
     if not folder or not os.path.isdir(folder):
         return week
@@ -395,6 +398,8 @@ def week_prints(folder: str, start: date, last: date | None = None) -> Week:
         from .print_sheet import is_sheet
 
         if is_sheet(str(entry)):  # a saved Print sheet isn't a print copy
+            continue
+        if skip is not None and skip(str(entry)):
             continue
         taken = date_taken(str(entry))
         if taken is None:

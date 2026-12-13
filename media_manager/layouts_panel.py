@@ -171,6 +171,13 @@ class ThumbStrip(QWidget):
             self.updateGeometry()
 
 
+def labelled(photos, path: str) -> bool:  # type: ignore[no-untyped-def]
+    """The photo has a label (as far as Photos and the label views know): it's for that label's album, not regular
+    Project Life (the user's rule, 0.7.68)."""
+    label_of = getattr(photos, "label_of", None)
+    return bool(label_of(path)) if label_of is not None else False
+
+
 class LayoutsPanel(QWidget):
     def __init__(self, media, photos, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
         super().__init__(parent)
@@ -277,9 +284,11 @@ class LayoutsPanel(QWidget):
         folder when it isn't grouped). Elsewhere None (the week's print copies count instead)."""
         model = self.photos.model
         folder = getattr(model, "folder", "")
-        if not layouts.is_inside(folder, self.media.print_folder):
+        view = getattr(self.photos, "view_passes", None) is not None  # a label view: its own photos (a mini album)
+        if not view and not layouts.is_inside(folder, self.media.print_folder):
             return None
-        pictures = [i for i in model.items if i.kind == "image"]
+        # (a labelled photo is for its label's album, not regular Project Life: the user's rule, 0.7.68)
+        pictures = [i for i in model.items if i.kind == "image" and (view or not (i.meta and i.meta.label))]
         path = self.photos.grid.current_path()
         item = model.item(path) if path else None
         title = item.extra.get("group") if item is not None and model.grouped else None
@@ -317,7 +326,7 @@ class LayoutsPanel(QWidget):
         def work():  # type: ignore[no-untyped-def]
             found = layouts.load_layouts(templates) if reload_layouts else None
             week = layouts.group_prints(group[1], group[0]) if group is not None else \
-                layouts.week_prints(prints, start, last)
+                layouts.week_prints(prints, start, last, skip=lambda p: labelled(self.photos, p))
             return found, week, small_pictures(week.paths)
 
         def done(result, error) -> None:  # type: ignore[no-untyped-def]
@@ -566,6 +575,7 @@ class TemplatesPanel(QWidget):
         super().__init__(parent)
         self.media = media
         self.cache_dir = None  # the shell sets Photos' thumbnail cache folder
+        self.photos = None  # the shell sets Photos (labels: a labelled card isn't regular Project Life's)
         self.bg = Background(2)
         self.groups: dict[str, list[layouts.Template]] = {}
         self._icons: dict[tuple[str, float], QIcon] = {}
@@ -662,7 +672,11 @@ class TemplatesPanel(QWidget):
             return
         _year, number, first, last = album_week(day, week_start)
         found = []
-        for name in self._print_names():
+        view = getattr(self.photos, "view_passes", None)
+        for path in self._print_paths():
+            if view is None and self.labelled(path):  # a mini album's card: not this week's regular one
+                continue
+            name = os.path.basename(path)
             card = layouts.card_of(name, self.groups)
             if card is not None and first <= card[1] <= last:
                 found.append(card)
@@ -672,16 +686,19 @@ class TemplatesPanel(QWidget):
                                                                  'palette(placeholder-text)">None yet</span>'))
         self.cards.setVisible(True)
 
-    def _print_names(self) -> list[str]:
+    def _print_paths(self) -> list[str]:
         folder = self.media.print_folder
-        names: list[str] = []
+        paths: list[str] = []
         if folder and os.path.isdir(folder):
             for root, dirs, files in os.walk(folder):
                 dirs[:] = [d for d in dirs if not d.startswith((".", "$"))]
-                names.extend(f for f in files if f.lower().endswith(".jpg"))
+                paths.extend(os.path.join(root, f) for f in files if f.lower().endswith(".jpg"))
                 if root.count(os.sep) - folder.count(os.sep) >= 1:
                     dirs[:] = []
-        return names
+        return paths
+
+    def labelled(self, path: str) -> bool:
+        return labelled(self.photos, path)
 
     def _can_fill(self) -> None:
         item = self.list.currentItem()
