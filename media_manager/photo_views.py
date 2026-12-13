@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .december_daily import DayStrip, is_december_daily
+
 LABELS = ["Red", "Yellow", "Green", "Blue", "Purple"]
 KEY = "view:"
 
@@ -62,6 +64,7 @@ class PhotoViews:
                 self._apply_group()
 
         photos.open_folder, photos.set_group = opening, grouping
+        self.strip = DayStrip(photos)  # December Daily
         photos.sort_combo.currentIndexChanged.connect(self._sorted)
 
     # -------------------------------------------------------------- the Folders list
@@ -84,6 +87,11 @@ class PhotoViews:
         photos.filters = {"types": set(), "labels": set(), "needs_rename": False, "no_keywords": False,
                           "printed": False, "not_printed": False, "missing": False}  # its own Filter
         label = view["label"]
+        if is_december_daily(view.get("name", "")):  # every day of December, by day (approved mock-up)
+            photos.model.every_day = 12
+            view["group"] = "day"
+        else:
+            photos.model.every_day = None
         photos.view_passes = lambda item: bool(item.meta and item.meta.label == label)
         self._show_sort(view.get("sort") or self._main["sort"])
         photos.open_folder(view["folder"])
@@ -94,6 +102,7 @@ class PhotoViews:
             return
         photos = self.photos
         self.active = None
+        photos.model.every_day = None
         photos.view_passes = None
         photos.filters = self._main.get("filters", photos.filters)
         self._show_sort(self._main.get("sort", photos.settings.sort_by))

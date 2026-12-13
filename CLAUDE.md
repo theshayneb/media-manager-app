@@ -103,6 +103,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   media.photo_views: folder, label, own group/sort); `PhotoViews` wraps photos.open_folder/set_group, its label test
   is `photos.view_passes` (in bars' search filter); the folder's own Filter/group/sort come back on `leave`.
   In the Folders list each has a bar in its label's colour (shell BAR_ROLE, drawn by FolderList.paintEvent; approved mock-up).
+  December Daily (approved mock-up): a view whose name has "December Daily" → group "day" + `grid.PhotoModel.every_day`
+  = 12 (empty GroupHeaders for missing days, `GroupHeader.empty`, drawn orange EMPTY_DAY "nothing yet"; year = most of
+  its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

@@ -82,3 +82,71 @@ def test_no_icons_on_movie_entries():
     from media_manager import shell
 
     assert "🎞" not in inspect.getsource(shell.MediaWindow.entries)
+
+
+def test_december_daily_shows_every_day(tmp_path):
+    """A view named December Daily: grouped by day, every day of December shown (the empty ones "nothing yet"),
+    and the strip of days above the grid (the user's approved mock-up)."""
+    from datetime import datetime
+
+    QApplication.instance() or QApplication([])
+    from music_manager.core.settings import Settings as MusicSettings
+
+    m = MusicSettings.load()
+    for name in ("Review", "Library"):
+        (tmp_path / name).mkdir()
+    m.review_folder, m.library_folder = str(tmp_path / "Review"), str(tmp_path / "Library")
+    m.save()
+    from media_manager.app import build_window
+    from media_manager.photo_views import KEY
+    from photo_manager.ui.grid import GroupHeader
+
+    pl = tmp_path / "Print"
+    pl.mkdir()
+    for name in ("a.jpg", "b.jpg", "c.jpg", "d.jpg"):
+        Image.new("RGB", (10, 10)).save(pl / name)
+    win = build_window()
+    win.show()
+    win.resize(1200, 800)
+    photos = win.photos
+    _wait(lambda: False, 0.5)
+    days = {"a.jpg": 6, "b.jpg": 6, "c.jpg": 8, "d.jpg": 9}
+
+    def read():
+        for i in photos.model.all_items:
+            i.meta = Meta(label="Blue" if i.name == "d.jpg" else "Red",
+                          date_taken=datetime(2026, 12, days[i.name], 12))
+
+    photos.open_folder(str(pl))
+    assert _wait(lambda: len(photos.model.all_items) == 4)
+    view = {"id": "dd", "name": "December Daily", "folder": str(pl), "label": "Red", "group": "none", "sort": "date"}
+    win.media.photo_views.append(view)
+    win.fill()
+    win._clicked(win._item("photos", KEY + "dd"))
+    QApplication.processEvents()
+    read()
+    photos.apply_filter()
+    headers = [r for r in photos.model.rows if isinstance(r, GroupHeader)]
+    assert photos.model.group_by == "day" and len(headers) == 31
+    assert headers[0].title == "Tuesday, December 1, 2026" and headers[0].empty
+    assert [h.title for h in headers if not h.empty] == ["Sunday, December 6, 2026", "Tuesday, December 8, 2026"]
+    strip = next(w for w in photos.grid.children() if type(w).__name__ == "DayStrip")
+    assert strip.isVisible() and sum(ok for _d, ok in strip.days) == 2 and len(strip.days) == 31
+    assert photos.grid.viewportMargins().top() > 0
+    pic = strip.grab()  # draws without trouble
+    assert not pic.isNull()
+    strip.jump(31)
+    QApplication.processEvents()
+    assert photos.grid.verticalScrollBar().value() > 0
+
+    # Another view: no empty days, no strip.
+    win.media.photo_views.append({"id": "mini", "name": "Mini album", "folder": str(pl), "label": "Red",
+                                  "group": "day", "sort": "date"})
+    win.fill()
+    win._clicked(win._item("photos", KEY + "mini"))
+    QApplication.processEvents()
+    read()
+    photos.apply_filter()
+    assert len([r for r in photos.model.rows if isinstance(r, GroupHeader)]) == 2
+    assert not strip.isVisible() and photos.grid.viewportMargins().top() == 0
+    win.close()

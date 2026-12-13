@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.51
+
+- December Daily: a label view named "December Daily" is grouped by day with every day of December shown; the days
+  with nothing yet are in orange ("nothing yet"). Above the photos: "December Daily · 3 of 31 days done · 28 to go"
+  and a box for each day (green = has a card, orange = still to do); click a day to jump to it.
 ## 0.7.50
 
 - Edit › T Text (T): drag a box on a card (or click) and type your journaling. Font (any installed font, emoji

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -33,6 +34,8 @@ LABEL_COLORS = {
     "Blue": QColor("#3e8ef7"),
     "Purple": QColor("#8e4ec6"),
 }
+
+EMPTY_DAY = QColor("#f0a04b")  # Media Manager: a December Daily day with nothing yet (approved mock-up)
 
 GROUPS = {
     "none": "No grouping",
@@ -124,6 +127,7 @@ class GroupHeader:
     title: str
     paths: list[str]
     collapsed: bool = False
+    empty: bool = False  # Media Manager: a day with nothing yet (every_day)
 
 
 def pil_to_qimage(im: Image.Image) -> QImage:
@@ -242,6 +246,9 @@ class PhotoModel(QAbstractListModel):
         self.group_by = "none"
         self.week_start = "sunday"
         self.collapsed: set[str] = set()  # titles of collapsed groups
+        # Media Manager (December Daily): grouped by day, every day of this month shows, empty ones too
+        self.every_day: int | None = None
+        self.every_day_year = 0
         self.cache_dir = cache_dir
         self._row_of: dict[str, int] = {}
         self._pool = QThreadPool(self)
@@ -294,10 +301,14 @@ class PhotoModel(QAbstractListModel):
                     item.extra["subfolder"] = "" if sub == "." else sub
                 key, title = group_key(item, self.group_by, self.week_start)
                 groups.setdefault(key, (title, []))[1].append(item)
+            if self.every_day and self.group_by == "day":
+                for day in self.month_days():
+                    key = (0, day.year, day.month, day.day)
+                    groups.setdefault(key, (f"{day:%A, %B} {day.day}, {day.year}", []))
             ordered: list[Item] = []
             for key in sorted(groups):
                 title, members = groups[key]
-                rows.append(GroupHeader(title, [m.path for m in members], title in self.collapsed))
+                rows.append(GroupHeader(title, [m.path for m in members], title in self.collapsed, not members))
                 for m in members:
                     m.extra["group"] = title
                 rows.extend(members)
@@ -310,6 +321,20 @@ class PhotoModel(QAbstractListModel):
         self.rows = rows
         self._row_of = {os.path.normcase(r.path): n for n, r in enumerate(rows) if isinstance(r, Item)}
         self.endResetModel()
+
+    def month_days(self) -> list[date]:
+        """Media Manager: every day of the every_day month, in the year most of its photos are from (else this year)."""
+        month = self.every_day or 12
+        years = Counter(i.meta.date_taken.year for i in self.all_items
+                        if i.meta and i.meta.date_taken and i.meta.date_taken.month == month)
+        year = years.most_common(1)[0][0] if years else date.today().year
+        self.every_day_year = year
+        first = date(year, month, 1)
+        days = []
+        while first.month == month:
+            days.append(first)
+            first += timedelta(days=1)
+        return days
 
     @property
     def grouped(self) -> bool:
@@ -818,14 +843,15 @@ class ThumbDelegate(QStyledItemDelegate):
         font.setBold(True)
         font.setPointSizeF(option.font.pointSizeF() + 1)
         painter.setFont(font)
-        painter.setPen(text_color)
+        painter.setPen(EMPTY_DAY if header.empty else text_color)
         title = ("▸  " if header.collapsed else "▾  ") + header.title
-        count = f"  ·  {len(header.paths)}"
+        count = "  ·  nothing yet" if header.empty else f"  ·  {len(header.paths)}"
         painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
         width = painter.fontMetrics().horizontalAdvance(title)
         painter.setFont(QFont(option.font))
-        dim = QColor(text_color)
-        dim.setAlphaF(0.6)
+        dim = QColor(EMPTY_DAY if header.empty else text_color)
+        if not header.empty:
+            dim.setAlphaF(0.6)
         painter.setPen(dim)
         painter.drawText(rect.adjusted(width, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, count)
         painter.setPen(QPen(mid_color, 1))
