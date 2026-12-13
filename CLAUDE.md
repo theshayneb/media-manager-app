@@ -147,6 +147,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   frame (begin_drag/drag_to); a click away only closes it (_closed_one). print_sheet_window._PRINTER: one QPrinter
   for the session (the driver's Preferences kept between prints; `kept_printer`, let go at aboutToQuit/atexit:
   Windows crashed otherwise). 0.7.63: saved sheets selected → `print_saved_sheets` (printed again as they are).
+  0.7.64: profiles listed by the name inside them (`print_sheet.profile_name`; Canon's files are CNBC4xx0.ICC).
 - `zoom.py`: mouse-wheel zoom/pan, used by the Edit window and patched into Photo Manager's preview CropCanvas.
 - `android/`: the Android companion app (Kotlin; user's choice). `core/` is plain Kotlin and tested here
   (`gradle -p android :core:test`): Photo Manager's tag places (XMP dc:subject + IPTC keywords; PNG: XMP iTXt only, `Png.kt`; xmp:Label,

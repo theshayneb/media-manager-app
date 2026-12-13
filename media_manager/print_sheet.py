@@ -453,10 +453,33 @@ def printer_profiles(folder: Path | None = None) -> list[Path]:
         return []
 
 
+_NAMES: dict[str, str] = {}
+
+
+def profile_name(path: Path) -> str:
+    """A profile's own name, as written inside it ("Canon iP8700 series MP"); Canon's files are named in code
+    ("CNBC4DB0.ICC"). The file's name when it has none."""
+    key = str(path)
+    if key not in _NAMES:
+        name = ""
+        try:
+            from PIL import ImageCms
+
+            name = (ImageCms.getProfileDescription(ImageCms.getOpenProfile(key)) or "").strip()
+        except Exception:  # noqa: BLE001 - not a profile we can read
+            name = ""
+        _NAMES[key] = name or path.stem
+    return _NAMES[key]
+
+
 def suggested_profile(profiles: list[Path]) -> Path | None:
-    """The iP8700 series' (the user's iP8720) Matte Photo Paper profile, if it's there."""
-    canon = [p for p in profiles if re.search(r"ip\s*87", p.stem, re.IGNORECASE)]
-    matte = [p for p in canon if re.search(r"(^|[^a-z])(mp\d*|matte)([^a-z]|$)", p.stem, re.IGNORECASE)]
+    """The iP8700 series' (the user's iP8720) Matte Photo Paper profile, if it's there (by its own name, or its
+    file's)."""
+    def says(p: Path, pattern: str) -> bool:
+        return any(re.search(pattern, text, re.IGNORECASE) for text in (p.stem, profile_name(p)))
+
+    canon = [p for p in profiles if says(p, r"ip\s*87")]
+    matte = [p for p in canon if says(p, r"(^|[^a-z])(mp\d*|matte)([^a-z]|$)")]
     return (matte or [None])[0]
 
 

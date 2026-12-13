@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.64
+
+- Print sheet: the Printer profile box shows each profile's own name ("Canon iP8700 series MP…") instead of Canon's
+  code file names (CNBC4DB0…); the file name shows on hover. The matte paper profile is found by that name too.
+
 ## 0.7.63
 
 - Print sheet: select saved sheets ("Week 46 - Sheet 1.jpg") and click 🖨 Print sheet (Shift+S) to print them again

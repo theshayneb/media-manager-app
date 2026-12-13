@@ -223,7 +223,8 @@ class PrintSheetWindow(QDialog):
         self.profile_box.addItem("None (as Affinity prints now)", "")
         profiles = print_sheet.printer_profiles()
         for path in profiles:
-            self.profile_box.addItem(path.stem, str(path))
+            self.profile_box.addItem(print_sheet.profile_name(path), str(path))  # (Canon's files: code names)
+            self.profile_box.setItemData(self.profile_box.count() - 1, path.name, Qt.ItemDataRole.ToolTipRole)
         if media.printer_profile == "auto":
             found = print_sheet.suggested_profile(profiles)
             media.printer_profile = str(found) if found else ""

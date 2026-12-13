@@ -251,6 +251,17 @@ def test_printer_profile(tmp_path):
     assert len(profiles) == 5
     assert print_sheet.suggested_profile(profiles).name == "Canon iP8700 series MP1.icc"  # the matte one
     assert print_sheet.suggested_profile([tmp_path / "Canon iP8700 series GL1.icc"]) is None
+    # Canon's own files have code names ("CNBC4DB0.ICC"): the name written inside them is shown, and found.
+    coded = [tmp_path / "CNBC4DB0.ICC", tmp_path / "CNBC4MB0.ICC"]
+    for path, inside in zip(coded, ("Canon iP8700 series GL1", "Canon iP8700 series MP1"), strict=True):
+        path.write_bytes(b"x")
+        print_sheet._NAMES[str(path)] = inside  # (as ImageCms reads it from a real one)
+    assert print_sheet.profile_name(coded[1]) == "Canon iP8700 series MP1"
+    assert print_sheet.suggested_profile(coded) == coded[1]
+    srgb_named = tmp_path / "named.icc"
+    srgb_named.write_bytes(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+    assert print_sheet.profile_name(srgb_named) == "sRGB built-in"  # (read from the file itself)
+    assert print_sheet.profile_name(tmp_path / "notes.txt") == "notes"  # none inside: the file's name
     # A real profile: the colours converted (here sRGB to sRGB: nearly the same).
     srgb = tmp_path / "test-srgb.icc"
     srgb.write_bytes(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
