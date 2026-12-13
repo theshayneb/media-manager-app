@@ -276,7 +276,8 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
         i.meta = Meta(label="Red")
     photos.apply_filter()
     assert sorted(i.name for i in photos.model.items) == ["a.jpg", "c.jpg"]
-    assert {i.extra.get("subfolder") for i in photos.model.items} >= {"Project Life", "01 January 2026"}
+    subs = sorted(os.path.basename(i.extra.get("subfolder") or "") for i in photos.model.items)
+    assert subs == ["01 January 2026", "Project Life"]  # (from what every folder has in common)
     photos.sync_folder()  # (autorefresh: still the view's photos)
     assert len(photos.model.all_items) == 2
     win._clicked(win._item("photos", KEY + "m"))
