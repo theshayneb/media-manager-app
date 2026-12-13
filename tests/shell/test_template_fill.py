@@ -52,7 +52,9 @@ def test_fits_and_first_placements():
     spots = [TALL, WIDE]
     assert template_fill.fits(spots, ["tall", "wide"]) == (True, "✓ fits your 2 photos")
     assert template_fill.fits(spots, ["tall", "wide", "wide"]) == (True, "✓ fits (1 left over)")
-    assert template_fill.fits(spots, ["wide", "wide"]) == (False, "needs 1 more tall")
+    assert template_fill.fits(spots, ["wide", "wide"]) == (True, "✓ fits your 2 photos")  # any shape: cropped
+    assert template_fill.fits(spots, ["wide"]) == (False, "needs 1 more photo")
+    assert template_fill.fits(spots + spots, ["wide"]) == (False, "needs 3 more photos")
     assert template_fill.fits([], ["tall"]) == (False, "no photo spots")
     places = template_fill.first_placements(spots, [("w.jpg", "wide"), ("t.jpg", "tall")])
     assert [p.path for p in places] == ["t.jpg", "w.jpg"]  # each spot its shape
@@ -121,7 +123,7 @@ def test_fill_from_the_templates_tab(tmp_path):
     template = tmp_path / "3x4 - Joy.png"
     Image.new("RGB", (300, 400), (240, 230, 220)).save(template)
     joy = Template("3x4 - Joy", str(template), "3x4", [TALL, WIDE])
-    plain = Template("3x4 - Plain", str(tmp_path / "3x4 - Plain.png"), "3x4", [TALL, TALL])
+    plain = Template("3x4 - Plain", str(tmp_path / "3x4 - Plain.png"), "3x4", [TALL, TALL, TALL])
 
     win = build_window()
     win.show()
@@ -147,7 +149,7 @@ def test_fill_from_the_templates_tab(tmp_path):
     texts = {tabs.list.item(n).data(Qt.ItemDataRole.UserRole): tabs.list.item(n).text()
              for n in range(tabs.list.count())}
     assert texts[str(template)].endswith("2 photo spots: 1 tall, 1 wide\n✓ fits your 2 photos")
-    assert texts[plain.path].endswith("needs 1 more tall")
+    assert texts[plain.path].endswith("needs 1 more photo")
     tabs.only_fit.setChecked(True)
     assert all(tabs.list.item(n).data(Qt.ItemDataRole.UserRole) != plain.path for n in range(tabs.list.count()))
     assert "Week" in tabs.cards.text() and "None yet" in tabs.cards.text()

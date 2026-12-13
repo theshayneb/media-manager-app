@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.55
+
+- Photo Templates count photos, not shapes: any photo fits any spot (it's cropped to the spot, like a clipping mask,
+  and you can move and zoom it in the Fill view). "✓ fits your 2 photos" / "needs 1 more photo" / "✓ fits (1 left
+  over)"; "Only templates that fit" hides only templates with more spots than photos you picked.
+
 ## 0.7.54
 
 - Photo Templates: fill a template's photo spots with your photos. Select photos in the grid; the tab says what you

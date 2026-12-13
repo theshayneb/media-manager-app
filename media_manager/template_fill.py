@@ -42,18 +42,13 @@ def describe_shapes(shapes: list[str]) -> str:
 
 
 def fits(spots: list[Pocket], shapes: list[str]) -> tuple[bool, str]:
-    """The selected photos' shapes against a template's spots (the Layouts tab's way)."""
+    """The selected photos against a template's spots, by count only: any photo goes into any spot, cropped to it
+    like a clipping mask (the user's choice; first_placements still puts a photo of the spot's shape first)."""
     if not spots:
         return False, "no photo spots"
-    short = []
-    for shape in layouts.SHAPES:
-        need = sum(s.shape == shape for s in spots)
-        have = shapes.count(shape)
-        if need > have:
-            short.append(f"{need - have} more {shape}")
-    if short:
-        return False, "needs " + ", ".join(short)
     spare = len(shapes) - len(spots)
+    if spare < 0:
+        return False, f"needs {-spare} more photo{'' if spare == -1 else 's'}"
     if spare:
         return True, f"✓ fits ({spare} left over)"
     return True, f"✓ fits your {len(shapes)} photo{'' if len(shapes) == 1 else 's'}"
