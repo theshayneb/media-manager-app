@@ -54,6 +54,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And 0.7.46: Shift+P = `MainWindow.toggle_preview` (a WindowShortcut on the window, not the grid); MoveDialog puts
   recent[0] first; Date taken has no "Also set Windows dates" box (always set); Location's places in a FlowLayout.
   And keyword suggestions while typing (`ui/keyword_completer.py`, set in KeywordPanel.refresh); Android: chips under + Add.
+  And Bug 35 (0.7.66): `ThumbGrid.photo_at` (the shown photo under a point, by visualRect) + `_make_sure` after Qt's
+  press/release: a plain left click always selects that photo (Qt's hit test sometimes missed a group's first photo;
+  not reproduced here, so this is a safety net; tests/shell/test_grid_click.py).
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI (+ 2x2/4x4 square, user's request: 1170/2340 px), an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (the Layouts tab with Details: pockets read from layout pictures in

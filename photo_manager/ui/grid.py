@@ -979,8 +979,25 @@ class ThumbGrid(QListView):
         self.scheduleDelayedItemsLayout()
         self.viewport().update()
 
+    def photo_at(self, pos) -> QModelIndex:  # type: ignore[no-untyped-def]
+        """Media Manager (Bug 35): the shown photo under pos, by the tiles as drawn. Qt's own hit test sometimes
+        missed the first photo of a group (a click did nothing until something else was done)."""
+        model = self.photo_model()
+        index = self.indexAt(pos)
+        if index.isValid() and isinstance(model.item_at(index.row()), Item) and not self.isRowHidden(index.row()) \
+                and self.visualRect(index).contains(pos):
+            return index
+        for row, r in enumerate(model.rows):
+            if isinstance(r, Item) and not self.isRowHidden(row):
+                found = model.index(row)
+                if self.visualRect(found).contains(pos):
+                    return found
+        return QModelIndex()
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        index = self.indexAt(event.position().toPoint())
+        pos = event.position().toPoint()
+        photo = self.photo_at(pos)
+        index = photo if photo.isValid() else self.indexAt(pos)
         header = self.photo_model().header_at(index.row()) if index.isValid() else None
         if header is not None and event.button() == Qt.MouseButton.LeftButton:
             if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -991,6 +1008,18 @@ class ThumbGrid(QListView):
         if header is not None:
             return  # right-click on a header: handled by the context menu
         super().mousePressEvent(event)
+        self._make_sure(event, photo)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        super().mouseReleaseEvent(event)
+        self._make_sure(event, self.photo_at(event.position().toPoint()))
+
+    def _make_sure(self, event: QMouseEvent, photo: QModelIndex) -> None:
+        """Media Manager (Bug 35): a plain click always selects the photo it's on."""
+        plain = not event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+        sel = self.selectionModel()
+        if photo.isValid() and plain and event.button() == Qt.MouseButton.LeftButton and not sel.isSelected(photo):
+            sel.setCurrentIndex(photo, sel.SelectionFlag.ClearAndSelect)
 
     def select_paths(self, paths: list[str], add: bool = False, current: str | None = None) -> None:
         model = self.photo_model()

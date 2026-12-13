@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.66
+
+- **Bug 35:** clicking a photo (often the first of a group) sometimes did nothing until you did something else.
+  A plain click now always selects the photo under the pointer.
+
 ## 0.7.65
 
 - Label views in the Folders list (Mini album…) now show that label's photos from every folder: all of OneDrive's
