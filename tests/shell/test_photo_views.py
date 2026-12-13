@@ -333,8 +333,23 @@ def test_labelled_photos_are_not_regular_project_life(tmp_path):
 
     assert photos.label_of(str(a)) == "Red" and labelled(photos, str(a))
     assert photos.label_of(str(pl / "b - 3x4 No.jpg")) == ""
-    photos.view_passes = lambda item: True  # (inside a label view: its photos count)
+    photos.view_passes, plain = (lambda item: True), photos.hide_labelled  # (inside a label view: its photos count)
+    photos.hide_labelled = None
+    photos.apply_filter()
     assert len(win.layouts.selected_group()[1]) == 3
-    photos.view_passes = None
+    photos.view_passes, photos.hide_labelled = None, plain
+    photos.apply_filter()
+    # The Project Life folder itself doesn't show labelled photos (the user's choice); other folders do
+    assert photos.hide_labelled is not None
+    assert sorted(i.name for i in photos.model.items) == ["b - 3x4 No.jpg", "c - 6x4 No.jpg"]
+    other = tmp_path / "Camera Roll"
+    other.mkdir()
+    photos.open_folder(str(other))
+    assert photos.hide_labelled is None
+    photos.open_folder(str(pl))
+    for item in photos.model.all_items:
+        item.meta = Meta(label="Red" if item.name.startswith("a") else "")
+    photos.apply_filter()
+    assert len(photos.model.items) == 2 and len(photos.model.all_items) == 3
     win.photo_views.stop()
     win.close()

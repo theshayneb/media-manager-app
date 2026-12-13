@@ -504,12 +504,14 @@ def _add_photo_search(photos, search: QLineEdit) -> None:  # type: ignore[no-unt
     def passes_with_search(item) -> bool:  # type: ignore[no-untyped-def]
         name = item.name.casefold()
         view = getattr(photos, "view_passes", None)  # a label view (photo_views): only its label's photos
+        plain = getattr(photos, "hide_labelled", None)  # the Project Life folder: no labelled photos (photo_views)
         return (all(w in name for w in words()) and (view is None or view(item))
-                and (not active() or passes(item)))
+                and (plain is None or plain(item)) and (not active() or passes(item)))
 
     def apply_with_search() -> None:
         photos._filter_active = lambda: (active() or bool(words())
-                                         or getattr(photos, "view_passes", None) is not None)
+                                         or getattr(photos, "view_passes", None) is not None
+                                         or getattr(photos, "hide_labelled", None) is not None)
         photos._passes_filter = passes_with_search
         try:
             apply()

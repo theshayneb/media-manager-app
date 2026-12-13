@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.69
+
+- The Project Life folder (and its folders) no longer shows photos with a label: they're for their label's album
+  and show in its label view. The count says "Filter on: n of m shown" while some are hidden.
+
 ## 0.7.68
 
 - Label views look for their photos in Camera Roll and Project Life only (all of Pictures took too long).

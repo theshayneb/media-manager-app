@@ -69,6 +69,7 @@ class PhotoViews:
         QTimer.singleShot(60_000, self.look)  # (not while the app is starting)
         photos = self.photos
         photos.view_passes = None  # bars' search filter asks this too
+        photos.hide_labelled = None  # the Project Life folder itself: its labelled photos are hidden (see _plain)
         photos.save_label_view = self.new
         photos.label_of = self.label_of  # (the Layouts tab: a labelled photo isn't regular Project Life)
         open_folder, set_group = photos.open_folder, photos.set_group
@@ -79,6 +80,8 @@ class PhotoViews:
             open_folder(folder)
             if self.active:
                 self._apply_group()
+            elif self._plain(folder) or photos.hide_labelled is not None:
+                photos.apply_filter()
 
         def grouping(key: str) -> None:
             if not self.active:
@@ -221,10 +224,20 @@ class PhotoViews:
             return list(found.values())
 
         photos.model.listing = listing
+        photos.hide_labelled = None
         self.where = common_folder(roots)
         photos.open_folder(self.where)
         photos.apply_filter()
         self.look()  # (anything labelled since comes in when it's done)
+
+    def _plain(self, folder: str) -> bool:
+        """The user's rule: a labelled photo is for its label's album, not regular Project Life, so the Project Life
+        folder (and its folders) doesn't show them (0.7.69); their label views do. Returns whether it hides any."""
+        from .layouts import is_inside
+
+        hide = self.active is None and bool(folder) and is_inside(folder, self.media.print_folder)
+        self.photos.hide_labelled = (lambda item: not (item.meta and item.meta.label)) if hide else None
+        return hide
 
     def leave(self) -> None:
         if self.active is None:

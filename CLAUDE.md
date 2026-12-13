@@ -120,6 +120,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `photos.label_of` (PhotoViews: meta cache, else the label index), `layouts_panel.labelled`; LayoutsPanel's
   selected_group/week_prints(skip=) and TemplatesPanel's week cards leave labelled photos out, except inside a label
   view (photos.view_passes set: its photos are the album's).
+  0.7.69 (user's choice): the print folder (and its folders) opened as a folder hides labelled photos:
+  `photos.hide_labelled` (set by PhotoViews._plain in its open_folder wrapper; bars' search filter applies it).
   December Daily (approved mock-up): a view whose name has "December Daily" → group "day" + `grid.PhotoModel.every_day`
   = 12 (empty GroupHeaders for missing days, `GroupHeader.empty`, drawn orange EMPTY_DAY "nothing yet"; year = most of
   its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows).
