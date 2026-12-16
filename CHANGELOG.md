@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.75
+
+- **Bug 36:** collapsed groups in a label view (December Daily…) came back open.
+  - Status: fixed.
+  - Cause: every label view saved its collapsed groups under the same folder (the one all views open underneath),
+    and a view set its own grouping without bringing its list back, so the list for the folder's grouping was used.
+  - Fix: each view keeps its own list, brought back when it sets its grouping. Groups never collapsed start open.
+  - Test: tests/shell/test_photo_views.py::test_each_label_view_keeps_its_own_collapsed_groups.
+
 ## 0.7.74
 
 - Print size (Edit and the card Fill page): the Week list ends with "Choose a date…", a calendar (today chosen,

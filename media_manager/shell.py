@@ -698,11 +698,16 @@ class MediaWindow(QMainWindow):
 
     # ------------------------------------------------------------ photo groups
     def _remember_collapsed(self) -> None:
-        """Collapsed photo groups are remembered for each folder and grouping (also after a restart)."""
+        """Collapsed photo groups are remembered for each folder and grouping (also after a restart); a label view
+        (December Daily…) keeps its own: views all open the same folder underneath, and shared one list (0.7.75)."""
         photos, model = self.photos, self.photos.model
-        saved = self.media.photo_collapsed  # {"<folder>|<group by>": [titles]}
+        saved = self.media.photo_collapsed  # {"<folder>|<group by>" or "view:<id>|<group by>": [titles]}
+        views = getattr(self, "photo_views", None)
 
         def key(folder: str, group: str) -> str:
+            view = views.active if views is not None else None
+            if view is not None:
+                return f"{photo_views.KEY}{view['id']}|{group}"
             return f"{os.path.normcase(os.path.normpath(folder))}|{group}"
 
         set_collapsed, load_folder, set_group = model.set_collapsed, model.load_folder, photos.set_group
@@ -725,8 +730,12 @@ class MediaWindow(QMainWindow):
                 model.collapsed = set(saved.get(key(model.folder, group), []))
             set_group(group)
 
+        def restore() -> None:  # (a view sets its own grouping without set_group: photo_views._apply_group)
+            model.collapsed = set(saved.get(key(model.folder or "", model.group_by), []))
+
         model.set_collapsed, model.load_folder, photos.set_group = set_collapsed_saved, load_folder_saved, \
             set_group_saved
+        photos.restore_collapsed = restore
 
     def _fit_details(self) -> None:
         """Photo Manager's panel never narrower than its contents (they'd be cut off)."""

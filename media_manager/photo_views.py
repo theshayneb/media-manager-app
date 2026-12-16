@@ -294,6 +294,9 @@ class PhotoViews:
     def _apply_group(self) -> None:
         photos = self.photos
         photos._show_group(self.active.get("group") or photos.model.group_by)
+        restore = getattr(photos, "restore_collapsed", None)  # the view's own collapsed groups (shell)
+        if restore is not None:
+            restore()
         photos.regroup()
 
     # -------------------------------------------------------------- making, changing, removing

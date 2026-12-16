@@ -374,3 +374,77 @@ def test_labelled_photos_are_not_regular_project_life(tmp_path):
     assert len(photos.model.items) == 2 and len(photos.model.all_items) == 3
     win.photo_views.stop()
     win.close()
+
+
+def test_each_label_view_keeps_its_own_collapsed_groups(tmp_path):
+    """Views all open the same folder underneath: each keeps its own collapsed groups (they shared one list), and
+    a view's own grouping brings them back (it was set without set_group, so the list for the folder's grouping
+    was used)."""
+    from datetime import datetime
+
+    QApplication.instance() or QApplication([])
+    from music_manager.core.settings import Settings as MusicSettings
+
+    m = MusicSettings.load()
+    for name in ("Review", "Library"):
+        (tmp_path / name).mkdir()
+    m.review_folder, m.library_folder = str(tmp_path / "Review"), str(tmp_path / "Library")
+    m.save()
+    from media_manager.app import build_window
+    from media_manager.photo_views import KEY
+    from photo_manager.ui.grid import GroupHeader
+
+    pl, other = tmp_path / "Print", tmp_path / "Other"
+    pl.mkdir()
+    other.mkdir()
+    for n in range(4):
+        Image.new("RGB", (10, 10)).save(pl / f"p{n}.jpg")
+    Image.new("RGB", (10, 10)).save(other / "o.jpg")
+    win = build_window()
+    win.show()
+    win.media.print_folder = str(pl)
+    win.photo_views.look = lambda: None  # (no background read of the files' real, empty labels)
+    photos, model = win.photos, win.photos.model
+    _wait(lambda: False, 0.3)
+    photos.open_folder(str(pl))
+    assert _wait(lambda: len(model.all_items) == 4)
+    for i in model.all_items:
+        win.photo_views.index.note(i.path, i.size, i.mtime, "Red")
+
+    def read():
+        for i in model.all_items:
+            i.meta = Meta(label="Red", date_taken=datetime(2026, 12, 1 + int(i.name[1]), 12))
+        photos.regroup()
+
+    def header(day):
+        return next(r.title for r in model.rows if isinstance(r, GroupHeader) and f"December {day}," in r.title)
+
+    def heads():
+        return {r.title.split(",")[1].strip(): r.collapsed for r in model.rows
+                if isinstance(r, GroupHeader) and not r.empty}
+
+    for vid, name in (("dd", "December Daily"), ("mini", "Mini album")):
+        win.media.photo_views.append({"id": vid, "name": name, "folder": str(pl), "label": "Red", "group": "day",
+                                      "sort": "date"})
+    win.fill()
+    photos.set_group("week")  # (the folder's own grouping differs from the views')
+
+    def show(vid):
+        win._clicked(win._item("photos", KEY + vid))
+        QApplication.processEvents()
+        read()
+
+    show("dd")
+    photos.grid.toggle_group(header(1))
+    assert heads()["December 1"] and not heads()["December 2"]
+    show("mini")
+    assert not any(heads().values())  # (not December Daily's)
+    photos.grid.toggle_group(header(3))
+    photos.open_folder(str(other))
+    _wait(lambda: False, 0.3)
+    show("dd")
+    assert heads() == {"December 1": True, "December 2": False, "December 3": False, "December 4": False}
+    show("mini")
+    assert heads() == {"December 1": False, "December 2": False, "December 3": True, "December 4": False}
+    assert set(win.media.photo_collapsed) == {KEY + "dd|day", KEY + "mini|day"}
+    win.close()
