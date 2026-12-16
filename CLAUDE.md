@@ -128,6 +128,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   = 12 (empty GroupHeaders for missing days, `GroupHeader.empty`, drawn orange EMPTY_DAY "nothing yet"; year = most of
   its photos', `month_days`) and `december_daily.DayStrip` (in the grid's top viewport margin; boxes wrap to 2 rows; no title line since 0.7.72,
   the user's request).
+  0.7.73 (user's request, approved mock-up without its tick): right-click a day's box = mark it done by hand (physical
+  cards): view["done_days"] (ISO dates), DayStrip.view/marked/mark/state_of (drawn full green), header note "marked done".
   Planned by day (approved mock-up): `day_plan.py` (no Qt: the album page (view["page"], "6x4") and its page protectors
   PAGES, `fill_day` = the day's prints into pockets by the size in their names, DayFill full/started/empty) +
   layouts.Plan.days (day_left = the back of the day before's right, locked); DayStrip counts pockets, sets

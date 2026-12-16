@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.73
+
+- December Daily: right-click a day's number in the strip to mark it done (for days finished with physical cards the
+  app can't see). It turns green like a full day and its heading says "marked done"; hovering still shows the pockets
+  the app counted. Right-click again to undo. The marks are kept with the December Daily view.
+
 ## 0.7.72
 
 - December Daily: the strip above the grid shows only the day boxes (the "N of 31 days done" line is gone), so the

@@ -225,19 +225,7 @@ class DayStrip(QWidget):
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(QPen(EMPTY_DAY, 1.4))
                 p.drawRoundedRect(box.adjusted(0.7, 0.7, -0.7, -0.7), 5, 5)
-            marked = self.marked(day)
-            p.drawText(box.adjusted(-3, 0, -3, 0) if marked else box, Qt.AlignmentFlag.AlignCenter, str(day.day))
-            if marked:  # a small tick in the corner: marked done by hand
-                tick = QPainterPath()
-                x, y = box.right() - 6.5, box.top() + 3
-                tick.moveTo(x, y + 2)
-                tick.lineTo(x + 1.5, y + 3.6)
-                tick.lineTo(x + 4.2, y)
-                p.save()
-                p.setPen(QPen(QColor("white"), 1.4))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawPath(tick)
-                p.restore()
+            p.drawText(box, Qt.AlignmentFlag.AlignCenter, str(day.day))
         p.end()
 
     # ---------------------------------------------------------------- a click: that day
