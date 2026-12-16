@@ -1,5 +1,5 @@
 import os
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -279,6 +279,34 @@ def test_print_size_week_list(tmp_path):
     assert out.name == "card - 3x4 Border.jpg"
     assert layouts.date_taken(str(out)).date() == date(2026, 10, 11)  # Week 41: Sun Oct 11, noon
     assert win.media.last_print_week == "2026-41"
+
+    # "Choose a date…": a calendar (here answered at once); that day is the copy's date taken.
+    from PySide6.QtCore import QDate
+    from PySide6.QtWidgets import QDialog
+
+    from media_manager import date_choice
+
+    def answer(box):  # type: ignore[no-untyped-def]
+        box.calendar.setSelectedDate(QDate(2026, 3, 3))
+        return QDialog.DialogCode.Accepted
+
+    old = QDialog.exec
+    QDialog.exec = answer
+    try:
+        win.edit.view.start_print()
+        last = combo.count() - 1
+        assert combo.itemData(last) == date_choice.PICK
+        combo.setCurrentIndex(last)
+        combo.activated.emit(last)
+    finally:
+        QDialog.exec = old
+    assert combo.currentData() == "date:2026-03-03"
+    win.edit.view.apply_print()
+    win.photos.bg.wait(10000)
+    _wait(lambda: False, 0.3)
+    [second] = [p for p in (tmp_path / "Project Life").glob("*.jpg") if p != out]
+    assert layouts.date_taken(str(second)) == datetime(2026, 3, 3, 12, 0)  # (a card: noon)
+    assert win.media.last_print_week == "2026-41"  # (a chosen day isn't a week to remember)
     win.close()
 
 

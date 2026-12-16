@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 
 from music_manager.ui.workers import Background
 
-from . import card_edit, layouts, print_size, template_fill, template_layers, template_paint
+from . import card_edit, date_choice, layouts, print_size, template_fill, template_layers, template_paint
 from .card_edit import PictureStep, TextStep
 from .card_tools import HANDLE_CURSORS, SNAP, draw_centre_lines, draw_handles, handle_at
 from .template_fill import Placement
@@ -1273,11 +1273,15 @@ class FillMode:
         for label, data in items:
             combo.addItem(label, data)
         combo.setCurrentIndex(current)
+        date_choice.add_choose(combo, self._week_start())  # + "Choose a date…" (a calendar)
         combo.blockSignals(False)
 
     def _card_date(self):  # type: ignore[no-untyped-def]
-        """The card's date taken: photo 1's, moved into the week chosen."""
+        """The card's date taken: photo 1's, moved into the week chosen (or the day chosen on the calendar)."""
         taken, week = self._taken(), self.view.week.currentData() or ""
+        day = date_choice.chosen_day(week)
+        if day is not None:
+            return date_choice.on_day(taken, day)
         days = print_size.week_range(week, self._week_start()) if week else None
         return print_size.week_date(taken, *days, self._week_start()) if days else taken
 
@@ -1372,7 +1376,7 @@ class FillMode:
         extras = list(view.extras)
         size, border, box = view.chosen_size(), view.border.isChecked(), view.print_box()
         folder, taken, label, et = media.print_folder, self._card_date(), self._label(), self.photos.et
-        if view.week.currentData():
+        if view.week.currentData() and date_choice.chosen_day(view.week.currentData()) is None:
             media.last_print_week = view.week.currentData()
         self.photos.status.setText("Saving the card…")
         self.leave()

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from photo_manager.core.media import kind
 
-from . import print_size
+from . import date_choice, print_size
 from .edit_view import EditView
 from .photo_edit import can_edit, save_in_photos
 
@@ -189,6 +189,7 @@ class EditMode:
         for label, data in items:
             combo.addItem(label, data)
         combo.setCurrentIndex(current)
+        date_choice.add_choose(combo, getattr(self.photos.settings, "week_start", "sunday"))
         combo.blockSignals(False)
 
     def _print(self, path: str, box: tuple, size: str, border: bool, week: str = "") -> None:
@@ -205,6 +206,9 @@ class EditMode:
             media.print_folder = folder
         adjustments, turn, folder, et = self.view.adjustments(), self.view.turn, media.print_folder, self.photos.et
         taken = self._taken(path)
+        day = date_choice.chosen_day(week)
+        if day is not None:  # a day chosen on the calendar: that's its date taken
+            taken, week = date_choice.on_day(taken, day), ""
         if week:  # its date taken in the scrapbook week chosen
             from photo_manager.ui.grid import album_week_dates
 
