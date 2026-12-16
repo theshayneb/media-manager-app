@@ -186,6 +186,17 @@ def test_december_daily_shows_every_day(tmp_path):
 
     pic = strip.grab()  # draws without trouble (full, started and empty days)
     assert not pic.isNull()
+    # Marked done by hand (physical cards the app can't see): right-click on its box.
+    strip.refresh()
+    nine, before = strip.days[8][0], strip.state_of(*strip.days[8])
+    assert before != "full" and not strip.marked(nine)
+    strip.mark(nine, True)
+    assert view["done_days"] == ["2026-12-09"] and strip.state_of(*strip.days[8]) == "full"
+    head = next(r for r in photos.model.rows if isinstance(r, GroupHeader) and "December 9," in r.title)
+    assert head.note == "marked done" and not head.started
+    assert not strip.grab().isNull()
+    strip.mark(nine, False)
+    assert view["done_days"] == [] and strip.state_of(*strip.days[8]) == before
     strip.jump(31)
     QApplication.processEvents()
     assert photos.grid.verticalScrollBar().value() > 0

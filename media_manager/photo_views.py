@@ -225,6 +225,7 @@ class PhotoViews:
         label = view["label"]
         if is_december_daily(view.get("name", "")):  # every day of December, by day (approved mock-up)
             photos.model.every_day = 12
+            self.strip.view = view
             view["group"] = "day"
             self.strip.page = view.get("page") or day_plan.DEFAULT_PAGE
         else:
