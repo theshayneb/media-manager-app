@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.74
+
+- Print size (Edit and the card Fill page): the Week list ends with "Choose a date…", a calendar (today chosen,
+  weeks starting as the album's do). The day picked is the print copy's date taken, so it lands in that day's week.
+
 ## 0.7.73
 
 - December Daily: right-click a day's number in the strip to mark it done (for days finished with physical cards the

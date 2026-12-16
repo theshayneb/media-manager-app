@@ -151,7 +151,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   TextPanel ("Text on this card"), Open in <Windows' app> + ▾ Open with… (`open_with.py`). Save card = a print copy:
   `make_card` renders at the print's pixels, `print_size.make_print`, `template_fill.write_card`
   ("<size> - <template> - MM-DD-YYYY.jpg"; `card_of` ignores the size). `print_size.week_choices`/`week_range` shared
-  with Edit. TextStep gained tracking/caps/leading.
+  with Edit. 0.7.74 (user's request, approved mock-up): `date_choice.py` adds "Choose a date…" to both Week lists
+  (add_choose: QCalendarWidget, no week numbers, album's first weekday; data "date:YYYY-MM-DD" → chosen_day/on_day =
+  the copy's date taken, photo's time kept, else noon; not saved as last_print_week). TextStep gained tracking/caps/leading.
   Since 0.7.59 (approved mock-up): a text's box moves (drag) and its width changes (side handles; Canvas.text_box_rect,
   _drag_box); pictures put on the card = FillView.extras (card_edit.PictureStep, boxes as fractions of the template;
   ＋ Add picture…, drops from Explorer, a strip photo dropped outside the spots), drawn on top by
