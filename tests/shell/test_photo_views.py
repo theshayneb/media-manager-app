@@ -113,8 +113,10 @@ def test_december_daily_shows_every_day(tmp_path):
     win.resize(1200, 800)
     win.media.print_folder = str(pl)  # (the plan is kept there)
     photos = win.photos
-    # (no background look: it read the files' real, empty labels over this test's own and the views came out empty)
+    # (no background look, and no reading of the files' metadata: both put the files' real, empty labels over this
+    # test's own, and a view opened after that came out empty)
     win.photo_views.look = lambda: None
+    photos._load_meta = lambda paths: None
     _wait(lambda: False, 0.5)
 
     def read():
@@ -405,6 +407,7 @@ def test_each_label_view_keeps_its_own_collapsed_groups(tmp_path):
     win.media.print_folder = str(pl)
     win.photo_views.look = lambda: None  # (no background read of the files' real, empty labels)
     photos, model = win.photos, win.photos.model
+    photos._load_meta = lambda paths: None
     _wait(lambda: False, 0.3)
     photos.open_folder(str(pl))
     assert _wait(lambda: len(model.all_items) == 4)
