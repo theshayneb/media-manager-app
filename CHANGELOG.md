@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.76
+
+- **Blur background** in Edit (Blur button or B): the subject is found by itself and everything else is blurred.
+  Paint with the brush to fix it: Keep sharp or Blur, [ ] brush size, Ctrl+Z undoes a stroke, Strength slider,
+  "Show what's sharp" tints what will be blurred, Find subject again. Saved like other edits; Print size copies too.
+- **Save, keep editing** in Edit (Ctrl+S): saves and keeps the photo open, e.g. to use Print size next.
+- **Bug 37:** the Layouts tab could keep showing the week selected just before.
+  - Status: fixed.
+  - Cause: a refresh asked for while the last one was still reading was dropped.
+  - Fix: it is done once the reading finishes.
+  - Test: tests/shell/test_print_and_layouts.py::test_in_the_project_life_folder_the_selected_group_counts.
+
 ## 0.7.75
 
 - **Bug 36:** collapsed groups in a label view (December Daily…) came back open.
