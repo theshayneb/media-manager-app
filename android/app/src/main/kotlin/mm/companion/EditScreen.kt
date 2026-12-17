@@ -299,6 +299,7 @@ fun EditScreen(model: AppModel, photo: Photo) {
             BlurPanel(blur ?: BlurEdit(BLUR_STRENGTH), finding, keepSharp, brush, showSharp,
                 onKeep = { keepSharp = it }, onBrush = { brush = it }, onShowSharp = { showSharp = it },
                 onStrength = { blur = (blur ?: BlurEdit(BLUR_STRENGTH)).copy(strength = it) },
+                onEdges = { blur = (blur ?: BlurEdit(BLUR_STRENGTH)).copy(edges = it) },
                 onUndo = { blur?.let { b -> if (b.strokes.isNotEmpty()) blur = b.copy(strokes = b.strokes.dropLast(1)) } },
                 onFindAgain = { blur?.let { b -> blur = b.copy(strokes = emptyList()) } },
                 onCancel = { cancelBlur() }, modifier = Modifier.weight(1f))
@@ -591,16 +592,16 @@ private fun PhotoView(after: ImageBitmap, before: ImageBitmap, split: Float, hol
 /** "Show what's sharp": blue over what will be blurred (a quarter of the preview's size), turned as it's shown. */
 private fun washOf(p: Pixels, b: BlurEdit, s: Subject, t: Turn): ImageBitmap {
     val w = max(1, p.width / 4); val h = max(1, p.height / 4)
-    val m = blurMask(w, h, s, b.strokes)
+    val m = blurMask(w, h, s, b.strokes, b.edges)
     val px = IntArray(w * h) { ((((1 - m[it]) * 0.45f * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x2F7BFF }
     return t.apply(Pixels(w, h, px)).toBitmap().asImageBitmap()
 }
 
-/** Blur background's panel: Keep sharp / Blur, Undo, Strength, Brush size, Show what's sharp, Find subject again, Cancel. */
+/** Blur background's panel: Keep sharp / Blur, Undo, Strength, Brush size, Edges, Show what's sharp, Find subject again, Cancel. */
 @Composable
 private fun BlurPanel(blur: BlurEdit, finding: Boolean, keepSharp: Boolean, brush: Float, showSharp: Boolean,
                       onKeep: (Boolean) -> Unit, onBrush: (Float) -> Unit, onShowSharp: (Boolean) -> Unit,
-                      onStrength: (Int) -> Unit, onUndo: () -> Unit, onFindAgain: () -> Unit, onCancel: () -> Unit,
+                      onStrength: (Int) -> Unit, onEdges: (Int) -> Unit, onUndo: () -> Unit, onFindAgain: () -> Unit, onCancel: () -> Unit,
                       modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(Panel).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(if (finding) "Finding the subject…" else "Found the subject. Paint with a finger to fix it.", fontSize = 13.sp, color = Dim)
@@ -625,6 +626,11 @@ private fun BlurPanel(blur: BlurEdit, finding: Boolean, keepSharp: Boolean, brus
             Text("${brush.roundToInt()}", fontSize = 14.sp, color = Dim)
         }
         Slider(brush, onBrush, valueRange = 8f..120f)
+        Row(Modifier.fillMaxWidth()) {
+            Text("Edges (crisp ← → soft)", fontSize = 14.sp, color = Color(0xFFE8EAED)); Spacer(Modifier.weight(1f))
+            Text("${blur.edges}", fontSize = 14.sp, color = Dim)
+        }
+        Slider(blur.edges.toFloat(), { onEdges(it.roundToInt()) }, valueRange = 0f..100f)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Show what's sharp", fontSize = 14.sp, color = Color(0xFFE8EAED)); Spacer(Modifier.weight(1f))
             Switch(showSharp, onShowSharp)

@@ -18,6 +18,7 @@ import kotlin.math.sqrt
 
 const val SUBJECT_SIDE = 320       // what the model looks at
 const val BLUR_STRENGTH = 50       // the Strength slider when Blur is first opened
+const val BLUR_EDGES = 25          // the Edges slider: how gently the subject fades into the blur (0 crisp .. 100 soft)
 private const val MASK_SIDE = 1600 // the sharp/blurred map is soft: made no bigger than this, stretched over the photo
 private const val SMALL_SIDE = 2400 // the background is blurred on a copy no bigger than this
 private val MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
@@ -26,7 +27,7 @@ private val STD = floatArrayOf(0.229f, 0.224f, 0.225f)
 /** One brush stroke: Keep sharp (keep) or Blur; radius = a fraction of the photo's longer side. */
 data class BlurStroke(val keep: Boolean, val radius: Double, val points: List<Pair<Double, Double>>)
 
-data class BlurEdit(val strength: Int = 0, val strokes: List<BlurStroke> = emptyList()) {
+data class BlurEdit(val strength: Int = 0, val strokes: List<BlurStroke> = emptyList(), val edges: Int = BLUR_EDGES) {
     val unchanged get() = strength <= 0
 }
 
@@ -86,8 +87,11 @@ class SubjectFinder(model: ByteArray) : AutoCloseable {
     override fun close() = session.close()
 }
 
-/** The subject with the strokes painted over it (1 = sharp), w × h, its edge softened a little (blur.mask). */
-fun blurMask(w: Int, h: Int, subject: Subject, strokes: List<BlurStroke>): FloatArray {
+/** How far the sharp/blurred border is softened, in pixels (blur.edge_sigma: Edges 0 = 0.1% of the longer side .. 100 = 1.6%). */
+fun edgeSigma(longer: Int, edges: Int) = max(0.5, longer * (0.001 + edges / 100.0 * 0.015))
+
+/** The subject with the strokes painted over it (1 = sharp), w × h, its edge softened (Edges; blur.mask). */
+fun blurMask(w: Int, h: Int, subject: Subject, strokes: List<BlurStroke>, edges: Int = BLUR_EDGES): FloatArray {
     val m = FloatArray(w * h)
     for (y in 0 until h) for (x in 0 until w) m[y * w + x] = subject.at((x + 0.5) / w, (y + 0.5) / h)
     val longer = max(w, h)
@@ -105,7 +109,7 @@ fun blurMask(w: Int, h: Int, subject: Subject, strokes: List<BlurStroke>): Float
             }
         }
     }
-    val soft = gaussian(m, w, h, max(0.5, longer * 0.002))
+    val soft = gaussian(m, w, h, edgeSigma(longer, edges))
     for (i in soft.indices) soft[i] = soft[i].coerceIn(0f, 1f)
     return soft
 }
@@ -119,7 +123,7 @@ fun applyBlur(p: Pixels, blur: BlurEdit?, subject: Subject): Pixels {
     val w = p.width; val h = p.height; val longer = max(w, h)
     val km = max(1.0, longer / MASK_SIDE.toDouble())
     val mw = max(1, (w / km).roundToInt()); val mh = max(1, (h / km).roundToInt())
-    val mask = blurMask(mw, mh, subject, blur.strokes)
+    val mask = blurMask(mw, mh, subject, blur.strokes, blur.edges)
     val mx = mw.toDouble() / w; val my = mh.toDouble() / h
     fun sharp(x: Int, y: Int) = sample(mask, mw, mh, (x + 0.5) * mx - 0.5, (y + 0.5) * my - 0.5)
 

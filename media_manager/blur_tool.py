@@ -1,5 +1,5 @@
 """Edit's Blur background tool (the user's approved mock-up, 0.7.76): the Blur button beside Text/Fill/Picture (B)
-and its bar — Keep sharp / Blur brushes, Brush size ([ ]), Strength, Show what's sharp, Find subject again;
+and its bar — Keep sharp / Blur brushes, Brush size ([ ]), Strength, Edges, Show what's sharp, Find subject again;
 Undo (Ctrl+Z), Done (Enter), Cancel (Esc). The work is blur.py's; strokes are painted on the photo as shown and kept
 as fractions of the photo as it is."""
 
@@ -89,6 +89,15 @@ class BlurTool:
         r1.addWidget(self.strength)
         r1.addWidget(self.strength_number)
         r1.addSpacing(6)
+        r1.addWidget(QLabel("Edges"))
+        self.edges = self._slider((0, 100), blur_core.EDGES,
+                                  "Crisp ← → soft: how gently the subject fades into the blur")
+        self.edges_number = QLabel(str(blur_core.EDGES))
+        self.edges_number.setMinimumWidth(26)
+        self.edges.valueChanged.connect(self._edges)
+        r1.addWidget(self.edges)
+        r1.addWidget(self.edges_number)
+        r1.addSpacing(6)
         self.show_sharp = QCheckBox("Show what's sharp")
         self.show_sharp.setToolTip("A blue wash over what will be blurred")
         self.show_sharp.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -142,7 +151,7 @@ class BlurTool:
         subject = self._subject(original)
         if subject is None:
             return original
-        key = (id(original), self.state.strength, len(self.state.strokes),
+        key = (id(original), self.state.strength, self.state.edges, len(self.state.strokes),
                id(self.state.strokes[-1]) if self.state.strokes else 0)
         if self._cache is None or self._cache[0] != key:
             self._cache = (key, blur_core.apply_blur(original, self.state, subject))
@@ -196,10 +205,13 @@ class BlurTool:
         view.view.setCursor(Qt.CursorShape.CrossCursor)  # (and the brush's circle around it)
         if self.state.unchanged():
             self.state.strength = self.strength.value() or blur_core.STRENGTH
-        self.strength.blockSignals(True)
-        self.strength.setValue(self.state.strength)
-        self.strength.blockSignals(False)
-        self.strength_number.setText(str(self.state.strength))
+            self.state.edges = self.edges.value()
+        for slider, label, value in ((self.strength, self.strength_number, self.state.strength),
+                                     (self.edges, self.edges_number, self.state.edges)):
+            slider.blockSignals(True)
+            slider.setValue(value)
+            slider.blockSignals(False)
+            label.setText(str(value))
         if self._subject(view.original) is None:
             self.hint.setText("The subject couldn't be found: paint Keep sharp over it")
         view._update()
@@ -232,6 +244,12 @@ class BlurTool:
         self.strength_number.setText(str(value))
         if self.open:
             self.state.strength = value
+            self.view._update()
+
+    def _edges(self, value: int) -> None:
+        self.edges_number.setText(str(value))
+        if self.open:
+            self.state.edges = value
             self.view._update()
 
     def find_again(self) -> None:
@@ -328,12 +346,12 @@ class BlurTool:
         subject = self._subject(original)
         if subject is None:
             return None
-        key = (id(original), len(self.state.strokes), id(self.state.strokes[-1]) if self.state.strokes else 0,
-               self.view.turn)
+        key = (id(original), self.state.edges, len(self.state.strokes),
+               id(self.state.strokes[-1]) if self.state.strokes else 0, self.view.turn)
         if self._overlay is None or self._overlay[0] != key:
             from PIL import Image
 
-            m = blur_core.mask(original.size, subject, self.state.strokes)
+            m = blur_core.mask(original.size, subject, self.state.strokes, self.state.edges)
             alpha = Image.fromarray(np.clip((1 - m) * 0.45 * 255, 0, 255).astype(np.uint8), "L")
             alpha = self.view.turn.image(alpha)
             rgba = Image.new("RGBA", alpha.size, (WASH.red(), WASH.green(), WASH.blue(), 0))

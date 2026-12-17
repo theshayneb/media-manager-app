@@ -46,9 +46,10 @@ fun Change.toJson(): JSONObject = JSONObject().apply {
     }
 }
 
-/** Blur background: {"strength": 50, "strokes": [{"keep": true, "radius": 0.02, "points": [x, y, x, y, …]}]}. */
+/** Blur background: {"strength": 50, "edges": 25, "strokes": [{"keep": true, "radius": 0.02, "points": [x, y, x, y, …]}]}. */
 fun mm.core.BlurEdit.toJson(): JSONObject = JSONObject().apply {
     put("strength", strength)
+    put("edges", edges)
     put("strokes", JSONArray(strokes.map { s ->
         JSONObject().put("keep", s.keep).put("radius", s.radius)
             .put("points", JSONArray(s.points.flatMap { (x, y) -> listOf(x, y) }))
@@ -62,7 +63,7 @@ fun blurFromJson(o: JSONObject): mm.core.BlurEdit {
         val pts = s.getJSONArray("points")
         mm.core.BlurStroke(s.getBoolean("keep"), s.getDouble("radius"),
             (0 until pts.length() / 2).map { pts.getDouble(2 * it) to pts.getDouble(2 * it + 1) })
-    })
+    }, o.optInt("edges", mm.core.BLUR_EDGES))
 }
 
 private fun JSONArray.strings() = (0 until length()).map { getString(it) }

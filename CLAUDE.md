@@ -33,6 +33,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   from get-face-models.ps1; `Blur` = strength + `Stroke`s (Keep sharp/Blur, fractions of the upright photo); the
   background blurred on a downscaled copy, weighted so the subject leaves no halo) and `blur_tool.py` (BlurTool: B,
   brush [ ], Ctrl+Z, Enter, "Show what's sharp" wash). Saved like other edits (save_edit/save_print(blur=)).
+  Edges slider (user's request, approved mock-up): Blur.edges (EDGES = 25, 0 crisp .. 100 soft) → `edge_sigma`
+  (0.1%..1.6% of the longer side) softens the mask; phone: BlurEdit.edges/`edgeSigma`, JSON "edges", BlurPanel.
   Phone (approved mock-up): `core` Blur.kt (the same maths; SubjectFinder = ONNX Runtime, compileOnly in core, the PC JVM's
   in its tests, onnxruntime-android in app; u2netp.onnx in app assets, downloaded by android.yml, gitignored),
   Change.Edit.blur (SyncQueue blur JSON; Sync replays it on OneDrive's copy), EditIO.editImage(blur, finder) blurs the

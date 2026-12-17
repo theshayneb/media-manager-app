@@ -74,6 +74,19 @@ class BlurTest {
         assertTrue(m[10 * 200 + 15] > 0.9f)
     }
 
+    @Test fun edgesSoftenWhereTheSubjectMeetsTheBlur() {
+        fun border(edges: Int): Int {  // pixels along a line out of the disc between sharp and blurred
+            val m = blurMask(200, 150, discSubject(), emptyList(), edges)
+            return (100 until 200).count { m[75 * 200 + it] > 0.05f && m[75 * 200 + it] < 0.95f }
+        }
+        assertTrue(border(0) < border(BLUR_EDGES) && border(BLUR_EDGES) < border(100), "${border(0)} ${border(BLUR_EDGES)} ${border(100)}")
+        val p = scene()
+        val crisp = applyBlur(p, BlurEdit(BLUR_STRENGTH, edges = 0), discSubject())
+        val soft = applyBlur(p, BlurEdit(BLUR_STRENGTH, edges = 100), discSubject())
+        assertEquals(p.argb[75 * 200 + 100], soft.argb[75 * 200 + 100])  // the middle stays sharp
+        assertTrue(!crisp.argb.contentEquals(soft.argb))
+    }
+
     @Test fun aBigPhotoIsQuick() {
         val p = scene(4032, 3024)
         val t = System.nanoTime()

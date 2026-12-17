@@ -75,6 +75,23 @@ def test_the_background_is_blurred_and_strokes_fix_the_subject():
     assert m[150, 200] < 0.2 and m[150, 3] > 0.8 and m[150, 155] > 0.8  # (155: in the disc, off the Blur stroke)
 
 
+def test_edges_soften_where_the_subject_meets_the_blur():
+    im = _photo()
+    subject = _disc(im.size)
+
+    def border(edges: int) -> int:  # how many pixels along a line out of the disc are between sharp and blurred
+        m = blur.mask(im.size, subject, [], edges)
+        return int(((m[150, 200:] > 0.05) & (m[150, 200:] < 0.95)).sum())
+
+    assert border(0) < border(blur.EDGES) < border(100)
+    assert border(0) <= 4 and border(100) >= 12
+    crisp = blur.apply_blur(im, blur.Blur(60, edges=0), subject)
+    soft = blur.apply_blur(im, blur.Blur(60, edges=100), subject)
+    assert crisp.getpixel((200, 150)) == im.getpixel((200, 150))  # the middle stays sharp either way
+    assert soft.getpixel((200, 150)) == im.getpixel((200, 150))
+    assert crisp.tobytes() != soft.tobytes()
+
+
 @pytest.mark.skipif(blur.model_path() is None, reason="u2netp.onnx isn't in vendor/faces")
 def test_the_model_finds_the_subject():
     found = blur.find_subject(_photo(800, 600))
@@ -145,14 +162,19 @@ def test_blur_in_the_edit_window(tmp_path, monkeypatch):
     assert tool.size.value() == round(blur_tool.BRUSH * 1.25)
     tool.strength.setValue(80)
     assert tool.state.strength == 80
+    assert tool.state.edges == blur.EDGES and tool.edges.value() == blur.EDGES
+    tool.edges.setValue(70)
+    assert tool.state.edges == 70 and tool.edges_number.text() == "70"
     view.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier))
-    assert not tool.open and tool.settings().strength == 80  # Done: kept
+    assert not tool.open and tool.settings().strength == 80 and tool.settings().edges == 70  # Done: kept
 
     # Cancel takes back what was done since it was opened.
     tool.start()
+    assert tool.edges.value() == 70  # (the slider shows the edit's own)
     tool.strength.setValue(20)
+    tool.edges.setValue(5)
     tool.cancel()
-    assert not tool.open and tool.state.strength == 80
+    assert not tool.open and tool.state.strength == 80 and tool.state.edges == 70
 
     # Print size: the copy is blurred too.
     view.start_print()

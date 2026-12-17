@@ -19,6 +19,7 @@ MODEL = "u2netp.onnx"
 SIDE = 320  # what the model looks at
 MEAN, STD = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32)
 STRENGTH = 50  # the Strength slider when Blur is first opened
+EDGES = 25  # the Edges slider: how gently the subject fades into the blur (0 crisp .. 100 soft; the user's request)
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Stroke:
 class Blur:
     strength: int = 0               # 0 = none .. 100
     strokes: list[Stroke] = field(default_factory=list)
+    edges: int = EDGES              # 0 = crisp .. 100 = soft
 
     def unchanged(self) -> bool:
         return self.strength <= 0
@@ -75,8 +77,13 @@ def find_subject(image: Image.Image) -> np.ndarray:
     return cv2.resize(out.astype(np.float32), image.size, interpolation=cv2.INTER_LINEAR)
 
 
-def mask(size: tuple[int, int], subject: np.ndarray, strokes: list[Stroke]) -> np.ndarray:
-    """The subject with the user's strokes painted over it (1 = sharp), its edge softened a little."""
+def edge_sigma(longer: int, edges: int) -> float:
+    """How far the sharp/blurred border is softened, in pixels (Edges 0: 0.1% of the longer side .. 100: 1.6%)."""
+    return max(0.5, longer * (0.001 + edges / 100 * 0.015))
+
+
+def mask(size: tuple[int, int], subject: np.ndarray, strokes: list[Stroke], edges: int = EDGES) -> np.ndarray:
+    """The subject with the user's strokes painted over it (1 = sharp), its edge softened (Edges)."""
     import cv2
 
     w, h = size
@@ -91,7 +98,7 @@ def mask(size: tuple[int, int], subject: np.ndarray, strokes: list[Stroke]) -> n
         if pts:
             cv2.circle(m, pts[0], thick // 2, value, -1, cv2.LINE_AA)
             cv2.circle(m, pts[-1], thick // 2, value, -1, cv2.LINE_AA)
-    return cv2.GaussianBlur(np.clip(m, 0, 1), (0, 0), max(0.5, longer * 0.002))
+    return np.clip(cv2.GaussianBlur(np.clip(m, 0, 1), (0, 0), edge_sigma(longer, edges)), 0, 1)
 
 
 def apply_blur(image: Image.Image, blur: Blur | None, subject: np.ndarray | None = None) -> Image.Image:
@@ -104,7 +111,7 @@ def apply_blur(image: Image.Image, blur: Blur | None, subject: np.ndarray | None
     alpha = image.getchannel("A") if image.mode == "RGBA" else None
     arr = np.asarray(image.convert("RGB"), np.float32)
     h, w = arr.shape[:2]
-    m = mask((w, h), find_subject(image) if subject is None else subject, blur.strokes)[:, :, None]
+    m = mask((w, h), find_subject(image) if subject is None else subject, blur.strokes, blur.edges)[:, :, None]
     sigma = max(0.5, blur.strength / 100 * 0.025 * max(w, h))
     back = 1 - m
     # A strong blur is smooth: done on a copy shrunk so the blur is ~4 px there, then enlarged (a 12 MP photo took
