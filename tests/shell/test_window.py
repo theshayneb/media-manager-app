@@ -646,8 +646,15 @@ def test_edit_mode_in_the_main_window(tmp_path, monkeypatch):
     edit.view.start_print()
     assert edit.view.printing
     edit.view.cancel_crop()
+    # Ctrl+S: the same (and a label shortcut on Ctrl+S is off while editing, else neither would work)
+    star = [sc for sc in photos.label_shortcuts if sc.key() == edit.save_key.key()]
+    assert edit.save_key.isEnabled() and all(not sc.isEnabled() for sc in star)
+    edit.view.values["brightness"].setValue(30)
+    edit.save_key.activated.emit()
+    assert _wait(lambda: not photos.bg.pending and edit.view.adjustments().unchanged(), 5) and edit.active
     edit.view.close_with_shortcut()
     assert not edit.active
+    assert not edit.save_key.isEnabled() and all(sc.isEnabled() for sc in star)
     win.close()
 
 

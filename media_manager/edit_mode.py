@@ -8,6 +8,7 @@ import os
 from dataclasses import asdict
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QMessageBox
 
 from photo_manager.core.media import kind
@@ -28,6 +29,11 @@ class EditMode:
         self.came_from = None
         self.view.finished.connect(self._finished)
         self.view.save_kept.connect(self.save_keep)
+        # Ctrl+S = "Save, keep editing" (the user's request; they moved the Star label off Ctrl+S). Only on in Edit.
+        self.save_key = QShortcut(QKeySequence("Ctrl+S"), shell)
+        self.save_key.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.save_key.setEnabled(False)
+        self.save_key.activated.connect(self.view.save_keep)
         self.view.navigate.connect(self.go)
         self.view.crop_requested.connect(self._crop)
         self.view.print_requested.connect(self._print)
@@ -93,13 +99,23 @@ class EditMode:
         self._title()
         photos.stack.setCurrentWidget(self.view)
         self.active = True
+        self._save_key(True)
         QTimer.singleShot(0, lambda: shell.resizeDocks([self.dock], [self.view.panel.minimumWidth() + 10],
                                                        Qt.Orientation.Horizontal))
         self.view.setFocus()
 
+    def _save_key(self, on: bool) -> None:
+        """Ctrl+S on while editing; a label shortcut on the same keys (Star was Ctrl+S) is off meanwhile, else
+        neither would work."""
+        self.save_key.setEnabled(on)
+        for sc in getattr(self.photos, "label_shortcuts", []):
+            if sc.key() == self.save_key.key():
+                sc.setEnabled(not on)
+
     def leave(self) -> None:
         photos, shell = self.photos, self.shell
         self.active = False
+        self._save_key(False)
         self.dock.hide()
         shell.folders_dock.show()
         back = photos.grid  # (the big preview is only for videos and comparing now)
