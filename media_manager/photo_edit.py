@@ -444,8 +444,9 @@ def edit_selected(photos) -> None:  # type: ignore[no-untyped-def]
 
 
 def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[no-untyped-def]
-                   turn: Turn = Turn(), steps: list | None = None, dpi: float = 300) -> None:
-    """Write the edit (on Photos' file thread) and show the result in the grid. With steps (Text, Fill): a copy."""
+                   turn: Turn = Turn(), steps: list | None = None, dpi: float = 300, then=None) -> None:
+    """Write the edit (on Photos' file thread) and show the result in the grid. With steps (Text, Fill): a copy.
+    then(new_path): after it's saved (Edit's "Save, keep editing" opens what was saved)."""
     from PySide6.QtWidgets import QMessageBox
 
     et = photos.et
@@ -463,6 +464,8 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
             photos._load_meta([new_path])
             photos.refresh_sidebar()
             photos.status.setText(f"Saved {os.path.basename(new_path)}. The blank card is as it was.")
+            if then is not None:
+                then(new_path)
             return
         if os.path.normcase(new_path) == os.path.normcase(path):
             photos.model.refresh_file(new_path)
@@ -482,5 +485,7 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
             photos._preview_show_current()
         photos.refresh_sidebar()
         photos.status.setText("Saved the edit. The original is in the Recycle Bin.")
+        if then is not None:
+            then(new_path)
 
     photos.bg.run(lambda: save_edit(path, adjustments, et, turn, steps, dpi), done)

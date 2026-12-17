@@ -238,6 +238,7 @@ class EditView(QWidget):
     photo area; its sliders (self.panel) go in a side panel in the Folders panel's place (see edit_mode)."""
 
     finished = Signal(str)   # "save" or "cancel"
+    save_kept = Signal()     # "Save, keep editing": saved, and the photo stays open (0.7.76)
     navigate = Signal(int)   # ← / →: the previous / next photo
     crop_requested = Signal(str, tuple, bool)  # path, box (upright pixels of the full photo), as a copy
     print_requested = Signal(str, tuple, str, bool, str)  # path, box (as shown, full size), size, border, week
@@ -329,10 +330,16 @@ class EditView(QWidget):
         cancel.setAutoDefault(False)
         cancel.setToolTip("Leave without saving (Shift+E asks first if you changed anything)")
         cancel.clicked.connect(self.reject)
+        # The user's request: save, then Print size without opening the photo again.
+        self.keep_btn = QPushButton("Save, keep editing")
+        self.keep_btn.setToolTip("Save the edit and stay here, e.g. to make a print copy next")
+        self.keep_btn.setEnabled(False)
+        self.keep_btn.clicked.connect(self.save_keep)
         self.save_btn = QPushButton("Save")
+        self.save_btn.setToolTip("Save the edit and close")
         self.save_btn.setEnabled(False)
         self.save_btn.clicked.connect(self.accept)
-        for b in (self.before_btn, reset, cancel, self.save_btn):
+        for b in (self.before_btn, reset, cancel, self.keep_btn, self.save_btn):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keys (space, ←/→) stay with the photo
             foot.addWidget(b)
 
@@ -510,6 +517,7 @@ class EditView(QWidget):
 
     def _update(self) -> None:
         self.save_btn.setEnabled(self.changed())
+        self.keep_btn.setEnabled(self.changed())
         self._timer.start()
 
     # ---------------------------------------------------------------- flip and rotate
@@ -802,6 +810,10 @@ class EditView(QWidget):
     def accept(self) -> None:
         self._result = 1
         self.finished.emit("save")
+
+    def save_keep(self) -> None:
+        if self.changed() and not self.cropping:
+            self.save_kept.emit()
 
     def reject(self) -> None:
         self._result = 0

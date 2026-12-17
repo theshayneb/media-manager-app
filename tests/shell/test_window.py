@@ -628,6 +628,26 @@ def test_edit_mode_in_the_main_window(tmp_path, monkeypatch):
     assert edit.active
     edit.view.close_with_shortcut()  # Shift+E with nothing changed: just leaves
     assert not edit.active
+
+    # "Save, keep editing" (the user's request): saved, and the photo stays open (saved, sliders at 0), ready for
+    # Print size.
+    photos.grid.select_paths([str(pics / "a.jpg")], current=str(pics / "a.jpg"))
+    photos.edit_mode.toggle()
+    assert edit.active and not edit.view.keep_btn.isEnabled()
+    edit.view.values["brightness"].setValue(-60)
+    assert edit.view.keep_btn.isEnabled()
+    edit.view.keep_btn.click()
+    assert edit.active and photos.stack.currentWidget() is edit.view
+    assert _wait(lambda: not photos.bg.pending and edit.view.adjustments().unchanged(), 5)
+    assert edit.active and edit.view.path == str(pics / "a.jpg") and not edit.view.keep_btn.isEnabled()
+    with Image.open(pics / "a.jpg") as im:
+        assert im.getpixel((5, 5))[0] < 125  # darker again: saved
+    assert edit.view.original.getpixel((5, 5))[0] < 125  # (and what's shown is the saved photo)
+    edit.view.start_print()
+    assert edit.view.printing
+    edit.view.cancel_crop()
+    edit.view.close_with_shortcut()
+    assert not edit.active
     win.close()
 
 

@@ -27,6 +27,7 @@ class EditMode:
         self.active = False
         self.came_from = None
         self.view.finished.connect(self._finished)
+        self.view.save_kept.connect(self.save_keep)
         self.view.navigate.connect(self.go)
         self.view.crop_requested.connect(self._crop)
         self.view.print_requested.connect(self._print)
@@ -238,7 +239,20 @@ class EditMode:
                                                          border, folder, et, taken), done)
 
     # ---------------------------------------------------------------- saving and moving on
-    def _save(self) -> None:
+    def save_keep(self) -> None:
+        """ "Save, keep editing": saved, then what was saved is opened here again (sliders at 0, as it is now; a
+        journaled card: its copy), so Print size can follow without opening it again (the user's request)."""
+        was = self.view.path
+
+        def reopen(new_path: str) -> None:
+            if self.active and self.view.path == was:  # (not if another photo was opened meanwhile)
+                self._load(new_path, keep_zoom=True)
+
+        self.view.keep_btn.setEnabled(False)
+        self.view.save_btn.setEnabled(False)
+        self._save(then=reopen)
+
+    def _save(self, then=None) -> None:  # type: ignore[no-untyped-def]
         adjustments, turn = self.view.adjustments(), self.view.turn
         steps = self.view.card.all_steps()  # Text and Fill: saved as a copy
         if adjustments.unchanged() and turn.unchanged() and not steps:
@@ -248,7 +262,7 @@ class EditMode:
             path = self.photos.grid.current_path() or path
         if not adjustments.unchanged():  # "Same as last edit": the sliders (a rotate/flip is for this photo only)
             self.shell.media.last_edit = asdict(adjustments)
-        save_in_photos(self.photos, path, adjustments, turn, steps, self.view.card.dpi)
+        save_in_photos(self.photos, path, adjustments, turn, steps, self.view.card.dpi, then)
 
     def renamed(self, old: str, new: str) -> None:
         if os.path.normcase(self.view.path) == os.path.normcase(old):
