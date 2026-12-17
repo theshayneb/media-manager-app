@@ -690,7 +690,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** Save an edit: the phone's photo now (its original to the Trash), the OneDrive copy queued. */
     fun saveEdit(p: Photo, adjustments: Adjustments, uprightCrop: List<Double>?, turn: mm.core.Turn = mm.core.Turn(),
-                 then: () -> Unit) {
+                 blur: mm.core.BlurEdit? = null, then: () -> Unit) {
         busy = true
         viewModelScope.launch {
             try {
@@ -698,12 +698,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     if (!local(p)) throw java.io.IOException("Not downloaded yet. ${cloud.whyOffline()}.")
                     val bytes = store.read(p)
                     val rawCrop = uprightCrop?.let { cropToRaw(it, orientationOf(bytes)) }
-                    val edited = editImage(bytes, adjustments, rawCrop, turn)
+                    val blurred = blur?.takeIf { !it.unchanged }
+                    val edited = editImage(bytes, adjustments, rawCrop, turn, blurred, blurred?.let { SubjectModel.finder(app()) })
                     if (!p.inCloud) store.keepOriginalInTrash(p, bytes)  // (OneDrive keeps the earlier version)
                     store.write(p, edited)
                     fields[p.id] = store.fields(p)
                     thumbs.remove(p.id)
-                    record(p, Change.Edit(adjustments.toMap(), rawCrop, if (turn.unchanged) null else turn.toList()))
+                    record(p, Change.Edit(adjustments.toMap(), rawCrop, if (turn.unchanged) null else turn.toList(), blurred))
                 }
                 if (!adjustments.unchanged) {  // "Same as last edit": the sliders (a rotate/flip is for this photo only)
                     lastEdit = adjustments.toMap()

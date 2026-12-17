@@ -49,6 +49,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +74,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import mm.core.Adjustments
+import mm.core.BLUR_STRENGTH
+import mm.core.BlurEdit
+import mm.core.BlurStroke
+import mm.core.Subject
+import mm.core.applyBlur
+import mm.core.blurMask
 import mm.core.Pixels
 import mm.core.Turn
 import mm.core.applyEdit
@@ -123,9 +134,40 @@ fun EditScreen(model: AppModel, photo: Photo) {
     var turnedBefore by remember { mutableStateOf<ImageBitmap?>(null) }  // the original, turned as the edit is
     var full by model::editFull  // the photo full screen, no sliders (kept when swiping to the next photo)
     var pending by remember { mutableStateOf<Photo?>(null) }  // the photo to go to once asked about saving
+    // Blur background (as the PC's): strokes kept as fractions of the photo upright, before the turn
+    var blurring by remember { mutableStateOf(false) }
+    var blur by remember { mutableStateOf<BlurEdit?>(null) }
+    var blurBefore by remember { mutableStateOf<BlurEdit?>(null) }  // for Cancel blur
+    var subject by remember { mutableStateOf<Subject?>(null) }
+    var finding by remember { mutableStateOf(false) }
+    var keepSharp by remember { mutableStateOf(true) }
+    var brush by remember { mutableFloatStateOf(32f) }  // dp across
+    var showSharp by remember { mutableStateOf(true) }
+    var wash by remember { mutableStateOf<ImageBitmap?>(null) }  // blue over what will be blurred
+    val context = LocalContext.current.applicationContext
 
     fun adjustments() = Adjustments.fromMap(values.filter { on[it.key] != false })
-    fun changed() = !adjustments().unchanged || crop != null || !turn.unchanged
+    fun changed() = !adjustments().unchanged || crop != null || !turn.unchanged || blur?.unchanged == false
+    fun blurToSave() = blur?.takeIf { !it.unchanged }
+    fun startBlur() {
+        cropping = false; picking = false; full = false
+        blurBefore = blur
+        if (blur == null) blur = BlurEdit(BLUR_STRENGTH)
+        blurring = true
+    }
+    // The subject: found once, when Blur is first opened (and the photo has been read)
+    LaunchedEffect(blurring, pixels) {
+        val p = pixels ?: return@LaunchedEffect
+        if (!blurring || subject != null) return@LaunchedEffect
+        finding = true
+        val found = withContext(Dispatchers.Default) { runCatching { SubjectModel.finder(context)?.find(p) }.getOrNull() }
+        finding = false
+        if (found == null) {
+            model.message = "Blur background isn't available: the subject finder couldn't be loaded"
+            blur = blurBefore; blurring = false
+        } else subject = found
+    }
+    fun cancelBlur() { blur = blurBefore; blurring = false }
     fun setTurn(t: Turn) { turn = t; crop = null; cropping = false }  // a crop box drawn before no longer fits
 
     LaunchedEffect(photo.id) {
@@ -137,13 +179,17 @@ fun EditScreen(model: AppModel, photo: Photo) {
         after = bmp?.asImageBitmap()
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { Triple(adjustments(), pixels, turn) }.collectLatest { (a, p, t) ->
-            if (p == null) return@collectLatest
-            val (out, orig) = withContext(Dispatchers.Default) {
-                t.apply(applyEdit(p, a)).toBitmap() to (if (t.unchanged) null else t.apply(p).toBitmap())
+        snapshotFlow { listOf(adjustments(), pixels, turn, blur, subject, blurring && showSharp) }.collectLatest { e ->
+            val a = e[0] as Adjustments; val p = e[1] as Pixels? ?: return@collectLatest; val t = e[2] as Turn
+            val b = e[3] as BlurEdit?; val s = e[4] as Subject?; val washOn = e[5] as Boolean
+            val (out, orig, blue) = withContext(Dispatchers.Default) {
+                val base = if (b != null && s != null) applyBlur(p, b, s) else p
+                val blue = if (washOn && b != null && s != null) washOf(p, b, s, t) else null
+                Triple(t.apply(applyEdit(base, a)).toBitmap(), if (t.unchanged) null else t.apply(p).toBitmap(), blue)
             }
             after = out.asImageBitmap()
             turnedBefore = orig?.asImageBitmap() ?: preview?.asImageBitmap()
+            wash = blue
         }
     }
 
@@ -167,9 +213,9 @@ fun EditScreen(model: AppModel, photo: Photo) {
         }
         if (changed()) { pending = target; asking = true } else model.openItem(target)
     }
-    BackHandler { if (full) full = false else if (cropping) cropping = false else if (changed()) asking = true else leave() }
+    BackHandler { if (full) full = false else if (blurring) blurring = false else if (cropping) cropping = false else if (changed()) asking = true else leave() }
     if (asking) AlertDialog(onDismissRequest = { asking = false; pending = null }, title = { Text("Save the edit?") },
-        confirmButton = { TextButton(onClick = { asking = false; model.saveEdit(photo, adjustments(), crop, turn) { moveOn() } }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { asking = false; model.saveEdit(photo, adjustments(), crop, turn, blurToSave()) { moveOn() } }) { Text("Save") } },
         dismissButton = {
             Row {
                 TextButton(onClick = { asking = false; moveOn() }) { Text("Don't save") }
@@ -181,12 +227,21 @@ fun EditScreen(model: AppModel, photo: Photo) {
         // Back | crop, rotate, flip, full screen, delete | Save  (line icons; long-press one for its name)
         Row(Modifier.fillMaxWidth().background(Background).padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            if (blurring) {  // Back | Blur background | Done (the approved mock-up)
+                Tool(Line.Back, "Back") { blurring = false }
+                Spacer(Modifier.weight(1f))
+                Text("Blur background", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { blurring = false }) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                return@Row
+            }
             Tool(Line.Back, "Back") { if (changed()) asking = true else leave() }
             Spacer(Modifier.weight(1f))
             if (cropping) {
                 TextButton(onClick = { cropping = false }) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
             } else {
                 Tool(Line.Crop, "Crop") { cropping = true; if (crop == null) crop = listOf(0.05, 0.05, 0.95, 0.95) }
+                Tool(Line.Blur, "Blur background") { startBlur() }
                 Tool(Line.Rotate, "Rotate") { setTurn(turn.rotated()) }
                 Box {
                     Tool(Line.Flip, "Flip") { flipMenu = true }
@@ -212,7 +267,7 @@ fun EditScreen(model: AppModel, photo: Photo) {
                 color = if (canSave) Color.White else Color(0xFF7D8188),
                 modifier = Modifier.padding(end = 4.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (canSave) Accent else ChipColour)
-                    .clickable(enabled = canSave) { model.saveEdit(photo, adjustments(), crop, turn) { leave() } }
+                    .clickable(enabled = canSave) { model.saveEdit(photo, adjustments(), crop, turn, blurToSave()) { leave() } }
                     .padding(horizontal = 18.dp, vertical = 8.dp))
         }
         if (!full) Note(model)
@@ -220,6 +275,12 @@ fun EditScreen(model: AppModel, photo: Photo) {
         val before = turnedBefore ?: preview?.asImageBitmap()
         Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF1B1C1F))) {
             if (img != null && before != null) PhotoView(img, before, split, holding, picking, cropping, crop, ratio,
+                blurring = blurring, keepSharp = keepSharp, brush = brush, wash = if (blurring && showSharp) wash else null,
+                onStroke = { points, radius ->
+                    val upright = points.map { (x, y) -> turn.pointBack(x, y) }  // as the photo is, not as it's turned
+                    val b = blur ?: BlurEdit(BLUR_STRENGTH)
+                    blur = b.copy(strokes = b.strokes + BlurStroke(keepSharp, radius, upright))
+                },
                 onSplit = { split = it }, onHold = { holding = it }, onCrop = { crop = it },
                 onPick = { fx, fy ->
                     val p = pixels?.let { turn.apply(it) } ?: return@PhotoView  // tapped on the photo as it's shown
@@ -229,8 +290,20 @@ fun EditScreen(model: AppModel, photo: Photo) {
                 }, onSwipe = { go(it) })
             else if (failed.isNotEmpty()) Text(failed, color = Dim, modifier = Modifier.align(Alignment.Center).padding(24.dp))
             else CircularProgressIndicator(Modifier.align(Alignment.Center))
+            if (blurring && img != null) Text(if (finding) "Finding…" else "After", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Accent).padding(horizontal = 10.dp, vertical = 4.dp))
         }
         if (full) return@Column  // full screen: the photo only (⊟ or Back brings the sliders back)
+        if (blurring) {  // Blur background's panel (in the sliders' place, as Crop's)
+            BlurPanel(blur ?: BlurEdit(BLUR_STRENGTH), finding, keepSharp, brush, showSharp,
+                onKeep = { keepSharp = it }, onBrush = { brush = it }, onShowSharp = { showSharp = it },
+                onStrength = { blur = (blur ?: BlurEdit(BLUR_STRENGTH)).copy(strength = it) },
+                onUndo = { blur?.let { b -> if (b.strokes.isNotEmpty()) blur = b.copy(strokes = b.strokes.dropLast(1)) } },
+                onFindAgain = { blur?.let { b -> blur = b.copy(strokes = emptyList()) } },
+                onCancel = { cancelBlur() }, modifier = Modifier.weight(1f))
+            return@Column
+        }
         if (cropping) {
             Row(Modifier.fillMaxWidth().background(Panel).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for ((name, r) in RATIOS) {
@@ -344,6 +417,8 @@ private fun SliderRow(name: String, value: Int, enabled: Boolean, colours: List<
 @Composable
 private fun PhotoView(after: ImageBitmap, before: ImageBitmap, split: Float, holding: Boolean, picking: Boolean,
                       cropping: Boolean, crop: List<Double>?, ratio: Float?,
+                      blurring: Boolean = false, keepSharp: Boolean = true, brush: Float = 32f, wash: ImageBitmap? = null,
+                      onStroke: (List<Pair<Double, Double>>, Double) -> Unit = { _, _ -> },
                       onSplit: (Float) -> Unit, onHold: (Boolean) -> Unit, onCrop: (List<Double>) -> Unit,
                       onPick: (Float, Float) -> Unit, onSwipe: (Int) -> Unit = {}) {
     var scale by remember { mutableFloatStateOf(1f) }
@@ -351,6 +426,9 @@ private fun PhotoView(after: ImageBitmap, before: ImageBitmap, split: Float, hol
     var offset by remember { mutableStateOf(Offset.Zero) }
     var area by remember { mutableStateOf(Size.Zero) }
     var lastTap by remember { mutableStateOf(0L) }  // (a second tap soon after: double tap)
+    var live by remember { mutableStateOf<List<Offset>>(emptyList()) }  // Blur: the stroke being painted
+    val stroke by rememberUpdatedState(onStroke)
+    val brushNow by rememberUpdatedState(brush)
 
     fun fitted(): Rect {
         if (area.width == 0f) return Rect.Zero
@@ -362,13 +440,40 @@ private fun PhotoView(after: ImageBitmap, before: ImageBitmap, split: Float, hol
     // The crop box as it is now, read when a finger goes down. (It isn't a key of pointerInput: each change
     // restarted the gesture, so the box stopped after the first move.)
     val currentCrop by rememberUpdatedState(crop)
-    Canvas(Modifier.fillMaxSize().pointerInput(picking, cropping, ratio) {
+    Canvas(Modifier.fillMaxSize().pointerInput(picking, cropping, ratio, blurring) {
         awaitEachGesture {
             val down = awaitFirstDown()
             val crop = currentCrop
             val rect = fitted()
             if (picking) {
                 if (rect.contains(down.position)) onPick((down.position.x - rect.left) / rect.width, (down.position.y - rect.top) / rect.height)
+                return@awaitEachGesture
+            }
+            if (blurring) {  // one finger paints; two fingers zoom and move (the stroke is then dropped)
+                val pts = mutableListOf(down.position)
+                var pinched = false
+                live = pts.toList()
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.isEmpty()) break
+                    if (event.changes.size >= 2) {
+                        scale = (scale * event.calculateZoom()).coerceIn(0.25f, 6f)
+                        offset += event.calculatePan()
+                        pinched = true; live = emptyList()
+                        event.changes.forEach { it.consume() }
+                        continue
+                    }
+                    if (!pinched) { pts += pressed[0].position; live = pts.toList() }
+                    pressed[0].consume()
+                }
+                live = emptyList()
+                val r = fitted()
+                val inside = pts.filter { r.contains(it) }
+                if (!pinched && inside.isNotEmpty() && r.width > 0f) {
+                    val radius = brushNow.dp.toPx() / 2 / max(r.width, r.height)  // (a fraction of the longer side)
+                    stroke(inside.map { ((it.x - r.left) / r.width).toDouble() to ((it.y - r.top) / r.height).toDouble() }, radius.toDouble())
+                }
                 return@awaitEachGesture
             }
             val lineX = rect.left + rect.width * split
@@ -452,6 +557,16 @@ private fun PhotoView(after: ImageBitmap, before: ImageBitmap, split: Float, hol
             IntOffset(rect.left.roundToInt(), rect.top.roundToInt()), IntSize(rect.width.roundToInt(), rect.height.roundToInt()))
         if (holding) { draw(before); return@Canvas }
         draw(after)
+        if (blurring) {  // no compare line while blurring: the wash, the stroke being painted, the brush
+            wash?.let { draw(it) }
+            if (live.isNotEmpty()) {
+                val path = Path().apply { moveTo(live[0].x, live[0].y); live.drop(1).forEach { lineTo(it.x, it.y) } }
+                val ink = if (keepSharp) Color(0x99FFE678) else Color(0x993B6FC4)
+                drawPath(path, ink, style = Stroke(brush.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawCircle(Color.White, brush.dp.toPx() / 2, live.last(), style = Stroke(2.dp.toPx()))
+            }
+            return@Canvas
+        }
         val x = rect.left + rect.width * split
         if (split > 0f) clipRect(rect.left, rect.top, x, rect.bottom) { draw(before) }
         if (!cropping && split < 1f) {
@@ -470,6 +585,56 @@ private fun PhotoView(after: ImageBitmap, before: ImageBitmap, split: Float, hol
             drawRect(Color.White, box.topLeft, box.size, style = Stroke(2.dp.toPx()))
             if (cropping) for (c in listOf(box.topLeft, box.topRight, box.bottomLeft, box.bottomRight)) drawCircle(Color.White, 8.dp.toPx(), c)
         }
+    }
+}
+
+/** "Show what's sharp": blue over what will be blurred (a quarter of the preview's size), turned as it's shown. */
+private fun washOf(p: Pixels, b: BlurEdit, s: Subject, t: Turn): ImageBitmap {
+    val w = max(1, p.width / 4); val h = max(1, p.height / 4)
+    val m = blurMask(w, h, s, b.strokes)
+    val px = IntArray(w * h) { ((((1 - m[it]) * 0.45f * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x2F7BFF }
+    return t.apply(Pixels(w, h, px)).toBitmap().asImageBitmap()
+}
+
+/** Blur background's panel: Keep sharp / Blur, Undo, Strength, Brush size, Show what's sharp, Find subject again, Cancel. */
+@Composable
+private fun BlurPanel(blur: BlurEdit, finding: Boolean, keepSharp: Boolean, brush: Float, showSharp: Boolean,
+                      onKeep: (Boolean) -> Unit, onBrush: (Float) -> Unit, onShowSharp: (Boolean) -> Unit,
+                      onStrength: (Int) -> Unit, onUndo: () -> Unit, onFindAgain: () -> Unit, onCancel: () -> Unit,
+                      modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().background(Panel).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(if (finding) "Finding the subject…" else "Found the subject. Paint with a finger to fix it.", fontSize = 13.sp, color = Dim)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            for ((name, keep) in listOf("Keep sharp" to true, "Blur" to false)) {
+                val chosen = keepSharp == keep
+                Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (chosen) Color.White else Color(0xFFE8EAED),
+                    modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(18.dp))
+                        .background(if (chosen) Accent else ChipColour).clickable { onKeep(keep) }
+                        .padding(horizontal = 16.dp, vertical = 9.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.clip(CircleShape).background(ChipColour)) { Tool(Line.Undo, "Undo the last stroke") { onUndo() } }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Text("Strength", fontSize = 14.sp, color = Color(0xFFE8EAED)); Spacer(Modifier.weight(1f))
+            Text("${blur.strength}", fontSize = 14.sp, color = Dim)
+        }
+        Slider(blur.strength.toFloat(), { onStrength(it.roundToInt()) }, valueRange = 0f..100f)
+        Row(Modifier.fillMaxWidth()) {
+            Text("Brush size", fontSize = 14.sp, color = Color(0xFFE8EAED)); Spacer(Modifier.weight(1f))
+            Text("${brush.roundToInt()}", fontSize = 14.sp, color = Dim)
+        }
+        Slider(brush, onBrush, valueRange = 8f..120f)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Show what's sharp", fontSize = 14.sp, color = Color(0xFFE8EAED)); Spacer(Modifier.weight(1f))
+            Switch(showSharp, onShowSharp)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onFindAgain) { Text("Find subject again", fontSize = 13.sp) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onCancel) { Text("Cancel blur", color = Dim) }
+        }
+        Text("Pinch to zoom · one finger paints", fontSize = 12.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

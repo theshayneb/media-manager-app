@@ -14,6 +14,10 @@ kotlin {
 }
 
 dependencies {
+    // Blur background's subject finder: the PC's ONNX Runtime here (and in the tests); the app brings Android's,
+    // which has the same classes.
+    compileOnly("com.microsoft.onnxruntime:onnxruntime:1.20.0")
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.20.0")
     testImplementation(kotlin("test"))
 }
 

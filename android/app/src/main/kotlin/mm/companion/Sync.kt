@@ -179,7 +179,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val tmp = File.createTempFile("date", if (Png.isPng(bytes)) ".png" else ".jpg", applicationContext.cacheDir)
             try { tmp.writeBytes(bytes); setDateInFile(tmp, change.exif); tmp.readBytes() } finally { tmp.delete() }
         }
-        change is Change.Edit -> editImage(bytes, Adjustments.fromMap(change.adjustments), change.crop, Turn.fromList(change.turn))
+        change is Change.Edit -> editImage(bytes, Adjustments.fromMap(change.adjustments), change.crop, Turn.fromList(change.turn),
+            change.blur, change.blur?.let { SubjectModel.finder(applicationContext) })
         else -> bytes
     }
 }

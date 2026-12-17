@@ -13,7 +13,9 @@ sealed class Change {
     data class Rename(val name: String) : Change()                  // new file name, with its extension
     // crop: fractions (left, top, right, bottom) of the file's own pixels, before its orientation is applied
     // turn: rotate/flip of the upright photo ([quarter turns clockwise, mirrored 0/1], see Turn), before the crop
-    data class Edit(val adjustments: Map<String, Int>, val crop: List<Double>? = null, val turn: List<Int>? = null) : Change()
+    // blur: Blur background, its strokes as fractions of the upright photo (before the turn), see Blur.kt
+    data class Edit(val adjustments: Map<String, Int>, val crop: List<Double>? = null, val turn: List<Int>? = null,
+                    val blur: BlurEdit? = null) : Change()
     object Delete : Change()                                         // to the Trash / OneDrive's recycle bin
     data class Move(val folderId: String, val folderName: String) : Change()  // to another OneDrive folder
     // City, State, Country (IPTC + XMP photoshop); null = left as it is, "" = emptied

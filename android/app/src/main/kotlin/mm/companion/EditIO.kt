@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import mm.core.Adjustments
+import mm.core.BlurEdit
+import mm.core.SubjectFinder
+import mm.core.applyBlur
 import mm.core.Jpeg
 import mm.core.Pixels
 import mm.core.Png
@@ -65,12 +68,21 @@ fun cropToRaw(box: List<Double>, orientation: Int): List<Double> = Turn.ofOrient
  * pixels), re-encoded, with all the photo's information (EXIF, XMP, IPTC, colour profile) carried over and
  * the ✨ mark added. The picture keeps its orientation tag, so it shows the right way up everywhere.
  */
-fun editImage(src: ByteArray, adjustments: Adjustments, rawCrop: List<Double>?, turn: Turn = Turn()): ByteArray {
+fun editImage(src: ByteArray, adjustments: Adjustments, rawCrop: List<Double>?, turn: Turn = Turn(),
+              blur: BlurEdit? = null, finder: SubjectFinder? = null): ByteArray {
     val bitmap = BitmapFactory.decodeByteArray(src, 0, src.size, BitmapFactory.Options().apply {
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }) ?: throw IllegalStateException("Couldn't read the photo")
-    var pixels = applyEdit(bitmap.toPixels(), adjustments)
+    var pixels = bitmap.toPixels()
     bitmap.recycle()
+    if (blur != null && !blur.unchanged) {  // first, as on the PC: on the photo upright (its strokes are kept so)
+        val f = finder ?: throw IllegalStateException("Blur background isn't in this version of the app")
+        val o = Turn.ofOrientation(orientationOf(src))
+        val up = if (o.unchanged) pixels else o.apply(pixels)
+        val done = applyBlur(up, blur, f.find(up))
+        pixels = if (o.unchanged) done else o.inverse().apply(done)
+    }
+    pixels = applyEdit(pixels, adjustments)
     if (!turn.unchanged) {
         // Turned as you see it (upright): in the file's own pixel order, so its orientation tag stays right.
         val o = Turn.ofOrientation(orientationOf(src))

@@ -35,6 +35,7 @@ fun Change.toJson(): JSONObject = JSONObject().apply {
             put("adjustments", JSONObject(c.adjustments as Map<*, *>))
             c.crop?.let { put("crop", JSONArray(it)) }
             c.turn?.let { put("turn", JSONArray(it)) }
+            c.blur?.let { put("blur", it.toJson()) }
         }
         Change.Delete -> put("type", "delete")
         is Change.Move -> { put("type", "move"); put("folder", c.folderId); put("folderName", c.folderName) }
@@ -43,6 +44,25 @@ fun Change.toJson(): JSONObject = JSONObject().apply {
             c.country?.let { put("country", it) }
         }
     }
+}
+
+/** Blur background: {"strength": 50, "strokes": [{"keep": true, "radius": 0.02, "points": [x, y, x, y, …]}]}. */
+fun mm.core.BlurEdit.toJson(): JSONObject = JSONObject().apply {
+    put("strength", strength)
+    put("strokes", JSONArray(strokes.map { s ->
+        JSONObject().put("keep", s.keep).put("radius", s.radius)
+            .put("points", JSONArray(s.points.flatMap { (x, y) -> listOf(x, y) }))
+    }))
+}
+
+fun blurFromJson(o: JSONObject): mm.core.BlurEdit {
+    val strokes = o.optJSONArray("strokes") ?: JSONArray()
+    return mm.core.BlurEdit(o.getInt("strength"), (0 until strokes.length()).map { i ->
+        val s = strokes.getJSONObject(i)
+        val pts = s.getJSONArray("points")
+        mm.core.BlurStroke(s.getBoolean("keep"), s.getDouble("radius"),
+            (0 until pts.length() / 2).map { pts.getDouble(2 * it) to pts.getDouble(2 * it + 1) })
+    })
 }
 
 private fun JSONArray.strings() = (0 until length()).map { getString(it) }
@@ -58,7 +78,8 @@ fun changeFromJson(o: JSONObject): Change = when (o.getString("type")) {
         val a = o.getJSONObject("adjustments")
         Change.Edit(a.keys().asSequence().associateWith { a.getInt(it) },
             o.optJSONArray("crop")?.let { arr -> (0 until arr.length()).map { arr.getDouble(it) } },
-            o.optJSONArray("turn")?.let { arr -> (0 until arr.length()).map { arr.getInt(it) } })
+            o.optJSONArray("turn")?.let { arr -> (0 until arr.length()).map { arr.getInt(it) } },
+            o.optJSONObject("blur")?.let { blurFromJson(it) })
     }
     "delete" -> Change.Delete
     "move" -> Change.Move(o.getString("folder"), o.optString("folderName"))

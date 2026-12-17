@@ -44,6 +44,14 @@ data class Turn(val quarter: Int = 0, val mirror: Boolean = false) {
         return listOf(corners.minOf { it.first }, corners.minOf { it.second }, corners.maxOf { it.first }, corners.maxOf { it.second })
     }
 
+    /** A point (fractions) on the turned picture -> the same point on the picture before (blur.upright_point). */
+    fun pointBack(x: Double, y: Double): Pair<Double, Double> {
+        var fx = x; var fy = y
+        repeat(quarter.mod(4)) { val t = fx; fx = fy; fy = 1 - t }
+        if (mirror) fx = 1 - fx
+        return fx to fy
+    }
+
     fun toList() = listOf(quarter.mod(4), if (mirror) 1 else 0)
 
     companion object {

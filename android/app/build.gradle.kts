@@ -19,6 +19,8 @@ android {
         versionCode = appVersion.split(".").let { (it[0].toInt() * 10000) + (it[1].toInt() * 100) + it[2].toInt() }
         // The Microsoft app ID for OneDrive sign-in (can also be typed in the app's Settings).
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"${System.getenv("ONEDRIVE_CLIENT_ID") ?: ""}\"")
+        // Blur background's ONNX Runtime: only phones' processors (keeps the app smaller)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -71,4 +73,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")  // PATCH (rename), which HttpURLConnection can't send
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Blur background: runs u2netp.onnx (in assets, downloaded by the build: scripts/get-face-models.ps1's model)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 }

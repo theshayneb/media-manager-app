@@ -26,7 +26,14 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
-      - name: Tests (tags, rename patterns, edit maths)
+      - name: Blur background's subject finder (u2netp.onnx, Apache 2.0) into the app
+        run: |
+          mkdir -p android/app/src/main/assets
+          curl -fsSL --retry 4 -o android/app/src/main/assets/u2netp.onnx \
+            https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+          test "$(stat -c %s android/app/src/main/assets/u2netp.onnx)" -gt 4000000
+
+      - name: Tests (tags, rename patterns, edit maths, blur)
         run: gradle -p android :core:test --console=plain
 
       - name: The PC reads what the phone writes (real ExifTool + Photo Manager's reader)
