@@ -144,14 +144,19 @@ def week_range(week: str, week_start: str = "sunday") -> tuple[date, date] | Non
 
 
 def save_print(path: str, a: "Adjustments", turn: "Turn", box: tuple, size: PrintSize, border: bool,
-               folder: str, et: "ExifTool | None" = None, taken: datetime | None = None) -> str:
+               folder: str, et: "ExifTool | None" = None, taken: datetime | None = None,
+               blur=None) -> str:  # type: ignore[no-untyped-def]
     """Write the print copy into folder; returns its path. box: on the photo as shown (edited and turned),
-    in its full-size pixels. taken: its date taken (the scrapbook week it's for)."""
+    in its full-size pixels. taken: its date taken (the scrapbook week it's for). blur: Edit's Blur background."""
     from .photo_edit import apply
 
     with Image.open(path) as src:
         src.seek(0)
         upright = ImageOps.exif_transpose(src)
+    if blur is not None:
+        from .blur import apply_blur
+
+        upright = apply_blur(upright, blur)
     image = make_print(turn.image(apply(upright, a)), box, size, border)
     os.makedirs(folder, exist_ok=True)
     dest = free_path(Path(folder), copy_name(path, size, border))

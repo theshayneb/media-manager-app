@@ -27,6 +27,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   in `.panel`) and `photo_edit.Turn` = rotate/flip (also `android/core` Turn.kt), `edit_mode.py` (EditMode: the view as a page of Photos' stack, the sliders dock in the
   Folders dock's place, Details untouched; ←/→, Save/Cancel/Shift+E; "Same as last edit" = settings.last_edit).
   Photo Manager's right-click menu has one hook for it: `extra_menu_items`. Tray: `MediaWindow._build_tray`.
+  "Save, keep editing" (EditView.save_kept / Ctrl+S = EditMode.save_key, a WindowShortcut on only while editing; a label
+  shortcut on the same key is off meanwhile): saves, then reopens the saved file (save_in_photos(then=)) in Edit.
+  Blur background (user's approved mock-up): `blur.py` (no Qt: U²-Net small, vendor/faces/u2netp.onnx via OpenCV DNN,
+  from get-face-models.ps1; `Blur` = strength + `Stroke`s (Keep sharp/Blur, fractions of the upright photo); the
+  background blurred on a downscaled copy, weighted so the subject leaves no halo) and `blur_tool.py` (BlurTool: B,
+  brush [ ], Ctrl+Z, Enter, "Show what's sharp" wash). Saved like other edits (save_edit/save_print(blur=)).
 - Changed inside `photo_manager/` for the ✨ edited mark: `metadata.READ_TAGS`/`Meta.edited`/`EDITED_MARK`
   (EXIF ProcessingSoftware) and `grid.paint_flags` (draws ✨ bottom-right).
   And .af (Affinity) and .psd files: `media.DOCUMENT_EXTS`/kind "document", `thumbs.affinity_preview` (its "Thmb"
@@ -59,7 +65,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   not reproduced here, so this is a safety net; tests/shell/test_grid_click.py).
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI (+ 2x2/4x4 square, user's request: 1170/2340 px), an even 63 px border taken off the photo part, copies to settings.print_folder) and
-  `layouts.py`/`layouts_panel.py` (the Layouts tab with Details: pockets read from layout pictures in
+  `layouts.py`/`layouts_panel.py` (Bug 37: a refresh asked for while reading is done after it, `_again`) (the Layouts tab with Details: pockets read from layout pictures in
   settings.layouts_folder + assets/layouts; fit against the week's print copies, or, inside the print
   folder, the grid group of the selected picture; the spread = `layouts.Plan`, "Layout plan.json" in the print
   folder: right page chosen, next week's left page = its back, locked). Print size's Week sets the copy's date

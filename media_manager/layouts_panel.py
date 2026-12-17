@@ -188,6 +188,7 @@ class LayoutsPanel(QWidget):
         self._loaded_from: str | None = None
         self._scanned: tuple[object, float] | None = None
         self._busy = False
+        self._again: tuple[bool, bool] | None = None  # a refresh asked for while reading: done after it
         self.album: tuple[int, int, date, date] | None = None  # the scrapbook week shown (year, number, …)
         self.day: date | None = None  # December Daily: the day shown (its spread instead of a week's)
         self._day_pictures: tuple = ()
@@ -311,6 +312,8 @@ class LayoutsPanel(QWidget):
             self.day, self._scanned = None, None
             force = True
         if self._busy:
+            was = self._again or (False, False)
+            self._again = (force or was[0], layouts_too or was[1])
             return
         group = self.selected_group()
         self.album = self.album_week(inside=group is not None)
@@ -331,20 +334,26 @@ class LayoutsPanel(QWidget):
 
         def done(result, error) -> None:  # type: ignore[no-untyped-def]
             self._busy = False
-            if error or result is None:
-                self.note.setText(f"Couldn't read: {error}")
-                return
-            found, week, pictures = result
-            if found is not None:
-                self.layouts, self._loaded_from = found, templates
-            if self.day_strip() is not None:  # December Daily opened meanwhile: its day's pictures, not the week's
-                return
-            self.strip.set_pictures(pictures)
-            self._day_pictures = ()
-            self.week, self._scanned = week, (what, time.time())
-            self._fill()
+            again, self._again = self._again, None
+            self._read(result, error, what, templates)
+            if again is not None:  # the selection changed while reading (Bug 37)
+                self.refresh(*again)
 
         self.bg.run(work, done)
+
+    def _read(self, result, error, what, templates) -> None:  # type: ignore[no-untyped-def]
+        if error or result is None:
+            self.note.setText(f"Couldn't read: {error}")
+            return
+        found, week, pictures = result
+        if found is not None:
+            self.layouts, self._loaded_from = found, templates
+        if self.day_strip() is not None:  # December Daily opened meanwhile: its day's pictures, not the week's
+            return
+        self.strip.set_pictures(pictures)
+        self._day_pictures = ()
+        self.week, self._scanned = week, (what, time.time())
+        self._fill()
 
     # ---------------------------------------------------------------- showing it
     def _fill(self) -> None:

@@ -251,8 +251,9 @@ class EditMode:
             if layouts is not None:
                 layouts.refresh(force=True)
 
+        blur = self.view.blur.settings()
         self.photos.bg.run(lambda: print_size.save_print(path, adjustments, turn, box, print_size.BY_NAME[size],
-                                                         border, folder, et, taken), done)
+                                                         border, folder, et, taken, blur), done)
 
     # ---------------------------------------------------------------- saving and moving on
     def save_keep(self) -> None:
@@ -271,14 +272,15 @@ class EditMode:
     def _save(self, then=None) -> None:  # type: ignore[no-untyped-def]
         adjustments, turn = self.view.adjustments(), self.view.turn
         steps = self.view.card.all_steps()  # Text and Fill: saved as a copy
-        if adjustments.unchanged() and turn.unchanged() and not steps:
+        blur = self.view.blur.settings()  # Blur background (None: not used)
+        if adjustments.unchanged() and turn.unchanged() and not steps and blur is None:
             return
         path = self.view.path
         if not os.path.exists(path):  # renamed from the Details panel while editing
             path = self.photos.grid.current_path() or path
         if not adjustments.unchanged():  # "Same as last edit": the sliders (a rotate/flip is for this photo only)
             self.shell.media.last_edit = asdict(adjustments)
-        save_in_photos(self.photos, path, adjustments, turn, steps, self.view.card.dpi, then)
+        save_in_photos(self.photos, path, adjustments, turn, steps, self.view.card.dpi, then, blur)
 
     def renamed(self, old: str, new: str) -> None:
         if os.path.normcase(self.view.path) == os.path.normcase(old):

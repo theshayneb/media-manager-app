@@ -380,7 +380,7 @@ def apply(image: Image.Image, a: Adjustments, cache: dict | None = None) -> Imag
 
 
 def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Turn = Turn(),
-              steps: list | None = None, dpi: float = 300) -> str:
+              steps: list | None = None, dpi: float = 300, blur=None) -> str:  # type: ignore[no-untyped-def]
     """Apply a (and the rotate/flip) to the photo; returns where it is now (a HEIC comes back as .jpg).
     With steps (Edit's Text and Fill, card_edit): they're done last, at full size, and the result is saved as a copy
     ("<name> - journaled.jpg"): the blank card stays (the user's choice)."""
@@ -397,6 +397,10 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
         exif[0x000B] = EDITED_MARK  # ProcessingSoftware (ExifTool writes it again below, after copying tags)
         if out_fmt in ("JPEG", "PNG", "WEBP"):
             params["exif"] = exif.tobytes()
+    if blur is not None:  # Blur background (blur.Blur): first, on the photo as it is
+        from .blur import apply_blur
+
+        upright = apply_blur(upright, blur)
     image = turn.image(apply(upright, a))
     if steps:
         from .card_edit import apply_steps
@@ -444,7 +448,8 @@ def edit_selected(photos) -> None:  # type: ignore[no-untyped-def]
 
 
 def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[no-untyped-def]
-                   turn: Turn = Turn(), steps: list | None = None, dpi: float = 300, then=None) -> None:
+                   turn: Turn = Turn(), steps: list | None = None, dpi: float = 300, then=None,
+                   blur=None) -> None:
     """Write the edit (on Photos' file thread) and show the result in the grid. With steps (Text, Fill): a copy.
     then(new_path): after it's saved (Edit's "Save, keep editing" opens what was saved)."""
     from PySide6.QtWidgets import QMessageBox
@@ -488,4 +493,4 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
         if then is not None:
             then(new_path)
 
-    photos.bg.run(lambda: save_edit(path, adjustments, et, turn, steps, dpi), done)
+    photos.bg.run(lambda: save_edit(path, adjustments, et, turn, steps, dpi, blur), done)

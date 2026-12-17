@@ -85,6 +85,7 @@ class CompareView(QWidget):
         self._moving_line = False
         self.whole_before = False  # "Hold for Before"
         self.tools = None          # Edit's Text and Fill (card_tools.CardTools): while on, clicks are theirs
+        self.blur = None           # Edit's Blur background (blur_tool.BlurTool): the same, first
         self.setMinimumSize(360, 240)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCursor(Qt.CursorShape.SplitHCursor)
@@ -157,6 +158,9 @@ class CompareView(QWidget):
                 self._caption(p, seen, "Before", left=True)
         if self.split < 1:
             self._caption(p, seen, "After", left=False)
+        if self.blur is not None and self.blur.active():
+            self.blur.paint(p)
+            return  # (no line while Blur is on: clicks are its)
         if self.tools is not None:
             self.tools.paint(p)
             if self.tools.active():
@@ -195,6 +199,8 @@ class CompareView(QWidget):
         self.setCursor(Qt.CursorShape.CrossCursor if on else Qt.CursorShape.SplitHCursor)
 
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self.blur is not None and self.blur.press(event):
+            return
         if self.tools is not None and self.tools.press(event):
             return
         if event.button() != Qt.MouseButton.LeftButton:
@@ -214,6 +220,8 @@ class CompareView(QWidget):
         self._move_line(x)
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self.blur is not None and self.blur.move(event):
+            return
         if self.tools is not None and self.tools.move(event):
             return
         if not event.buttons() & Qt.MouseButton.LeftButton or self.picking:
@@ -225,6 +233,8 @@ class CompareView(QWidget):
             self._move_line(event.position().x())
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self.blur is not None and self.blur.release(event):
+            return
         if self.tools is not None and self.tools.release(event):
             return
         if self.zoom.panning:
@@ -384,6 +394,19 @@ class EditView(QWidget):
         top.insertWidget(top.indexOf(self.crop_btn), self.card.picture_btn)
         top.insertWidget(top.indexOf(self.card.picture_btn), self.card.fill_btn)
         top.insertWidget(top.indexOf(self.card.fill_btn), self.card.text_btn)
+        # Blur background (the user's approved mock-up): right of Picture, its bar under this row too
+        from .blur_tool import BlurTool
+
+        self.blur = BlurTool(self)
+        self.view.blur = self.blur
+        top.insertWidget(top.indexOf(self.crop_btn), self.blur.button)
+        open_tool = self.card.open_tool
+
+        def open_card_tool(name: str) -> None:  # (one tool at a time)
+            self.blur.done()
+            open_tool(name)
+
+        self.card.open_tool = open_card_tool
         self.crop_bar = QWidget()
         bar = QHBoxLayout(self.crop_bar)
         bar.setContentsMargins(0, 0, 0, 0)
@@ -462,6 +485,7 @@ class EditView(QWidget):
         layout.addWidget(self.card.text_bar)
         layout.addWidget(self.card.fill_bar)
         layout.addWidget(self.card.picture_bar)
+        layout.addWidget(self.blur.bar)
         middle = QHBoxLayout()  # the card, and the photo beside it to take colours from (Photo…)
         middle.addWidget(self.pages, 1)
         middle.addWidget(self.card.photo)
@@ -481,7 +505,8 @@ class EditView(QWidget):
         return Adjustments(**{key: s.value() if self.checks[key].isChecked() else 0 for key, s in self.values.items()})
 
     def changed(self) -> bool:
-        return not (self.adjustments().unchanged() and self.turn.unchanged()) or self.card.pending()
+        return not (self.adjustments().unchanged() and self.turn.unchanged()) or self.card.pending() or \
+            self.blur.settings() is not None
 
     def steps_changed(self) -> None:
         """Text or Fill added or taken back: shown, and the note says it'll be a copy."""
@@ -649,7 +674,7 @@ class EditView(QWidget):
         self._update()
 
     def _render(self) -> None:
-        shown = self.turn.image(apply(self.original, self.adjustments(), self._cache))
+        shown = self.turn.image(apply(self.blur.apply(self.original), self.adjustments(), self._cache))
         if self.card.steps:  # Text, Fill and Pictures, at the preview's size
             from .card_edit import apply_steps
 
@@ -666,6 +691,7 @@ class EditView(QWidget):
         for key, slider in self.values.items():
             slider.setValue(0)
             self.checks[key].setChecked(True)
+        self.blur.reset()
         if not self.turn.unchanged():
             self._set_turn(Turn())
 
@@ -683,6 +709,7 @@ class EditView(QWidget):
         self.turn = Turn()
         self._shown = None
         self.card.load(path, self._full_width())
+        self.blur.load()
         self.view.before = self.view.after = to_qimage(self.original)
         self.view.split = 0.0
         if not keep_zoom:
@@ -700,6 +727,7 @@ class EditView(QWidget):
         """The photo changed on disk (cropped): show it again, keeping the sliders as they are."""
         self.original = open_image(self.path, PREVIEW_PIXELS)
         self._auto, self._cache = None, {}
+        self.blur.photo_changed()
         self.view.before = to_qimage(self.turn.image(self.original))
         self.view.zoom.reset()
         self._render()
@@ -721,6 +749,7 @@ class EditView(QWidget):
             return
         if self.card.tool:
             self.card.close_tool()
+        self.blur.done()
         from PySide6.QtGui import QPixmap
 
         try:
@@ -850,6 +879,11 @@ class EditView(QWidget):
 
     def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         key, mods = event.key(), event.modifiers()
+        if self.blur.key(event):  # Blur's own keys while it's open
+            return
+        if key == Qt.Key.Key_B and not mods and not self.cropping and not self.card.tool:
+            self.blur.start()  # B: Blur background
+            return
         if key == Qt.Key.Key_V and mods & Qt.KeyboardModifier.ControlModifier and not self.cropping and \
                 self.card.box_on_clipboard() is not None and self.card.paste_box():
             return  # a text box copied with Ctrl+C (on this card or another)

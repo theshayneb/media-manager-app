@@ -1,5 +1,6 @@
 # Downloads OpenCV's face models (opencv_zoo: YuNet face detector, MIT; SFace face recognizer, Apache 2.0)
-# into vendor\faces (bundled with the app for Photos › People).
+# into vendor\faces (bundled with the app for Photos › People), and U2-Net's small subject finder (u2netp,
+# Apache 2.0) for Edit's Blur background.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $dest = Join-Path $root "vendor\faces"
@@ -11,6 +12,8 @@ $models = @{
     "face_recognition_sface_2021dec.onnx" = @(
         "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
         "https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx")
+    "u2netp.onnx" = @(
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx")
 }
 foreach ($name in $models.Keys) {
     $out = Join-Path $dest $name
