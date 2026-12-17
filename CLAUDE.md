@@ -33,6 +33,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   from get-face-models.ps1; `Blur` = strength + `Stroke`s (Keep sharp/Blur, fractions of the upright photo); the
   background blurred on a downscaled copy, weighted so the subject leaves no halo) and `blur_tool.py` (BlurTool: B,
   brush [ ], Ctrl+Z, Enter, "Show what's sharp" wash). Saved like other edits (save_edit/save_print(blur=)).
+  Phone (approved mock-up): `core` Blur.kt (the same maths; SubjectFinder = ONNX Runtime, compileOnly in core, the PC JVM's
+  in its tests, onnxruntime-android in app; u2netp.onnx in app assets, downloaded by android.yml, gitignored),
+  Change.Edit.blur (SyncQueue blur JSON; Sync replays it on OneDrive's copy), EditIO.editImage(blur, finder) blurs the
+  file upright, `SubjectModel`, EditScreen: Line.Blur → top bar "Blur background | Done", BlurPanel, PhotoView paints.
 - Changed inside `photo_manager/` for the ✨ edited mark: `metadata.READ_TAGS`/`Meta.edited`/`EDITED_MARK`
   (EXIF ProcessingSoftware) and `grid.paint_flags` (draws ✨ bottom-right).
   And .af (Affinity) and .psd files: `media.DOCUMENT_EXTS`/kind "document", `thumbs.affinity_preview` (its "Thmb"
