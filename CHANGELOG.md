@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.77
+
+- **Blur background: Edges** (crisp ← → soft): how gently the subject fades into the blur. Starts at 25, softer
+  than before. Saved with the edit, Print size copies too. Also on the phone (android-0.1.49).
+
 ## 0.7.76
 
 - **Blur background** in Edit (Blur button or B): the subject is found by itself and everything else is blurred.
