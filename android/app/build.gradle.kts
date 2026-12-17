@@ -45,6 +45,9 @@ android {
         }
     }
 
+    // ONNX Runtime's libraries kept compressed in the APK (stored plain, the APK was 57 MB instead of ~25)
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     buildFeatures {
         compose = true
         buildConfig = true
