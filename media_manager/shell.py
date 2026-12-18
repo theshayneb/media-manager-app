@@ -267,8 +267,12 @@ class MediaWindow(QMainWindow):
         self._build_tray()
         # The same top-bar layout in every section.
         self.music_folder = bars.music_bar(self.music, self)
+        from .reverse_sort import ReverseSort
+
+        self.reverse_sort = ReverseSort(self.photos, media)  # ↑↓ next to Sort (bars puts it there)
         self.photo_folder, self.photo_search = bars.photo_bar(self.photos)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
+        self.reverse_sort.views = self.photo_views
         from .basket import Basket
 
         self.basket = Basket(self.photos, media, getattr(self.photos, "print_action", None))  # * → Print sheet

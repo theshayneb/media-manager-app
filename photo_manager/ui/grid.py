@@ -158,6 +158,9 @@ def _natural_key(name: str) -> list:
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", name.casefold())]
 
 
+DATE_GROUPS = ("day", "week", "month")  # (their "No date taken" group stays last when reversed)
+
+
 def group_key(item: Item, group_by: str, week_start: str) -> tuple[tuple, str]:
     """(sort key, header title) for an item under a grouping mode."""
     meta = item.meta
@@ -246,6 +249,7 @@ class PhotoModel(QAbstractListModel):
         self.folder = ""
         self.generation = 0
         self.sort_by = "name"
+        self.reverse = False  # Media Manager: the Sort reversed (newest first, Z-A, biggest first; groups too)
         self.group_by = "none"
         self.week_start = "sunday"
         self.collapsed: set[str] = set()  # titles of collapsed groups
@@ -320,7 +324,11 @@ class PhotoModel(QAbstractListModel):
                     key = (0, day.year, day.month, day.day)
                     groups.setdefault(key, (f"{day:%A, %B} {day.day}, {day.year}", []))
             ordered: list[Item] = []
-            for key in sorted(groups):
+            keys = sorted(groups)
+            if self.reverse:  # (groups too; "No date taken" stays last)
+                keys = [k for k in reversed(keys) if k != (1,) or self.group_by not in DATE_GROUPS] + \
+                       [k for k in keys if k == (1,) and self.group_by in DATE_GROUPS]
+            for key in keys:
                 title, members = groups[key]
                 rows.append(GroupHeader(title, [m.path for m in members], title in self.collapsed, not members))
                 for m in members:
@@ -373,6 +381,10 @@ class PhotoModel(QAbstractListModel):
             self.items.sort(key=lambda i: (i.size, _natural_key(i.name)))
         else:
             self.items.sort(key=lambda i: _natural_key(i.name))
+        if self.reverse:  # Media Manager: reversed, but photos with no date taken stay at the end
+            undated = [i for i in self.items if self.sort_by == "date" and not (i.meta and i.meta.date_taken)]
+            gone = {id(i) for i in undated}
+            self.items = [i for i in reversed(self.items) if id(i) not in gone] + undated
 
     # -- Qt model API -------------------------------------------------------
 

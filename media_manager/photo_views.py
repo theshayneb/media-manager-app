@@ -218,7 +218,8 @@ class PhotoViews:
             photos.status.setText("No folders to look in (OneDrive's Pictures or the print folder)")
             return
         if self.active is None:
-            self._main = {"filters": copy.deepcopy(photos.filters), "sort": photos.settings.sort_by}
+            self._main = {"filters": copy.deepcopy(photos.filters), "sort": photos.settings.sort_by,
+                          "reverse": self.media.sort_reverse}
         self.active = view
         photos.filters = {"types": set(), "labels": set(), "needs_rename": False, "no_keywords": False,
                           "printed": False, "not_printed": False, "missing": False}  # its own Filter
@@ -232,6 +233,7 @@ class PhotoViews:
             photos.model.every_day = None
         photos.view_passes = lambda item: bool(item.meta and item.meta.label == label)
         self._show_sort(view.get("sort") or self._main["sort"])
+        self._show_reverse(view.get("reverse", self._main["reverse"]))
         index = self.index
 
         def listing() -> list:  # the photos with the label, from every folder (and the open one's, known now)
@@ -270,6 +272,7 @@ class PhotoViews:
         photos.view_passes = None
         photos.filters = self._main.get("filters", photos.filters)
         self._show_sort(self._main.get("sort", photos.settings.sort_by))
+        self._show_reverse(self.media.sort_reverse)
         folder = photos.model.folder
         key = photos.settings.folder_groups.get(os.path.normcase(folder or ""), photos.settings.group_by)
         photos._show_group(key)
@@ -282,6 +285,11 @@ class PhotoViews:
         combo.setCurrentIndex(max(0, combo.findData(key)))
         combo.blockSignals(False)
         photos.model.sort_by = key
+
+    def _show_reverse(self, on: bool) -> None:
+        reverse = getattr(self.photos, "reverse_sort", None)
+        if reverse is not None:
+            reverse.show(bool(on))
 
     def _sorted(self) -> None:
         """The Sort box changed (Photo Manager has sorted already): in a view it's the view's own sort."""

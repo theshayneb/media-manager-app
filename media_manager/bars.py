@@ -451,7 +451,8 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         icons.put(large, "large", 16)
     items = [texts.get("View"), texts.get("Convert"), edit, sheet, qr, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
-             search, label("Sort:"), photos.sort_combo, label("Group:"), photos.group_combo, photos.filter_btn,
+             search, label("Sort:"), photos.sort_combo,
+             getattr(photos, "reverse_button", None), label("Group:"), photos.group_combo, photos.filter_btn,
              size, slider, large, spacer(), folder, photos.fav_action, refresh, gear]
     rearrange(photos, bar, [i for i in items if i is not None])
     return folder, search

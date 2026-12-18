@@ -36,6 +36,7 @@ class MediaSettings:
     check_colours: list = field(default_factory=list)  # colours picked with Print sheet's eyedropper (and letters)
     printer_profile: str = "auto"  # the printer + paper ICC profile Print sheet converts for ("" none; "auto": find
                                    # the iP8700 series' Matte Photo Paper one the first time)
+    sort_reverse: bool = False  # Photos' ↑↓ next to Sort: the sort reversed (newest first…; reverse_sort.py)
     print_basket: list = field(default_factory=list)  # photos waiting for a Print sheet (basket.py; * adds/removes)
     last_print_week: str = ""   # Print size's Week chosen last ("2026-46"): where a card without a date goes
     minimize_to_tray: bool = True  # the minimize button hides the window to the tray

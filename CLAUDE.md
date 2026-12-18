@@ -69,6 +69,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And Bug 35 (0.7.66): `ThumbGrid.photo_at` (the shown photo under a point, by visualRect) + `_make_sure` after Qt's
   press/release: a plain left click always selects that photo (Qt's hit test sometimes missed a group's first photo;
   not reproduced here, so this is a safety net; tests/shell/test_grid_click.py).
+  And `PhotoModel.reverse` (the user's request, approved mock-up): the sort reversed, groups too ("No date taken"
+  and undated photos stay last; grid.DATE_GROUPS). Its ↑↓ button = `reverse_sort.py` (ReverseSort, after the Sort box via
+  bars; media.sort_reverse, like Sort one for all folders; a label view keeps its own view["reverse"]).
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI (+ 2x2/4x4 square, user's request: 1170/2340 px), an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (Bug 37: a refresh asked for while reading is done after it, `_again`) (the Layouts tab with Details: pockets read from layout pictures in
