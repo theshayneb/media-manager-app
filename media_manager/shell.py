@@ -229,6 +229,19 @@ class FolderList(QListWidget):
             event.ignore()
 
 
+def scrolled(panel: QWidget) -> QWidget:
+    """A panel that may be made narrower than its contents want (they scroll then): a line that can't wrap held
+    the whole Details/Layouts/Photo Templates group at its width, and it couldn't be resized (Bug 38)."""
+    from PySide6.QtWidgets import QFrame, QScrollArea
+
+    area = QScrollArea()
+    area.setWidget(panel)
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setMinimumWidth(160)
+    return area
+
+
 class MediaWindow(QMainWindow):
     def __init__(self, media: MediaSettings, photos: PhotoWindow, music: MusicWindow):
         super().__init__()
@@ -334,7 +347,7 @@ class MediaWindow(QMainWindow):
         from .layouts_panel import LayoutsPanel
 
         self.layouts = LayoutsPanel(media, self.photos)
-        self.layouts_dock = self._dock("Layouts", "media-layouts", self.layouts)  # the page protectors
+        self.layouts_dock = self._dock("Layouts", "media-layouts", scrolled(self.layouts))  # the page protectors
         # Photo Templates: the cards that go inside a pocket, grouped by size (one tab).
         from .layouts_panel import TemplatesPanel
         from .print_sheet_window import open_print_sheet
@@ -343,7 +356,7 @@ class MediaWindow(QMainWindow):
         self.templates = TemplatesPanel(media)
         self.templates.photos = self.photos
         self.templates.cache_dir = getattr(self.photos.model, "cache_dir", None)  # thumbnails kept on disk
-        self.templates_dock = self._dock("Photo Templates", "media-photo-templates", self.templates)
+        self.templates_dock = self._dock("Photo Templates", "media-photo-templates", scrolled(self.templates))
         self._watch_templates()
         self.layouts_dock.visibilityChanged.connect(lambda shown: self.layouts.refresh() if shown else None)
         self._layouts_timer = QTimer(self)  # another photo selected: perhaps another week

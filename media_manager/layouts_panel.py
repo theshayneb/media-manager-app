@@ -96,6 +96,15 @@ def small_pictures(paths) -> list[tuple[str, QImage]]:  # type: ignore[no-untype
     return out
 
 
+SHORT = 34  # characters of a file name shown in the panels' lists (Bug 38)
+
+
+def short(name: str, most: int = SHORT) -> str:
+    """A long name cut in the middle with "…": one long word (MV5BMTE2MzRhYTkt…) can't wrap, and it held the whole
+    panel at its width so it couldn't be made narrower (Bug 38)."""
+    return name if len(name) <= most else name[: most - 12].rstrip() + "…" + name[-11:].lstrip()
+
+
 class ThumbStrip(QWidget):
     """The week's print copies as small pictures, the same height, wrapping onto more rows; hover = the name,
     double-click = select it in the grid."""
@@ -689,7 +698,7 @@ class TemplatesPanel(QWidget):
             card = layouts.card_of(name, self.groups)
             if card is not None and first <= card[1] <= last:
                 found.append(card)
-        lines = "".join(f'<br><span style="color: {FIT_COLOUR}">✓ {d:%b} {d.day} — {html.escape(t)}</span>'
+        lines = "".join(f'<br><span style="color: {FIT_COLOUR}">✓ {d:%b} {d.day} — {html.escape(short(t))}</span>'
                         for t, d in sorted(found, key=lambda c: c[1]))
         self.cards.setText(f"<b>Week {number}'s cards</b>" + (lines or '<br><span style="color: '
                                                                  'palette(placeholder-text)">None yet</span>'))
@@ -749,7 +758,7 @@ class TemplatesPanel(QWidget):
             rows = []
             for side, size, path in fill.pockets:  # type: ignore[union-attr]
                 if path:
-                    what = f'<span style="color: {FIT_COLOUR}"><b>✓ {html.escape(Path(path).stem)}</b></span>'
+                    what = f'<span style="color: {FIT_COLOUR}"><b>✓ {html.escape(short(Path(path).stem))}</b></span>'
                 else:
                     what = f'<span style="color: {SHORT_COLOUR}">empty</span>'
                 rows.append(f'<tr><td style="color: palette(placeholder-text); padding-right: 10px">{side} · '
@@ -758,6 +767,8 @@ class TemplatesPanel(QWidget):
             if fill.extra:  # type: ignore[union-attr]
                 extra = (f'<br><span style="color: palette(placeholder-text)">Not in a pocket: '
                          f"{len(fill.extra)}</span>")  # type: ignore[union-attr]
+            self.pockets.setToolTip("\n".join(f"{side} · {size}: {Path(path).name}"  # (the full names)
+                                               for side, size, path in fill.pockets if path))  # type: ignore[union-attr]
             self.pockets.setText(f"<b>{day:%B} {day.day} · the pockets</b>"  # type: ignore[union-attr]
                                  f"<table>{''.join(rows)}</table>{extra}")
         self._fill()

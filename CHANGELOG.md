@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.83
+
+**Bug 38:** the left-hand panel suddenly became very wide and couldn't be made narrower.
+- Status: fixed.
+- Cause: in a December Daily day, Photo Templates lists the pockets with the names of the photos in them. A very
+  long name with no spaces (like "MV5BMTE2MzRhYTkt…_V1_FMjpg_UX1000_ - 4x4 Border") can't wrap, so the panel could
+  not be narrower than that name, and Details, Layouts and Photo Templates share one width.
+- Fix: long names there (and in the week's cards) are shortened with "…" in the middle; hover the pockets for the
+  full names. Layouts and Photo Templates also sit in a scroll area now, so nothing in them can lock the width again.
+- Test: tests/shell/test_panel_width.py.
+
 ## 0.7.82
 
 - **Photos: Combine** (top bar, or right-click): select 2 to 4 photos in the order you want them and put them

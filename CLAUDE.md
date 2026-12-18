@@ -84,7 +84,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   settings.layouts_folder + assets/layouts; fit against the week's print copies, or, inside the print
   folder, the grid group of the selected picture; the spread = `layouts.Plan`, "Layout plan.json" in the print
   folder: right page chosen, next week's left page = its back, locked). Print size's Week sets the copy's date
-  (`print_size.week_date`). Layouts = only "PL …" JPGs (`layouts.is_layout`: the album's page protectors);
+  (`print_size.week_date`). Bug 38 (0.7.83): names in these lists go through `layouts_panel.short`, and both docks hold
+  their panel in `shell.scrolled` (QScrollArea), so a line that cannot wrap cannot lock the docks' width. Layouts = only "PL …" JPGs (`layouts.is_layout`: the album's page protectors);
   everything else in Digital Templates is a Photo Template (a card inside a pocket): one tab, grouped by the
   name's size (`size_group`, GROUP_ORDER; a PNG/JPG with a PSD's name anywhere in the folder is left out; `psd_layers`/`psd_spots`: a PSD's layers named "photo" are its photo
   spots; `TemplatesPanel`). Spread box (approved mock-up): `layouts.planned_missing` (Planned green ·· Missing orange), `ThumbStrip`
