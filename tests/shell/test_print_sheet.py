@@ -502,3 +502,34 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
     assert pdf.exists() and pdf.stat().st_size > 1000 and "1 saved sheet" in photos.status.text()
     printer.setOutputFormat(QPrinter.OutputFormat.NativeFormat)
     printer.setOutputFileName("")
+
+
+def test_brighter_remembered(tmp_path):
+    """☀ Brighter kept per photo; a photo never set starts as the last box changed (the user's request)."""
+    from PIL import Image
+    from PySide6.QtWidgets import QApplication, QCheckBox, QSpinBox
+
+    from media_manager.print_sheet_window import PrintSheetWindow
+    from media_manager.settings import MediaSettings
+
+    QApplication.instance() or QApplication([])
+    a, b = tmp_path / "A - 3x4 No.jpg", tmp_path / "B - 3x4 No.jpg"
+    for p in (a, b):
+        Image.new("RGB", SIZES["3x4"], (200, 180, 150)).save(p)
+    from media_manager.app import build_window
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    win = build_window()
+    media = MediaSettings.load()
+    sheet = PrintSheetWindow(win.photos, media, [str(a)])
+    assert sheet.pieces[0].brighter == 0
+    row = sheet.list_area.findChildren(QCheckBox)[0]
+    sheet.list_area.findChildren(QSpinBox)[0].setValue(30)
+    row.setChecked(True)
+    assert sheet.pieces[0].brighter == 30
+    sheet.close()
+    again = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a), str(b)])
+    assert [p.brighter for p in again.pieces] == [30, 30]  # a: its own; b: never set, starts as the last
+    again.close()
+    win.close()

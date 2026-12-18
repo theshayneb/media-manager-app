@@ -11,6 +11,17 @@
   full names. Layouts and Photo Templates also sit in a scroll area now, so nothing in them can lock the width again.
 - Test: tests/shell/test_panel_width.py.
 
+**Bug 39:** the printer's Preferences (paper, colour correction off…) had to be chosen again and again.
+- Status: fixed.
+- Cause: Windows keeps what's chosen in the print dialog's Preferences in memory only. Media Manager kept it while
+  it was open, but every restart (an update, Windows starting) went back to Windows' defaults.
+- Fix: when you click Print, the printer and its Preferences are saved; at the first print after a start they're
+  put back (checked by the printer's own driver first). Cancel saves nothing.
+- Test: tests/shell/test_printer_setup.py (the Windows part can only be tried on your PC).
+
+Print sheet's ☀ Brighter is remembered (your request): each photo keeps its ☀ and amount, and a photo you haven't
+set yet starts the way you set the last box (on with its amount, or off).
+
 ## 0.7.82
 
 - **Photos: Combine** (top bar, or right-click): select 2 to 4 photos in the order you want them and put them

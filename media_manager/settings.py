@@ -37,6 +37,10 @@ class MediaSettings:
     check_colours: list = field(default_factory=list)  # colours picked with Print sheet's eyedropper (and letters)
     printer_profile: str = "auto"  # the printer + paper ICC profile Print sheet converts for ("" none; "auto": find
                                    # the iP8700 series' Matte Photo Paper one the first time)
+    print_brighter: dict = field(default_factory=dict)  # Print sheet's ☀ Brighter per photo (path → amount, 0 off)
+    print_brighter_last: int = 0  # the last ☀ box changed: where a photo never set starts
+    printer_name: str = ""   # the printer chosen in the print dialog last time (printer_setup, Bug 39)
+    printer_setup: str = ""  # its Preferences then: Windows' DEVMODE, base64
     sort_reverse: bool = False  # Photos' ↑↓ next to Sort: the sort reversed (newest first…; reverse_sort.py)
     print_basket: list = field(default_factory=list)  # photos waiting for a Print sheet (basket.py; * adds/removes)
     last_print_week: str = ""   # Print size's Week chosen last ("2026-46"): where a card without a date goes

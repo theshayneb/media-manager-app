@@ -31,6 +31,7 @@ from . import print_sheet
 from .print_sheet import Piece, Placed, Sheet
 
 SELECTED_NAME = "background: #3b6fc4; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
+BRIGHTER_KEPT = 3000  # photos whose ☀ Brighter is remembered (settings.print_brighter)
 PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
 
 
@@ -50,11 +51,12 @@ def _drop_printer() -> None:
     _PRINTER = None
 
 
-def kept_printer(name: str):  # type: ignore[no-untyped-def]
+def kept_printer(name: str, media=None):  # type: ignore[no-untyped-def]
     """The printer as Media Manager prints: the whole page, 600 DPI, letter (choose the matte paper and borderless
     settings in the print dialog, as for Affinity). One for as long as the app is open, so the printer and its
     Preferences chosen in the print dialog (paper, colour correction off) stay chosen for the next print (a new one
-    each time started from Windows' defaults again)."""
+    each time started from Windows' defaults again). At the first print after a start, the printer and Preferences
+    chosen last time come back (printer_setup, Bug 39)."""
     global _PRINTER
     import atexit
 
@@ -68,11 +70,32 @@ def kept_printer(name: str):  # type: ignore[no-untyped-def]
         if app is not None:
             app.aboutToQuit.connect(_drop_printer)
         atexit.register(_drop_printer)
+        setup = b""
+        if media is not None:
+            from . import printer_setup
+
+            setup = printer_setup.unpack(getattr(media, "printer_setup", ""))
+            if not printer_setup.restore(_PRINTER, getattr(media, "printer_name", ""), setup):
+                setup = b""
         _PRINTER.setResolution(print_sheet.DPI)
         _PRINTER.setFullPage(True)
-        _PRINTER.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
+        if not setup:  # (the saved Preferences carry their own paper)
+            _PRINTER.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
     _PRINTER.setDocName(name)
     return _PRINTER
+
+def ask_printer(printer, parent, media) -> bool:  # type: ignore[no-untyped-def]
+    """Windows' print dialog; on OK the printer and its Preferences are saved for next time (Bug 39)."""
+    from PySide6.QtPrintSupport import QPrintDialog
+
+    if QPrintDialog(printer, parent).exec() != QDialog.DialogCode.Accepted:
+        return False
+    if media is not None:
+        from . import printer_setup
+
+        printer_setup.remember(printer, media)
+    return True
+
 
 class SheetView(QWidget):
     """One sheet as it'll print: the paper, the photos (small copies), the crop marks; click a photo to select it,
@@ -187,6 +210,7 @@ class PrintSheetWindow(QDialog):
         for piece in self.pieces:  # its scrapbook week (the file's name), and its label (printed instead of the week)
             piece.week = self._week_of(piece.path)
             piece.label = self._label_of(piece.path)
+            piece.brighter = self._brighter_of(piece.path)
         self.sheets: list[Sheet] = []
         self.leftover: list[Piece] = []
         self.names: dict[int, QLabel] = {}
@@ -439,6 +463,7 @@ class PrintSheetWindow(QDialog):
         def changed(_v=None) -> None:  # type: ignore[no-untyped-def]
             amount.setEnabled(check.isChecked())
             piece.brighter = amount.value() if check.isChecked() else 0
+            self._keep_brighter(piece)
             self._previews()
             self.view.update()
 
@@ -448,6 +473,31 @@ class PrintSheetWindow(QDialog):
         h.addWidget(check)
         h.addWidget(amount)
         return row
+
+    # ---------------------------------------------------------------- ☀ remembered (the user's request)
+    def _brighter_of(self, path: str) -> int:
+        """This photo's ☀ as set last time; a photo never set starts as the last ☀ box changed (on, with its amount,
+        or off)."""
+        kept = getattr(self.media, "print_brighter", None)
+        if not isinstance(kept, dict):
+            return 0
+        value = kept.get(os.path.normcase(path), getattr(self.media, "print_brighter_last", 0))
+        return value if isinstance(value, int) and 0 <= value <= 100 else 0
+
+    def _keep_brighter(self, piece: Piece) -> None:
+        kept = getattr(self.media, "print_brighter", None)
+        if not isinstance(kept, dict):
+            return
+        key = os.path.normcase(piece.path)
+        kept.pop(key, None)
+        kept[key] = piece.brighter  # (newest last)
+        while len(kept) > BRIGHTER_KEPT:
+            kept.pop(next(iter(kept)))
+        self.media.print_brighter_last = piece.brighter
+        try:
+            self.media.save()
+        except (OSError, AttributeError):
+            pass
 
     # ---------------------------------------------------------------- out
     def _label_of(self, path: str) -> str:
@@ -501,11 +551,8 @@ class PrintSheetWindow(QDialog):
             basket.printed([p.piece.path for s in self.sheets for p in s.placed])
 
     def print_sheets(self) -> None:
-        from PySide6.QtPrintSupport import QPrintDialog
-
         printer = self._printer("Print sheet")  # the whole paper: the arrangement centred on it, real size
-        dialog = QPrintDialog(printer, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        if not ask_printer(printer, self, self.media):
             return
         self.print_to(printer)
 
@@ -544,7 +591,7 @@ class PrintSheetWindow(QDialog):
         return True
 
     def _printer(self, name: str):  # type: ignore[no-untyped-def]
-        return kept_printer(name)
+        return kept_printer(name, self.media)
 
     # ---------------------------------------------------------------- colours to check
     def _fill_colours(self) -> None:
@@ -644,10 +691,8 @@ class PrintSheetWindow(QDialog):
                               "Matching → Color Correction: None), and choose Matte Photo Paper.")
 
     def print_colour_check(self) -> None:
-        from PySide6.QtPrintSupport import QPrintDialog
-
         printer = self._printer("Colour check")
-        if QPrintDialog(printer, self).exec() != QDialog.DialogCode.Accepted:
+        if not ask_printer(printer, self, self.media):
             return
         # With photos on the sheet: pieces of them (their greyest and brownest parts); else the plain swatches.
         on_sheet = [p.piece.path for sheet in self.sheets for p in sheet.placed]
@@ -721,10 +766,10 @@ def print_saved_sheets(photos, media, paths: list[str]) -> bool:  # type: ignore
     """Saved sheets ("Week 46 - Sheet 1.jpg") printed again as they are: each its own page, the whole paper (so
     every photo at its real size), with the printer profile chosen and the printer's Preferences kept."""
     from PySide6.QtGui import QPageLayout
-    from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+    from PySide6.QtPrintSupport import QPrinter
 
-    printer = kept_printer("Print sheet")
-    if QPrintDialog(printer, photos).exec() != QDialog.DialogCode.Accepted:
+    printer = kept_printer("Print sheet", media)
+    if not ask_printer(printer, photos, media):
         return False
     painter = QPainter()
     photos.setCursor(Qt.CursorShape.WaitCursor)

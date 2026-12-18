@@ -238,7 +238,9 @@ def scrolled(panel: QWidget) -> QWidget:
     area.setWidget(panel)
     area.setWidgetResizable(True)
     area.setFrameShape(QFrame.Shape.NoFrame)
-    area.setMinimumWidth(160)
+    # As narrow as the panel is when it opens (Details beside it needs that room; it was what held it before),
+    # but nothing shown in it later can make it wider.
+    area.setMinimumWidth(panel.minimumSizeHint().width())
     return area
 
 

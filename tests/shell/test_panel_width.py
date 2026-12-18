@@ -33,6 +33,8 @@ def test_long_name_in_a_pocket_keeps_the_panel_narrow():
 
 def test_scrolled_panel_can_be_narrower_than_its_contents():
     QApplication.instance() or QApplication([])
-    wide = QLabel("x" * 300)
-    area = scrolled(wide)
-    assert area.minimumSizeHint().width() < 300 and wide.minimumSizeHint().width() > 1000
+    label = QLabel("short")
+    area = scrolled(label)
+    start = area.minimumSizeHint().width()
+    label.setText("x" * 300)  # later: a line that can't wrap
+    assert label.minimumSizeHint().width() > 1000 and area.minimumSizeHint().width() <= start + 30

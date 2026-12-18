@@ -213,7 +213,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   frame (begin_drag/drag_to); a click away only closes it (_closed_one). print_sheet_window._PRINTER: one QPrinter
   for the session (the driver's Preferences kept between prints; `kept_printer`, let go at aboutToQuit/atexit:
   Windows crashed otherwise). 0.7.63: saved sheets selected → `print_saved_sheets` (printed again as they are).
-  0.7.64: profiles listed by the name inside them (`print_sheet.profile_name`; Canon's files are CNBC4xx0.ICC).
+  Bug 39 (0.7.83): `printer_setup.py` saves the printer + its DEVMODE after the dialog's OK (`ask_printer`;
+  Qt6PrintSupport's exported QWin32PrintEngine::globalDevMode/setGlobalDevMode via ctypes; settings.printer_name/
+  printer_setup) and `kept_printer(name, media)` restores it. ☀ Brighter remembered: settings.print_brighter (path →
+  amount) + print_brighter_last (a photo never set starts so). 0.7.64: profiles listed by the name inside them (`print_sheet.profile_name`; Canon's files are CNBC4xx0.ICC).
   0.7.70 (approved mock-up): `basket.py` = the Print sheet basket (media.print_basket; * on the grid = `toggle`,
   an event filter; `grid.draw_basket` via `paint_flags(basket=)`/delegate.in_basket; "Print (N)" = print_action's
   icon text; follows fileops.move (wrapped once, `_LISTENERS`) and model.rename_paths). open_print_sheet = basket +
