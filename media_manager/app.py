@@ -68,9 +68,11 @@ def self_test(out_path: str) -> int:
             mp3 = convert.to_mp3(ffmpeg, flac, "V0")
             result["convert_ok"] = tags.read_track(mp3).title == "Test"
         from PIL import Image
+        from PySide6.QtPdf import QPdfDocument  # noqa: F401  (Books: PDF titles and covers)
 
         from photo_manager.core import thumbs  # noqa: F401  (registers the HEIC opener)
 
+        result["pdf"] = True
         result["heic"] = ".heic" in Image.registered_extensions()
         from PySide6.QtMultimedia import QMediaPlayer
 

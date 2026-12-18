@@ -41,13 +41,15 @@ from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
 from . import __version__, bars, icons, photo_views, scrub, trim
+from .books.window import BooksWindow
 from .movies import watch
 from .movies.window import KINDS, MoviesWindow
 from .settings import MediaSettings
 
-GROUPS = [("photos", "📷  PHOTOS & VIDEOS"), ("music", "🎵  MUSIC"), ("movies", "🎬  MOVIES & TV")]
+GROUPS = [("photos", "📷  PHOTOS & VIDEOS"), ("music", "🎵  MUSIC"), ("movies", "🎬  MOVIES & TV"),
+          ("books", "📚  BOOKS")]
 KIND_ROLE = Qt.ItemDataRole.UserRole
-FIXED = {"photo-open", "movie-add"}  # the "＋ Add…" entries stay where they are
+FIXED = {"photo-open", "movie-add", "book-add"}  # the "＋ Add…" entries stay where they are
 NEW_COLOUR = "#f0a830"   # a Movies & TV folder with new videos in it
 WATCH_EVERY_MS = 60_000  # how often the Movies & TV folders are checked for new videos
 KEY_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -235,12 +237,13 @@ class MediaWindow(QMainWindow):
         self.resize(1500, 920)
         self.photos, self.music = photos, music
         self.movies = MoviesWindow(media)
+        self.books = BooksWindow(media)
         self.kind = ""
         self._filling = False
 
         # The three parts sit inside this window (each keeps its own toolbar, panels and status bar).
         self.stack = QStackedWidget()
-        for part in (self.photos, self.music, self.movies):
+        for part in (self.photos, self.music, self.movies, self.books):
             part.setWindowFlags(Qt.WindowType.Widget)
             self.stack.addWidget(part)
 
@@ -389,6 +392,7 @@ class MediaWindow(QMainWindow):
         self._wrap(self.music, "_fill_views")
         self._wrap(self.photos, "_fill_favorites")
         self.movies.folders_changed.connect(self.fill)
+        self.books.folders_changed.connect(self.fill)
         self._watch_new_videos()
         self.fill()
         QTimer.singleShot(50, self._restore)
@@ -432,7 +436,18 @@ class MediaWindow(QMainWindow):
             movies.append(("movie:" + f["path"], label, tip))
         if not movies:
             movies = [("movie-add", "＋ Add a folder…", "Add a Movies or TV Shows folder")]
-        out = {"photos": photos, "music": music, "movies": movies}
+        books = []
+        for f in self.media.book_folders:
+            label, tip = f.get("label") or f["path"], f"Books: {f['path']}"
+            new = self.new_books.get(f["path"], [])
+            if new:  # (as Movies & TV)
+                label += f"   ● {len(new)} new"
+                tip += "\n\nNew:\n" + "\n".join(os.path.basename(p) for p in new[:15]) + \
+                       (f"\n…and {len(new) - 15} more" if len(new) > 15 else "")
+            books.append(("book:" + f["path"], label, tip))
+        if not books:
+            books = [("book-add", "＋ Add a folder…", "Add a Books folder (EPUB and PDF)")]
+        out = {"photos": photos, "music": music, "movies": movies, "books": books}
         for kind, entries in out.items():  # in the user's order (dragged), the rest after as they come
             order = self.media.folder_order.get(kind, [])
             entries.sort(key=lambda e: order.index(e[0]) if e[0] in order else len(order))
@@ -475,7 +490,8 @@ class MediaWindow(QMainWindow):
                 counts = getattr(self, "folder_counts", None)
                 if counts is not None and key in counts.counts:
                     item.setData(COUNT_ROLE, counts.counts[key])
-                if kind == "movies" and self.new_videos.get(key[6:]):
+                if (kind == "movies" and self.new_videos.get(key[6:])) or \
+                        (kind == "books" and self.new_books.get(key[5:])):
                     font = item.font()
                     font.setBold(True)
                     item.setFont(font)
@@ -504,6 +520,8 @@ class MediaWindow(QMainWindow):
                 jobs.append((d["key"], "music", self.music.folder(d["key"]), self.music.subfolders(d["key"]), ""))
         for f in self.media.movie_folders:
             jobs.append(("movie:" + f["path"], "movies", f["path"], True, ""))
+        for f in self.media.book_folders:
+            jobs.append(("book:" + f["path"], "books", f["path"], True, ""))
         return jobs
 
     def _show_counts(self) -> None:
@@ -544,6 +562,10 @@ class MediaWindow(QMainWindow):
             self.show_kind("movies")
             self.movies.add_folder("movies")
             return
+        if key == "book-add":
+            self.show_kind("books")
+            self.books.add_folder()
+            return
         self.show_kind(kind)
         self.media.last_kind, self.media.last_key = kind, key
         if kind == "photos" and key.startswith("fav:"):
@@ -560,6 +582,9 @@ class MediaWindow(QMainWindow):
             path = key[6:]
             entry = next((f for f in self.media.movie_folders if f["path"] == path), {"path": path})
             self.movies.open_entry(entry)
+        elif kind == "books" and key.startswith("book:"):
+            path = key[5:]
+            self.books.open_entry(next((f for f in self.media.book_folders if f["path"] == path), {"path": path}))
 
     def show_kind(self, kind: str) -> None:
         if kind == self.kind:
@@ -570,7 +595,7 @@ class MediaWindow(QMainWindow):
         if self.kind == "movies":
             self.movies.stop()
         self.kind = kind
-        part = {"photos": self.photos, "music": self.music, "movies": self.movies}[kind]
+        part = {"photos": self.photos, "music": self.music, "movies": self.movies, "books": self.books}[kind]
         self._remember_widths()
         self.stack.setCurrentWidget(part)
         if getattr(self, "autorefresh", None) is not None:
@@ -775,6 +800,11 @@ class MediaWindow(QMainWindow):
                 menu.addSeparator()
             menu.addAction("Add a Movies folder…", lambda: self.movies.add_folder("movies"))
             menu.addAction("Add a TV Shows folder…", lambda: self.movies.add_folder("tv"))
+        elif kind == "books":
+            if key.startswith("book:"):
+                menu.addAction("Remove from the list", lambda: self.books.remove_folder(key[5:]))
+                menu.addSeparator()
+            menu.addAction("Add a Books folder…", self.books.add_folder)
         if not menu.isEmpty():
             menu.exec(self.list.mapToGlobal(pos))
 
@@ -785,12 +815,17 @@ class MediaWindow(QMainWindow):
         from music_manager.ui.workers import Background
 
         self.new_videos: dict[str, list[str]] = {}
+        self.new_books: dict[str, list[str]] = {}  # (Books: the same, in its own folders)
         self.watch = watch.Watch(self.media.movie_seen)
+        self.book_watch = watch.Watch(self.media.book_seen)
         self.watch_bg = Background(1)
         self._watching = False
         self.movies.seen.connect(self._videos_seen)
         self.movies.placed.connect(self.watch.add_seen)
         self.movies.folders_changed.connect(lambda: QTimer.singleShot(0, self.check_new_videos))
+        self.books.seen.connect(self._books_seen)
+        self.books.placed.connect(self.book_watch.add_seen)
+        self.books.folders_changed.connect(lambda: QTimer.singleShot(0, self.check_new_videos))
         self.tray.messageClicked.connect(self._open_new_videos)
         self.watch_timer = QTimer(self)
         self.watch_timer.timeout.connect(self.check_new_videos)
@@ -984,11 +1019,18 @@ class MediaWindow(QMainWindow):
             return
         folders = [f["path"] for f in self.media.movie_folders]
         self.watch.forget(folders)
+        book_folders = [f["path"] for f in self.media.book_folders]
+        self.book_watch.forget(book_folders)
         self._watching = True
-        self.watch_bg.run(lambda: watch.scan(folders), self._scanned)
+        from .books.files import book_paths
+
+        self.watch_bg.run(lambda: (watch.scan(folders), watch.scan(book_folders, book_paths)), self._scanned)
 
     def _scanned(self, found, error) -> None:  # type: ignore[no-untyped-def]
         self._watching = False
+        videos, books = found or ({}, {})
+        self._books_scanned(books)
+        found = videos
         if not found:
             return
         names = {f["path"]: f.get("label") or os.path.basename(f["path"]) for f in self.media.movie_folders}
@@ -1008,6 +1050,33 @@ class MediaWindow(QMainWindow):
             self.tray_note = "videos"  # which note a click is about (the updater shows one too)
             self.tray.showMessage("New videos", "\n".join(news), QSystemTrayIcon.MessageIcon.Information, 10_000)
 
+    def _books_scanned(self, found: dict) -> None:
+        """New books in the Books folders: "● N new" in the Folders list and a note by the clock."""
+        if not found:
+            return
+        names = {f["path"]: f.get("label") or os.path.basename(f["path"]) for f in self.media.book_folders}
+        before = {k: len(v) for k, v in self.new_books.items()}
+        news: list[str] = []
+        for folder, current in found.items():
+            new = self.book_watch.new(folder, current)
+            if new:
+                self.new_books[folder] = new
+            else:
+                self.new_books.pop(folder, None)
+            if len(new) > before.get(folder, 0):
+                news.append(f"{names.get(folder, folder)}: {len(new)} new book{'s' if len(new) != 1 else ''}")
+        if {k: len(v) for k, v in self.new_books.items()} != before:
+            self.fill()
+        if news and self.tray.isVisible():
+            self.tray_note = "books"
+            self.tray.showMessage("New books", "\n".join(news), QSystemTrayIcon.MessageIcon.Information, 10_000)
+
+    def _books_seen(self, folder: str, current: list) -> None:
+        """A folder was opened in Books: everything in it has been seen."""
+        self.book_watch.mark_seen(folder, current)
+        if self.new_books.pop(folder, None):
+            self.fill()
+
     def _videos_seen(self, folder: str, current: list) -> None:
         """A folder was opened in Movies & TV: everything in it has been seen."""
         self.watch.mark_seen(folder, current)
@@ -1015,12 +1084,16 @@ class MediaWindow(QMainWindow):
             self.fill()
 
     def _open_new_videos(self) -> None:
-        """The "New videos" note was clicked: show the (first) folder with new videos."""
-        if self.tray_note != "videos":
+        """The "New videos" (or "New books") note was clicked: show the (first) folder with new ones."""
+        if self.tray_note not in ("videos", "books"):
             return
         self.show_from_tray()
-        folder = next(iter(self.new_videos), None)
-        item = self._item("movies", "movie:" + folder) if folder else None
+        if self.tray_note == "books":
+            folder = next(iter(self.new_books), None)
+            item = self._item("books", "book:" + folder) if folder else None
+        else:
+            folder = next(iter(self.new_videos), None)
+            item = self._item("movies", "movie:" + folder) if folder else None
         if item is not None:
             self.list.setCurrentItem(item)
             self._clicked(item)
@@ -1114,7 +1187,7 @@ class MediaWindow(QMainWindow):
         for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg):
             bg.pool.clear()
             bg.shutdown(300)
-        for part in (self.movies, self.music, self.photos):
+        for part in (self.books, self.movies, self.music, self.photos):
             part.close()  # each saves its own settings and stops its work
         try:
             self.media.save()

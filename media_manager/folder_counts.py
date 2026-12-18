@@ -46,6 +46,10 @@ def count(kind: str, folder: str, subfolders: bool, label: str = "", known: dict
         from .movies.files import list_videos
 
         return len(list_videos(folder))
+    if kind == "books":
+        from .books.files import book_paths
+
+        return len(book_paths(folder))
     return None
 
 

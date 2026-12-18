@@ -24,7 +24,7 @@ def cache_dir() -> Path:
 @dataclass
 class MediaSettings:
     movie_folders: list[dict] = field(default_factory=list)  # [{"path", "label", "kind": "movies" | "tv"}]
-    last_kind: str = "music"      # photos | music | movies
+    last_kind: str = "music"      # photos | music | movies | books
     last_key: str = ""            # the entry of the Folders list that was open
     movie_volume: int = 70
     movie_seen: dict = field(default_factory=dict)  # Movies & TV folder -> the videos seen there (new ones alert)
@@ -55,6 +55,11 @@ class MediaSettings:
     photo_views: list = field(default_factory=list)
     last_music_move: str = ""     # Music's Move to: the folder used last (at the top of the menu)
     last_movie_move: str = ""     # Movies & TV's Move to: the folder used last (the folder picker starts there)
+    book_folders: list[dict] = field(default_factory=list)  # Books: [{"path", "label"}]
+    book_seen: dict = field(default_factory=dict)  # Books folder -> the books seen there (new ones alert)
+    last_book_move: str = ""      # Books' Move to: the folder used last
+    book_pattern: str = "{author} - {title}"  # Books' new names
+    book_read: list[str] = field(default_factory=list)  # Books' patterns reading file names (empty = the defaults)
     # Edit's Text and Fill (card_tools): kept until changed (the user's request)
     card_text: dict = field(default_factory=dict)   # font, size, bold, italic, colour, align, spacing
     card_fill: dict = field(default_factory=dict)   # mode, tolerance, everywhere, colour

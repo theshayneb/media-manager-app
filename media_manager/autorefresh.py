@@ -1,4 +1,4 @@
-"""New files show up by themselves, no F5 (the user's request): the open folder of Photos, Music and Movies & TV
+"""New files show up by themselves, no F5 (the user's request): the open folder of Photos, Music, Movies & TV and Books
 is watched (Windows says when something in it changes) and also looked at every 30 seconds (for what Windows
 doesn't say: e.g. a new subfolder). Only a real change of files reloads a list, keeping the selection and scroll;
 Music never reloads while tags are being edited or a job is running."""
@@ -65,6 +65,12 @@ class AutoRefresh(QObject):
             from .movies import files
 
             self._list("movies", lambda: [v.path for v in files.list_videos(folder)])
+        elif part is shell.books:
+            folder = shell.books.entry.get("path", "")
+            self._watch([folder])
+            from .books.files import book_paths
+
+            self._list("books", lambda: book_paths(folder))
 
     def _list(self, which: str, fn) -> None:  # type: ignore[no-untyped-def]
         if which in self._looking:
@@ -105,3 +111,9 @@ class AutoRefresh(QObject):
                 return
             if _norm(paths) != _norm(v.path for v in movies.videos):
                 movies.reload()
+        elif which == "books":
+            books = shell.books
+            if shell.stack.currentWidget() is not books or books.status.text().startswith("Reading"):
+                return
+            if _norm(paths) != _norm(b.path for b in books.books):
+                books.reload()

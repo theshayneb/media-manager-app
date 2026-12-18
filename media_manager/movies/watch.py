@@ -16,10 +16,11 @@ def _key(path: str) -> str:
     return os.path.normcase(os.path.normpath(path))
 
 
-def scan(folders: list[str]) -> dict[str, list[str]]:
+def scan(folders: list[str], lister=None) -> dict[str, list[str]]:  # type: ignore[no-untyped-def]
     """{folder: its video paths} for the folders that can be read now (a disconnected drive is left out,
-    so its videos aren't forgotten or reported again)."""
-    return {f: [v.path for v in files.list_videos(f)] for f in folders if f and os.path.isdir(f)}
+    so its videos aren't forgotten or reported again). lister(folder) = other files' paths (Books)."""
+    lister = lister or (lambda f: [v.path for v in files.list_videos(f)])
+    return {f: lister(f) for f in folders if f and os.path.isdir(f)}
 
 
 class Watch:

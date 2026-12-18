@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.79
+
+- **Books** (new section, under Movies & TV): add a Books folder and its EPUBs and PDFs are listed with their title,
+  author, series and year, read from inside the book, else from the file name. The selected book's cover shows on
+  the right. **Rename by pattern** gives them names from your own pattern (⚙ › Book names…: e.g.
+  "{author} - {series} {number} - {title}"; empty fields are left out with their dash), after a list of the changes.
+  Also Rename (F2), Move to (Ctrl+M), Delete, Open, Search, and "● N new" in the Folders list when books arrive.
+
 ## 0.7.78
 
 - **Photos: ↑↓ next to Sort** reverses it: Date taken newest first, Name Z → A, Modified newest first, Size biggest

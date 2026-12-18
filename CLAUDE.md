@@ -7,7 +7,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
 - `music_manager/` — Music Manager (theshayneb/music-manger), copied as it is; same rule.
 - `media_manager/` — the shell: `app.py` (start-up, `--self-test`), `shell.py` (`MediaWindow`: one grouped
   Folders list + a QStackedWidget with the three parts), `settings.py` (`%APPDATA%\MediaManager`),
-  `movies/` (Movies & TV: `naming.py` (+ `title_case`: Chicago style, the user's choice), `files.py`, `window.py`, `watch.py` = the "● N new" alert).
+  `books/` (Books, below), `movies/` (Movies & TV: `naming.py` (+ `title_case`: Chicago style, the user's choice), `files.py`, `window.py`, `watch.py` = the "● N new" alert).
 - `bars.py` lays out every section's top bar the same way (user's "Option A"): it re-orders Photo/Music's
   own toolbar actions and widgets (shortcuts kept) and adds the 📂 folder button, ⚙ ▾, Photos' search and
   Music's Move to. Photos' menu row is hidden. Music's Tags and Photos' Details docks live in `MediaWindow`.
@@ -104,6 +104,13 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   PC's Microsoft Graph: device-code sign-in, DPAPI-protected onedrive.dat in config_dir, `share_link` = anonymous view
   link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items, and the
   top bar's QR code button `photos.qr_action`, on for one selected video: no right-click needed, the user's request).
+- `books/` (Books, the user's approved mock-up; like Movies & TV): `naming.py` (no Qt: BookInfo, reading patterns
+  `read_name`/`compile_read` with {title} {author} {series} {number} {year} * ? #, DEFAULT_READ; `make_name` drops
+  empty fields with their separators, numbers 02), `info.py` (EPUB OPF: dc:title/creator/date, calibre:series or
+  belongs-to-collection, cover; PDF via QtPdf: Title/Author (not its date), first page as cover), `files.py` (Book:
+  inside first, else the name — the user's choice; `reading` = the new-name pattern tried first, so a renamed book
+  reads back the same), `window.py` (BooksWindow, NamesDialog = ⚙ › Book names…, PlanDialog). Settings book_folders,
+  book_seen ("● N new": shell `book_watch`/`new_books`, watch.scan(lister=)), last_book_move, book_pattern, book_read.
 - Folders list: `shell.SECTION_GAP` = 14 px above each section heading after the first (approved mock-up A, 0.7.67).
 - `folder_counts.py` (approved mock-up): the Folders list's item counts (shell COUNT_ROLE, drawn small by
   `FolderList._paint_counts`; counted in the background like each part lists; label views by Photos' meta cache: photos never read not counted; none for searches).
