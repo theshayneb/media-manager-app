@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.82
+
+- **Photos: Combine** (top bar, or right-click): select 2 to 4 photos in the order you want them and put them
+  together into one new photo — Side by side, Stacked, or a Grid (3–4 photos) — with a gap (0–200 px) in white,
+  black or a colour you pick. Whole photos, nothing cut off or made bigger. Saved beside the first photo as
+  "<name> - combined.jpg" with its date taken; the originals stay. It then opens in Edit.
+
 ## 0.7.81
 
 - **Show or hide columns** in Books and Movies & TV: right-click the column titles, or ⚙ › Columns. Name always

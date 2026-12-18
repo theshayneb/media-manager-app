@@ -400,6 +400,16 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     edit.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
     edit.setToolTip("Edit: colour balance, contrast, shadows and highlights (Shift+E)")
     edit.triggered.connect(lambda: edit_selected(photos))
+    from .combine_mode import combinable
+
+    combine = QAction("Combine", photos)  # 2–4 photos into one, in the order selected (the shell sets combine_photos)
+    combine.setToolTip("Combine: put 2 to 4 selected photos together into one new photo, side by side, stacked or "
+                       "in a grid, in the order you selected them")
+    combine.triggered.connect(lambda: getattr(photos, "combine_photos", lambda: None)())
+    photos.grid.selectionModel().selectionChanged.connect(
+        lambda *_: combine.setEnabled(combinable(photos.grid.selected_paths())))
+    combine.setEnabled(False)
+    photos.combine_action = combine
     sheet = QAction("Print sheet", photos)  # print copies on 8.5 × 11 paper (the shell sets open_print_sheet)
     sheet.setShortcuts([QKeySequence("Ctrl+P"), QKeySequence("Shift+S")])
     sheet.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
@@ -409,6 +419,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     sheet.triggered.connect(lambda: getattr(photos, "open_print_sheet", lambda: None)())
     photos.extra_menu_items = lambda paths: [
         ("Edit…", lambda: edit_selected(photos), "Shift+E", len(paths) == 1 and can_edit(paths[0])),
+        ("Combine…", lambda: getattr(photos, "combine_photos", lambda: None)(), "", combinable(paths)),
         ("Print sheet…", lambda: getattr(photos, "open_print_sheet", lambda: None)(), "Ctrl+P", bool(paths))] + (
         # one video: its OneDrive link as a 2 × 2 in QR print (the shell sets make_qr); not shown for photos
         [("QR code for print…", lambda: getattr(photos, "make_qr", lambda _p: None)(paths[0]), "", True)]
@@ -432,6 +443,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         label_as(steam, "Steam import", "import", "Steam")  # its button, between Convert and Open (the user's request)
     for action, name, icon, word in ((texts.get("View"), "View", "view", None),
                                      (texts.get("Convert"), "Convert", "convert", None), (edit, "Edit", "edit", None),
+                                     (combine, "Combine", "compare", None),
                                      (sheet, "Print sheet", "print", "Print"), (people, "People", "people", None),
                                      (texts.get("Open"), "Open", "open", None)):
         if action is not None:
@@ -466,7 +478,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         large = QLabel()
         large.setToolTip("Thumbnail size")
         icons.put(large, "large", 16)
-    items = [texts.get("View"), texts.get("Convert"), edit, sheet, qr, steam, people, texts.get("Open"), "|",
+    items = [texts.get("View"), texts.get("Convert"), edit, combine, sheet, qr, steam, people, texts.get("Open"), "|",
              rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo,
              getattr(photos, "reverse_button", None), label("Group:"), photos.group_combo, photos.filter_btn,

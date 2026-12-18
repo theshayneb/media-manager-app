@@ -77,7 +77,7 @@ MENU_ICONS = {
     "convert to mp3": "convert", "rename from tags": "tag", "trim": "trim", "measure volume": "gain",
     "look up online": "search", "find lyrics": "search", "rename for plex": "plex", "refresh": "refresh",
     "show this folder in explorer": "folder", "people": "people",
-    "up": "up", "repair file": "repair",
+    "up": "up", "repair file": "repair", "combine": "compare",
 }
 _LEADING = re.compile(r"^[^\w(]+\s+")  # "🗑 Delete", "▶ Play", "✔ Keep (K)"
 _SHORTCUT = re.compile(r"\s+\(((?:Ctrl|Shift|Alt|F\d|Del|Enter|[A-Z])[^)]*)\)$")  # "Rename… (F2)"

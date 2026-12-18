@@ -357,6 +357,10 @@ class MediaWindow(QMainWindow):
         from .edit_mode import EditMode
 
         self.edit = EditMode(self)  # Photos' Edit view: its sliders go where the Folders panel is
+        from .combine_mode import CombineMode
+
+        self.combine = CombineMode(self)  # Photos › Combine: 2–4 photos into one (then on into Edit)
+        self.photos.combine_photos = self.combine.start
         from .template_fill_window import FillMode
 
         self.fill_mode = FillMode(self)  # a Photo Template filled with photos (in Photos' photo area, like Edit)
@@ -610,6 +614,8 @@ class MediaWindow(QMainWindow):
             QTimer.singleShot(0, self._layouts_behind_details)
         if self.edit.active:  # editing a photo: its sliders show with Photos only, in the Folders panel's place
             self.edit.dock.setVisible(kind == "photos")
+        if self.combine.active:  # (Combine's panel: the same)
+            self.combine.dock.setVisible(kind == "photos")
         self._photo_page()
         QTimer.singleShot(0, self._restore_widths)
 
@@ -1182,6 +1188,7 @@ class MediaWindow(QMainWindow):
         if getattr(self, "people", None) is not None:
             self.people.stop()  # the looking-through stops (it carries on next time)
         self.photo_views.stop()  # (label views' looking-through, too)
+        self.combine.stop()
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that
         # is still downloading kept 0.6.12 open, frozen, after its window was closed).
         for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg):

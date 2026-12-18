@@ -72,6 +72,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And `PhotoModel.reverse` (the user's request, approved mock-up): the sort reversed, groups too ("No date taken"
   and undated photos stay last; grid.DATE_GROUPS). Its ↑↓ button = `reverse_sort.py` (ReverseSort, after the Sort box via
   bars; media.sort_reverse, like Sort one for all folders; a label view keeps its own view["reverse"]).
+- Combine (0.7.82, the user's approved mock-up, option A; "Same as the page" became "Pick…"): `combine.py` (no Qt:
+  `combine` side/stacked/grid, same height or width, never enlarged; grid = same height, rows of two, a lone one
+  centred; `preview` small; `save` = "<first> - combined.jpg" beside the first, its EXIF upright) and `combine_mode.py`
+  (SelectionOrder = the grid's selection order, CombinePanel in the Folders dock's place, CombineView in Photos'
+  stack; Combine → save → Edit). Photos' top bar `photos.combine_action` (2–4 editable photos, bars), right-click
+  "Combine…", shell `self.combine` / `photos.combine_photos`.
 - `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
   sizes at 600 DPI (+ 2x2/4x4 square, user's request: 1170/2340 px), an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (Bug 37: a refresh asked for while reading is done after it, `_again`) (the Layouts tab with Details: pockets read from layout pictures in
