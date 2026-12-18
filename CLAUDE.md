@@ -236,3 +236,5 @@ The user's requirements (keep them):
 - Music: flat library in OneDrive; lyrics embedded AND `<song>.txt`; no cover.jpg; ratings in files; MP3 V0;
   never re-encode MP3s.
 - Keep it simple and reliable.
+- Once the user approves building something, release it when it's built and tested: don't ask again
+  (PC version bump; also android/version.txt when the phone changed).

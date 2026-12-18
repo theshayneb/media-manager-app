@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.78
+
+- **Photos: ↑↓ next to Sort** reverses it: Date taken newest first, Name Z → A, Modified newest first, Size biggest
+  first. Groups reverse too (the newest week on top); photos with no date taken stay at the end. Remembered; each
+  label view keeps its own.
+
 ## 0.7.77
 
 - **Blur background: Edges** (crisp ← → soft): how gently the subject fades into the blur. Starts at 25, softer
