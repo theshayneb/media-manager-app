@@ -4,10 +4,12 @@ read from inside the book, else from the file name by your reading patterns), mo
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
+from dataclasses import replace
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication, QImage, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -37,10 +39,12 @@ from music_manager.ui.workers import Background
 
 from ..settings import MediaSettings
 from . import files
-from .info import epub_cover, pdf_cover
+from .edit import split_series, write_info
+from .info import book_info, epub_cover, pdf_cover
 from .naming import DEFAULT_PATTERN, DEFAULT_READ, FIELDS, PatternError, compile_read, make_name, read_name, series_text
 
 COLUMNS = ["Name", "Title", "Author", "Series", "Year", "New name"]
+EDITABLE = {1: "title", 2: "author", 3: "series", 4: "year"}  # column → what it changes
 FIELD_HELP = ("Fields: {title} {author} {series} {number} {year}. A field that's empty is left out with the "
               "dash or brackets next to it.")
 READ_HELP = ("For what the book doesn't say itself (the title and author inside an EPUB or PDF come first): "
@@ -258,7 +262,8 @@ class BooksWindow(QMainWindow):
         self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        # Title, Author, Series and Year change by double-clicking them (the user's choice), saved into the book
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked)
         self.table.setSortingEnabled(True)
         self.table.setAlternatingRowColors(True)
         self.table.setWordWrap(False)
@@ -269,7 +274,11 @@ class BooksWindow(QMainWindow):
             header.resizeSection(col, width)
         header.setStretchLastSection(True)
         self.table.verticalHeader().setDefaultSectionSize(24)
-        self.table.doubleClicked.connect(lambda _i: self.open_selected())
+        self.table.doubleClicked.connect(lambda i: self.open_selected() if i.column() not in EDITABLE else None)
+        self.table.itemChanged.connect(self._edited)
+        self._filling = False
+        for col in EDITABLE:
+            self.table.horizontalHeaderItem(col).setToolTip("Double-click to change it (saved into the book)")
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.itemSelectionChanged.connect(self._selected)
@@ -426,6 +435,7 @@ class BooksWindow(QMainWindow):
         keep = set(self.selected_paths())
         base = self.entry.get("path", "")
         pattern, reads = self.pattern(), self.reads()
+        self._filling = True
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(self.books))
         for r, b in enumerate(self.books):
@@ -437,10 +447,13 @@ class BooksWindow(QMainWindow):
             series = series_text(info)
             new = b.new_name(pattern, reads)
             new_item = QTableWidgetItem("✓ already" if new == b.name else (new or "— no title"))
+            name.setFlags(name.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            new_item.setFlags(new_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             for c, item in enumerate((name, QTableWidgetItem(info.title), QTableWidgetItem(info.author),
                                       QTableWidgetItem(series), QTableWidgetItem(info.year), new_item)):
                 self.table.setItem(r, c, item)
         self.table.setSortingEnabled(True)
+        self._filling = False
         for r in range(self.table.rowCount()):
             if self.table.item(r, 0).data(Qt.ItemDataRole.UserRole) in keep:
                 self.table.selectRow(r)
@@ -455,6 +468,52 @@ class BooksWindow(QMainWindow):
     def selected_paths(self) -> list[str]:
         rows = sorted({i.row() for i in self.table.selectionModel().selectedRows()})
         return [self.table.item(r, 0).data(Qt.ItemDataRole.UserRole) for r in rows]
+
+    # ------------------------------------------------------------ changing a book's details
+    def _edited(self, item: QTableWidgetItem) -> None:
+        """A Title, Author, Series or Year cell was changed: saved into the book (with the row's other
+        details as shown, so the file says all of them)."""
+        field = EDITABLE.get(item.column())
+        if self._filling or field is None:
+            return
+        path = self.table.item(item.row(), 0).data(Qt.ItemDataRole.UserRole)
+        book = next((b for b in self.books if b.path == path), None)
+        if book is None:
+            return
+        text = " ".join(item.text().split())
+        info = book.info(self.reads_all())
+        if field == "series":
+            series, number = split_series(text)
+            if series == info.series and number == info.number:
+                return
+            info = replace(info, series=series, number=number if series else "")
+        elif field == "year" and text and not re.fullmatch(r"\d{4}", text):
+            QMessageBox.warning(self, "Year", "A year is four digits, such as 2021 (or nothing).")
+            self._fill()
+            return
+        elif field == "title" and not text:
+            QMessageBox.warning(self, "Title", "A book needs a title.")
+            self._fill()
+            return
+        elif getattr(info, field) == text:
+            return
+        else:
+            info = replace(info, **{field: text})
+        QTimer.singleShot(0, self._fill)  # (New name follows at once)
+        self.status.setText(f"Saving into {book.name}…")
+        book.inside = info  # (shown at once; a quick next change starts from it, saved after this one)
+
+        def done(_res, error) -> None:  # type: ignore[no-untyped-def]
+            if error:
+                QMessageBox.warning(self, "Couldn't save", f"{book.name}: {error}")
+                book.inside = book_info(book.path)  # what the file really says
+            else:
+                self.status.setText(f"Saved into {book.name}.")
+            self._fill()
+            if self.selected_paths() == [book.path]:
+                self._selected()
+
+        self.bg.run(lambda: write_info(book.path, info), done)
 
     # ------------------------------------------------------------ the cover
     def _selected(self) -> None:

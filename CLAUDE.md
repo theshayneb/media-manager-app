@@ -109,7 +109,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   empty fields with their separators, numbers 02), `info.py` (EPUB OPF: dc:title/creator/date, calibre:series or
   belongs-to-collection, cover; PDF via QtPdf: Title/Author (not its date), first page as cover), `files.py` (Book:
   inside first, else the name — the user's choice; `reading` = the new-name pattern tried first, so a renamed book
-  reads back the same), `window.py` (BooksWindow, NamesDialog = ⚙ › Book names…, PlanDialog). Settings book_folders,
+  reads back the same), `window.py` (BooksWindow, NamesDialog = ⚙ › Book names…, PlanDialog).
+  0.7.80 (user's choice: in the table, into the book): Title/Author/Series/Year cells edit on double-click (EDITABLE,
+  `_edited`: the row's shown details written, book.inside set at once so quick edits chain) → `edit.py` (no Qt:
+  `update_opf` (default namespace kept, opf: for attributes; authors aut only, EPUB 3 refines; Calibre series +
+  belongs-to-collection), `write_pdf` (pypdf: /Title /Author + /Series /SeriesNumber /Year), copy then os.replace;
+  `split_series`). PDFs read with pypdf (`info.pdf_info`); covers still QtPdf. Settings book_folders,
   book_seen ("● N new": shell `book_watch`/`new_books`, watch.scan(lister=)), last_book_move, book_pattern, book_read.
 - Folders list: `shell.SECTION_GAP` = 14 px above each section heading after the first (approved mock-up A, 0.7.67).
 - `folder_counts.py` (approved mock-up): the Folders list's item counts (shell COUNT_ROLE, drawn small by

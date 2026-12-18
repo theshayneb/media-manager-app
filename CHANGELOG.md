@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.80
+
+- **Books: change Title, Author, Series and Year** by double-clicking them in the table. Saved into the book itself,
+  so reading apps show them too (EPUB: its title, author, series and date; PDF: its Title and Author, and its series
+  and year as Books' own fields). Series takes "Mistborn 2", "Mistborn #2" or "Mistborn, Book 2"; several authors
+  with "&". New name follows at once. Double-clicking Name or New name still opens the book.
+
 ## 0.7.79
 
 - **Books** (new section, under Movies & TV): add a Books folder and its EPUBs and PDFs are listed with their title,

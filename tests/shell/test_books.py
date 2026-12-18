@@ -1,6 +1,7 @@
 import time
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from media_manager.books import files
@@ -234,3 +235,134 @@ def test_names_dialog():
     assert d.ok.isEnabled() and d.reads() == ["{title} by {author}"]
     d._defaults()
     assert d.reads() == DEFAULT_READ
+
+
+# ------------------------------------------------------------ changing a book's details (0.7.80)
+EPUB3_OPF = """<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="id">urn:uuid:1</dc:identifier>
+<dc:title>Old</dc:title>
+<dc:creator id="a1">Old Author</dc:creator>
+<meta refines="#a1" property="file-as">Author, Old</meta>
+<dc:creator id="i1">An Illustrator</dc:creator>
+<meta refines="#i1" property="role" scheme="marc:relators">ill</meta>
+<dc:date>2001-02-03</dc:date>
+<meta property="dcterms:modified">2020-01-01T00:00:00Z</meta>
+</metadata>
+<manifest><item id="t" href="t.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="t"/></spine>
+</package>"""
+
+
+def _epub3(path):
+    import zipfile
+
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        z.writestr("META-INF/container.xml", CONTAINER)
+        z.writestr("OEBPS/content.opf", EPUB3_OPF)
+        z.writestr("OEBPS/t.xhtml", "<html>text</html>")
+
+
+from .book_samples import CONTAINER  # noqa: E402
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Mistborn 2", ("Mistborn", "2")), ("Mistborn #2", ("Mistborn", "2")), ("Mistborn, Book 3", ("Mistborn", "3")),
+    ("The Expanse 4.5", ("The Expanse", "4.5")), ("Discworld", ("Discworld", "")), ("Catch-22", ("Catch-22", "")),
+    ("", ("", "")),
+])
+def test_split_series(text, expected):
+    from media_manager.books.edit import split_series
+
+    assert split_series(text) == expected
+
+
+def test_epub2_details_saved_into_the_book(tmp_path):
+    import zipfile
+
+    from media_manager.books.edit import write_info
+
+    path = str(tmp_path / "b.epub")
+    epub(path, "Old", ["Old Author"], "Old Series", "1", "1999-05-06", cover("C", (1, 2, 3)))
+    write_info(path, BookInfo("The Well of Ascension", "Brandon Sanderson & Someone", "Mistborn", "2", "2007"))
+    assert epub_info(path) == BookInfo("The Well of Ascension", "Brandon Sanderson & Someone", "Mistborn", "2",
+                                       "2007")
+    with zipfile.ZipFile(path) as z:
+        assert z.infolist()[0].filename == "mimetype" and z.infolist()[0].compress_type == zipfile.ZIP_STORED
+        opf = z.read("OEBPS/content.opf").decode()
+    assert "<dc:title>" in opf and "<metadata" in opf and "ns0:" not in opf and opf.count("calibre:series\"") == 1
+    assert epub_cover(path)[:2] == b"\xff\xd8"  # (the rest of the book is untouched)
+    write_info(path, BookInfo("Plain"))  # cleared: no author, series or year left
+    assert epub_info(path) == BookInfo("Plain")
+    assert not list(tmp_path.glob(".*saving"))
+
+
+def test_epub3_details_saved_and_other_people_kept(tmp_path):
+    import zipfile
+
+    from media_manager.books.edit import write_info
+
+    path = str(tmp_path / "b3.epub")
+    _epub3(path)
+    write_info(path, BookInfo("New Title", "New Author", "Saga", "3", "2001"))
+    assert epub_info(path) == BookInfo("New Title", "New Author", "Saga", "3", "2001")
+    with zipfile.ZipFile(path) as z:
+        opf = z.read("OEBPS/content.opf").decode()
+        assert z.read("OEBPS/t.xhtml") == b"<html>text</html>"
+    assert "An Illustrator" in opf and "Author, Old" not in opf  # the old author's file-as went with them
+    assert "2001-02-03" in opf  # the same year: the full date kept
+    assert 'property="belongs-to-collection"' in opf and 'property="group-position"' in opf
+    assert "ns0:" not in opf and opf.count("<package") == 1 and "<package xmlns=" in opf
+    from xml.etree import ElementTree
+
+    assert ElementTree.fromstring(opf.encode()).tag == "{http://www.idpf.org/2007/opf}package"
+
+
+def test_pdf_details_saved_into_the_book(tmp_path):
+    QApplication.instance() or QApplication([])
+    from media_manager.books.edit import write_info
+
+    path = str(tmp_path / "k.pdf")
+    _pdf(path, "Old")
+    write_info(path, BookInfo("Knitting Basics", "A. Knitter", "Crafts", "2", "2019"))
+    assert pdf_info(path) == BookInfo("Knitting Basics", "A. Knitter", "Crafts", "2", "2019")
+    assert pdf_cover(path, 100) is not None
+    write_info(path, BookInfo("Knitting Basics"))
+    assert pdf_info(path) == BookInfo("Knitting Basics")
+
+
+def test_editing_cells_saves_into_the_book(tmp_path, monkeypatch):
+    QApplication.instance() or QApplication([])
+    from media_manager.books.window import BooksWindow
+    from media_manager.settings import MediaSettings
+
+    lib = tmp_path / "Books"
+    lib.mkdir()
+    epub(str(lib / "Dune by Frank Herbert.epub"))  # nothing inside: read from its name
+    w = BooksWindow(MediaSettings.load())
+    w.open_entry({"path": str(lib), "label": "Books"})
+    assert _wait(lambda: w.table.rowCount() == 1)
+    warnings = []
+    monkeypatch.setattr("media_manager.books.window.QMessageBox.warning", lambda *a: warnings.append(a[2]))
+
+    w.table.item(0, 3).setText("Dune Chronicles #1")
+    assert _wait(lambda: epub_info(str(lib / "Dune by Frank Herbert.epub")).series == "Dune Chronicles")
+    # the shown title and author went in with it
+    assert epub_info(str(lib / "Dune by Frank Herbert.epub")) == BookInfo("Dune", "Frank Herbert",
+                                                                          "Dune Chronicles", "1")
+    assert _wait(lambda: w.table.item(0, 3).text() == "Dune Chronicles 1")
+    w.table.item(0, 4).setText("1965")
+    assert _wait(lambda: w.table.item(0, 4).text() == "1965")
+    w.table.item(0, 2).setText("F. Herbert")
+    assert _wait(lambda: w.table.item(0, 5).text() == "F. Herbert - Dune.epub")
+    assert _wait(lambda: epub_info(str(lib / "Dune by Frank Herbert.epub")) == BookInfo(
+        "Dune", "F. Herbert", "Dune Chronicles", "1", "1965"))  # (quick changes one after another: all kept)
+
+    w.table.item(0, 4).setText("65")  # not a year
+    assert warnings and _wait(lambda: w.table.item(0, 4).text() == "1965")
+    w.table.item(0, 1).setText("  ")  # a title is needed
+    assert len(warnings) == 2 and _wait(lambda: w.table.item(0, 1).text() == "Dune")
+    assert not w.table.item(0, 0).flags() & Qt.ItemFlag.ItemIsEditable
+    w.close()

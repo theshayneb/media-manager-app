@@ -1,5 +1,5 @@
 """What a book says about itself: an EPUB's title/author/series/date and cover (its OPF file), a PDF's
-Title/Author (Qt's PDF reader) and first page as its cover."""
+Title/Author (pypdf) and first page as its cover (Qt's PDF reader)."""
 
 from __future__ import annotations
 
@@ -87,20 +87,26 @@ def epub_cover(path: str) -> bytes | None:
 
 
 def pdf_info(path: str) -> BookInfo:
-    from PySide6.QtPdf import QPdfDocument
-
-    doc = QPdfDocument()
-    if doc.load(path) != QPdfDocument.Error.None_:
-        return BookInfo()
+    """Title and Author (its date is when the file was made: not the book's year), and the /Series,
+    /SeriesNumber and /Year that Books writes."""
     try:
-        title = _clean(str(doc.metaData(QPdfDocument.MetaDataField.Title) or ""))
-        author = _clean(str(doc.metaData(QPdfDocument.MetaDataField.Author) or ""))
-        # PDF makers often put the file name or "Microsoft Word - x.docx" as the title: not a title
-        if re.search(r"\.(docx?|pdf|indd|tex|rtf)$|^untitled$|^microsoft word", title, re.IGNORECASE):
-            title = ""
-        return BookInfo(title=title, author=author)  # (its date is when the file was made: not the book's year)
-    finally:
-        doc.close()
+        from pypdf import PdfReader
+
+        reader = PdfReader(path)
+        if reader.is_encrypted:
+            return BookInfo()
+        meta = reader.metadata or {}
+        values = {k: _clean(str(meta.get(k) or "")) for k in ("/Title", "/Author", "/Series", "/SeriesNumber",
+                                                               "/Year")}
+    except Exception:  # noqa: BLE001 - a damaged PDF: nothing read from inside it
+        return BookInfo()
+    title = values["/Title"]
+    # PDF makers often put the file name or "Microsoft Word - x.docx" as the title: not a title
+    if re.search(r"\.(docx?|pdf|indd|tex|rtf)$|^untitled$|^microsoft word", title, re.IGNORECASE):
+        title = ""
+    year = values["/Year"] if re.fullmatch(r"\d{4}", values["/Year"]) else ""
+    return BookInfo(title, values["/Author"], values["/Series"],
+                    values["/SeriesNumber"] if values["/Series"] else "", year)
 
 
 def pdf_cover(path: str, height: int = 600):  # type: ignore[no-untyped-def]

@@ -72,6 +72,8 @@ def self_test(out_path: str) -> int:
 
         from photo_manager.core import thumbs  # noqa: F401  (registers the HEIC opener)
 
+        import pypdf  # noqa: F401  (Books: PDF details read and changed)
+
         result["pdf"] = True
         result["heic"] = ".heic" in Image.registered_extensions()
         from PySide6.QtMultimedia import QMediaPlayer
