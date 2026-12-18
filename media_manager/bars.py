@@ -195,6 +195,21 @@ def _find(actions: list[QAction], text: str) -> QAction | None:
 
 
 # ------------------------------------------------------------------ Music
+def _music_columns(music, menu: QMenu) -> None:  # type: ignore[no-untyped-def]
+    """⚙ › Columns in Music: a tick for each column of the list on screen (songs or albums)."""
+    menu.clear()
+    view = music.active()
+    header, model = view.horizontalHeader(), view.model()
+    for col in range(model.columnCount()):
+        title = model.headerData(col, Qt.Orientation.Horizontal)
+        if not title:
+            continue
+        action = menu.addAction(str(title))
+        action.setCheckable(True)
+        action.setChecked(not header.isSectionHidden(col))
+        action.toggled.connect(lambda on, col=col, view=view: music._show_column(view, col, on))
+
+
 def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     bar = next(b for b in music.findChildren(QToolBar) if b.objectName() == "main")
     acts = list(bar.actions()) + list(music.actions())
@@ -228,6 +243,8 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     if settings is not None:
         settings.setText("Settings…")
         gear_menu.addAction(settings)
+    columns = gear_menu.addMenu("Columns")  # (Music's own right-click on the column titles, here too)
+    columns.aboutToShow.connect(lambda: _music_columns(music, columns))
     gear = menu_button(GEAR, gear_menu, "Settings", "settings")
 
     label_as(music.keep_action, "Keep", "keep")

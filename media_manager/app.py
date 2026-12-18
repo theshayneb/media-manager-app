@@ -67,12 +67,11 @@ def self_test(out_path: str) -> int:
             tags.write(flac, {"title": "Test", "rating": 5})
             mp3 = convert.to_mp3(ffmpeg, flac, "V0")
             result["convert_ok"] = tags.read_track(mp3).title == "Test"
+        import pypdf  # noqa: F401  (Books: PDF details read and changed)
         from PIL import Image
         from PySide6.QtPdf import QPdfDocument  # noqa: F401  (Books: PDF titles and covers)
 
         from photo_manager.core import thumbs  # noqa: F401  (registers the HEIC opener)
-
-        import pypdf  # noqa: F401  (Books: PDF details read and changed)
 
         result["pdf"] = True
         result["heic"] = ".heic" in Image.registered_extensions()

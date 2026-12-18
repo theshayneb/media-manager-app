@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.81
+
+- **Show or hide columns** in Books and Movies & TV: right-click the column titles, or ⚙ › Columns. Name always
+  shows; your choice is remembered. Music (which already had the right-click) gets ⚙ › Columns too.
+
 ## 0.7.80
 
 - **Books: change Title, Author, Series and Year** by double-clicking them in the table. Saved into the book itself,

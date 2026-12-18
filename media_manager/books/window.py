@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 
 from music_manager.ui.workers import Background
 
+from ..columns import Columns
 from ..settings import MediaSettings
 from . import files
 from .edit import split_series, write_info
@@ -273,6 +274,8 @@ class BooksWindow(QMainWindow):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
             header.resizeSection(col, width)
         header.setStretchLastSection(True)
+        self.columns = Columns(self.table, COLUMNS, lambda: self.settings.book_hidden,  # right-click: show/hide
+                               self._save_hidden)
         self.table.verticalHeader().setDefaultSectionSize(24)
         self.table.doubleClicked.connect(lambda i: self.open_selected() if i.column() not in EDITABLE else None)
         self.table.itemChanged.connect(self._edited)
@@ -358,6 +361,7 @@ class BooksWindow(QMainWindow):
         icons.search_box(self.search)
         gear_menu = QMenu(self)
         gear_menu.addAction("Book names…", self.edit_names)
+        self.columns.add_to(gear_menu)
         gear_menu.addSeparator()
         gear_menu.addAction("Remove this folder from the Folders list",
                             lambda: self.remove_folder(self.entry.get("path", "")) if self.entry else None)
@@ -365,6 +369,10 @@ class BooksWindow(QMainWindow):
         line_icons(bar)
 
     # ------------------------------------------------------------ settings
+    def _save_hidden(self, hidden: list[str]) -> None:
+        self.settings.book_hidden = hidden
+        self.settings.save()
+
     def pattern(self) -> str:
         return self.settings.book_pattern or DEFAULT_PATTERN
 

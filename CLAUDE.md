@@ -116,6 +116,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   belongs-to-collection), `write_pdf` (pypdf: /Title /Author + /Series /SeriesNumber /Year), copy then os.replace;
   `split_series`). PDFs read with pypdf (`info.pdf_info`); covers still QtPdf. Settings book_folders,
   book_seen ("● N new": shell `book_watch`/`new_books`, watch.scan(lister=)), last_book_move, book_pattern, book_read.
+- `columns.py` (0.7.81, the user's request, approved mock-up): `Columns` = show/hide a table's columns (right-click the
+  titles, ⚙ › Columns via `add_to`; first column always shows; hidden kept by name: media.book_hidden / movie_hidden).
+  Music had its own right-click (`_header_menu`, saved in its header state); bars `_music_columns` = its ⚙ › Columns.
+  Photos has no columns (a thumbnail grid).
 - Folders list: `shell.SECTION_GAP` = 14 px above each section heading after the first (approved mock-up A, 0.7.67).
 - `folder_counts.py` (approved mock-up): the Folders list's item counts (shell COUNT_ROLE, drawn small by
   `FolderList._paint_counts`; counted in the background like each part lists; label views by Photos' meta cache: photos never read not counted; none for searches).

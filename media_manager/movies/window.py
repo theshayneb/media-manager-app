@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from music_manager.ui.model import fmt_time
 from music_manager.ui.workers import Background
 
+from ..columns import Columns
 from ..settings import MediaSettings
 from . import files
 from .naming import plex_name
@@ -47,6 +48,7 @@ except ImportError:  # pragma: no cover
     HAVE_VIDEO = False
 
 KINDS = {"movies": "Movies", "tv": "TV Shows"}
+COLUMNS = ["Name", "Folder", "Size", "Plex name"]
 
 
 def size_text(n: int) -> str:
@@ -129,8 +131,8 @@ class MoviesWindow(QMainWindow):
         self._gen = 0
         self.playing = ""
 
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Name", "Folder", "Size", "Plex name"])
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -145,6 +147,7 @@ class MoviesWindow(QMainWindow):
         header.resizeSection(1, 160)
         header.resizeSection(2, 80)
         header.resizeSection(3, 260)
+        self.columns = Columns(self.table, COLUMNS, lambda: self.settings.movie_hidden, self._save_hidden)
         self.table.verticalHeader().setDefaultSectionSize(24)
         self.table.doubleClicked.connect(lambda _i: self.play_selected())
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -260,10 +263,16 @@ class MoviesWindow(QMainWindow):
         label_as(plex, "Rename for Plex", "plex")
         icons.search_box(self.search)
         gear_menu = QMenu(self)
+        self.columns.add_to(gear_menu)
+        gear_menu.addSeparator()
         gear_menu.addAction("Remove this folder from the Folders list",
                             lambda: self.remove_folder(self.entry.get("path", "")) if self.entry else None)
         bar.addWidget(menu_button(GEAR, gear_menu, "Settings: folder options", "settings"))
         line_icons(bar)
+
+    def _save_hidden(self, hidden: list[str]) -> None:
+        self.settings.movie_hidden = hidden
+        self.settings.save()
 
     # ------------------------------------------------------------ folders
     def add_folder(self, kind: str) -> None:

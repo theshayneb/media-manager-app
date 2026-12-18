@@ -27,6 +27,7 @@ class MediaSettings:
     last_kind: str = "music"      # photos | music | movies | books
     last_key: str = ""            # the entry of the Folders list that was open
     movie_volume: int = 70
+    movie_hidden: list[str] = field(default_factory=list)  # Movies & TV's columns hidden (by name; Name always shows)
     movie_seen: dict = field(default_factory=dict)  # Movies & TV folder -> the videos seen there (new ones alert)
     # The scrapbook: where Print size saves its copies, and the page layouts (pictures of pockets).
     print_folder: str = r"C:\Users\talkt\Documents\Dashboard\Hobbies\Digital Craft Supplies\Project Life"
@@ -59,6 +60,7 @@ class MediaSettings:
     book_seen: dict = field(default_factory=dict)  # Books folder -> the books seen there (new ones alert)
     last_book_move: str = ""      # Books' Move to: the folder used last
     book_pattern: str = "{author} - {title}"  # Books' new names
+    book_hidden: list[str] = field(default_factory=list)  # Books' columns hidden (by name; Name always shows)
     book_read: list[str] = field(default_factory=list)  # Books' patterns reading file names (empty = the defaults)
     # Edit's Text and Fill (card_tools): kept until changed (the user's request)
     card_text: dict = field(default_factory=dict)   # font, size, bold, italic, colour, align, spacing
