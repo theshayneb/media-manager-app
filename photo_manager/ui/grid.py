@@ -26,6 +26,11 @@ from ..core.templates import follows_pattern
 THUMB_PIXELS = 320  # generated once, scaled down for display
 INFO_LINE = 16
 HEADER_HEIGHT = 34
+# Media Manager ("Year, then month", the Library): a year's heading a little bigger than the months' (the user's
+# choice: the month headings as big as the week ones)
+YEAR_BIGGER = 4   # points over the font (a month/week heading: 1)
+YEAR_EXTRA = 8    # px taller
+MONTH_INDENT = 14
 
 LABEL_COLORS = {
     "Red": QColor("#e5484d"),
@@ -43,6 +48,7 @@ GROUPS = {
     "day": "Day taken",
     "week": "Week taken",
     "month": "Month taken",
+    "yearmonth": "Year, then month",  # Media Manager: the Library (a year heading over its months)
     "label": "Label",
     "type": "File type",
     "folder": "Subfolder",  # Media Manager: the open folder's subfolders too, a group each
@@ -131,6 +137,9 @@ class GroupHeader:
     empty: bool = False  # Media Manager: a day with nothing yet (every_day)
     note: str = ""       # Media Manager: said after the title instead of the count ("3 of 5 pockets")
     started: bool = False  # … in STARTED_DAY (some of the day's pockets filled)
+    year: bool = False   # Media Manager ("yearmonth"): a year's heading, over its month headings
+    parent: str = ""     # … a month's year (folded with it)
+    shown: str = ""      # … drawn instead of the title (a month: "December"; its title "December 2026" is unique)
 
 
 def pil_to_qimage(im: Image.Image) -> QImage:
@@ -158,7 +167,7 @@ def _natural_key(name: str) -> list:
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", name.casefold())]
 
 
-DATE_GROUPS = ("day", "week", "month")  # (their "No date taken" group stays last when reversed)
+DATE_GROUPS = ("day", "week", "month", "yearmonth")  # (their "No date taken" group stays last when reversed)
 
 
 def group_key(item: Item, group_by: str, week_start: str) -> tuple[tuple, str]:
@@ -185,7 +194,7 @@ def group_key(item: Item, group_by: str, week_start: str) -> tuple[tuple, str]:
         return ((1,), "No date taken")
     if group_by == "day":
         return ((0, dt.year, dt.month, dt.day), f"{dt:%A, %B} {dt.day}, {dt.year}")
-    if group_by == "month":
+    if group_by in ("month", "yearmonth"):
         return ((0, dt.year, dt.month), f"{dt:%B %Y}")
     # week: the user's scrapbook weeks (album_week)
     year, number, start, end = album_week(dt.date(), week_start)
@@ -264,6 +273,7 @@ class PhotoModel(QAbstractListModel):
         self._signals.ready.connect(self._on_thumb)
         # Media Manager: what was read from each photo, kept between folders and runs (see meta_cache)
         self.listing = None  # Media Manager: a label view's own list of photos (see scan)
+        self.skip_reading = None  # Media Manager (the Library): path -> True for a file not to be read (only online)
         self.meta_cache = MetaCache(cache_dir.parent / "photo-meta.json" if cache_dir is not None else None)
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -328,11 +338,24 @@ class PhotoModel(QAbstractListModel):
             if self.reverse:  # (groups too; "No date taken" stays last)
                 keys = [k for k in reversed(keys) if k != (1,) or self.group_by not in DATE_GROUPS] + \
                        [k for k in keys if k == (1,) and self.group_by in DATE_GROUPS]
+            years = self.group_by == "yearmonth"
             for key in keys:
                 title, members = groups[key]
-                rows.append(GroupHeader(title, [m.path for m in members], title in self.collapsed, not members))
+                year = str(key[1]) if years and key[0] == 0 else ""
+                if years and key[0] == 0 and not any(isinstance(r, GroupHeader) and r.year and r.title == year
+                                                     for r in rows):
+                    in_year = [i.path for k in keys if k[0] == 0 and k[1] == key[1] for i in groups[k][1]]
+                    rows.append(GroupHeader(year, in_year, year in self.collapsed, year=True))
+                header = GroupHeader(title, [m.path for m in members], title in self.collapsed, not members)
+                if years and year:
+                    header.parent, header.shown = year, title.rsplit(" ", 1)[0]
+                rows.append(header)
                 for m in members:
                     m.extra["group"] = title
+                    if years:
+                        m.extra["year"] = year
+                    else:
+                        m.extra.pop("year", None)
                 rows.extend(members)
                 ordered.extend(members)
             self.items = ordered
@@ -439,7 +462,8 @@ class PhotoModel(QAbstractListModel):
 
     def is_hidden(self, item: Item) -> bool:
         """True when the item is inside a collapsed group."""
-        return self.grouped and item.extra.get("group") in self.collapsed
+        return self.grouped and (item.extra.get("group") in self.collapsed or
+                                 (self.group_by == "yearmonth" and item.extra.get("year") in self.collapsed))
 
     def visible_items(self) -> list[Item]:
         return [i for i in self.items if not self.is_hidden(i)]
@@ -479,6 +503,9 @@ class PhotoModel(QAbstractListModel):
         self.dataChanged.emit(idx, idx)
 
     def _request_thumb(self, item: Item) -> None:
+        if self.skip_reading is not None and self.skip_reading(item.path):  # (reading it would download it)
+            item.thumb_state = "failed"
+            return
         item.thumb_state = "pending"
         self._pool.start(_ThumbTask(self._signals, item.path, self.generation, self.cache_dir))
 
@@ -811,7 +838,7 @@ class ThumbDelegate(QStyledItemDelegate):
         row = index.data(ItemRole)
         if isinstance(row, GroupHeader):
             width = self.view.viewport().width() - 2 * self.view.spacing() - 2
-            return QSize(max(width, 100), HEADER_HEIGHT)
+            return QSize(max(width, 100), HEADER_HEIGHT + (YEAR_EXTRA if row.year else 0))
         return QSize(self.thumb_size + 16, self.thumb_size + 38 + INFO_LINE * len(self.info_fields))
 
     def _info_lines(self, item: Item) -> list[str]:
@@ -938,12 +965,16 @@ class ThumbDelegate(QStyledItemDelegate):
         mid_color = option.palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.Mid)
         font = QFont(option.font)
         font.setBold(True)
-        font.setPointSizeF(option.font.pointSizeF() + 1)
+        font.setPointSizeF(option.font.pointSizeF() + (YEAR_BIGGER if header.year else 1))
         painter.setFont(font)
+        if header.parent:  # (a month under its year: a little in)
+            rect = rect.adjusted(MONTH_INDENT, 0, 0, 0)
         own = EMPTY_DAY if header.empty else STARTED_DAY if header.started else None
         painter.setPen(own or text_color)
-        title = ("▸  " if header.collapsed else "▾  ") + header.title
-        count = "  ·  " + (header.note or ("nothing yet" if header.empty else str(len(header.paths))))
+        title = ("▸  " if header.collapsed else "▾  ") + (header.shown or header.title)
+        n = len(header.paths)
+        count = "  ·  " + (header.note or ("nothing yet" if header.empty else
+                                          (f"{n:,} photos and videos" if n != 1 else "1 photo or video") if header.year else str(n)))
         painter.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
         width = painter.fontMetrics().horizontalAdvance(title)
         painter.setFont(QFont(option.font))
@@ -990,7 +1021,8 @@ class ThumbGrid(QListView):
         model = self.photo_model()
         sel = self.selectionModel()
         for row, r in enumerate(model.rows):
-            hidden = isinstance(r, Item) and model.is_hidden(r)
+            hidden = (isinstance(r, Item) and model.is_hidden(r)) or \
+                (isinstance(r, GroupHeader) and bool(r.parent) and r.parent in model.collapsed)  # (its year folded)
             if self.isRowHidden(row) != hidden:
                 self.setRowHidden(row, hidden)
             if hidden and sel.isRowSelected(row):

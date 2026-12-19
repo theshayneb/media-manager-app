@@ -808,7 +808,7 @@ def test_folders_in_your_order_and_the_drop_folder_lights_up(tmp_path):
     _wait(lambda: False, 0.5)
     win.photos.settings.favorites = list(folders)
     win.photos._fill_favorites()
-    keys = lambda: [k for k, _l, _t in win.entries()["photos"]]  # noqa: E731
+    keys = lambda: [k for k, _l, _t in win.entries()["photos"] if k.startswith("fav:")]  # noqa: E731
     assert keys() == ["fav:" + f for f in folders]
     win.move_entry("photos", "fav:" + folders[2], "fav:" + folders[0], before=True)  # Gamma to the top
     assert keys() == ["fav:" + folders[2], "fav:" + folders[0], "fav:" + folders[1]]
@@ -816,7 +816,7 @@ def test_folders_in_your_order_and_the_drop_folder_lights_up(tmp_path):
     assert [k for k, _l, _t in win.entries()["music"]][:2] == ["library", "review"]
     win.close()
     win = build_window()  # remembered
-    assert [k for k, _l, _t in win.entries()["photos"]][0] == "fav:" + folders[2]
+    assert [k for k, _l, _t in win.entries()["photos"] if k.startswith("fav:")][0] == "fav:" + folders[2]
 
     # Photos held over a photo folder: it lights up.
     pic = tmp_path / "x.jpg"

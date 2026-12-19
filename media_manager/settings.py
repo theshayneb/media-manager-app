@@ -60,6 +60,8 @@ class MediaSettings:
     photo_collapsed: dict = field(default_factory=dict)   # "<folder>|<group by>" -> collapsed group titles
     # Photos' label views (photo_views): [{"id", "name", "folder", "label", "group", "sort"}]
     photo_views: list = field(default_factory=list)
+    photo_library: dict = field(default_factory=dict)  # Photos' Library: its own group/sort/reverse (photo_library)
+    photo_library_folder: str = ""  # … its folder ("" = OneDrive's Pictures)
     last_music_move: str = ""     # Music's Move to: the folder used last (at the top of the menu)
     last_movie_move: str = ""     # Movies & TV's Move to: the folder used last (the folder picker starts there)
     book_folders: list[dict] = field(default_factory=list)  # Books: [{"path", "label"}]

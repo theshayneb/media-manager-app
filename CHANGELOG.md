@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.98
+
+- Photos: a "Library" in the Folders list shows every photo and video in your Pictures folder and all its folders,
+  grouped by year (a slightly bigger heading), then month (the same size as the week headings). Click a year or a
+  month to fold it. Newest first to start with; it keeps its own sort, grouping and folds. Choose its folder with
+  ⚙ › Library folder… (or right-click Library). Files only in OneDrive aren't downloaded: they show with the date
+  from their name and no thumbnail. Library can be dragged anywhere in its section, like any folder.
+- Folders list: dividers. Right-click a folder › "Add a divider below" puts a thin line under it; drag it up or down
+  within its section; right-click it › "Remove divider".
+
 ## 0.7.97
 
 - Print sheet: "Colour for printing" replaces the ☀ box and the % arrows. Click a photo (on the sheet or in the

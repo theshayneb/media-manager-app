@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import day_plan
+from . import day_plan, photo_library
 from .december_daily import DayStrip, is_december_daily
 from .label_index import LabelIndex, common_folder, roots_of
 
@@ -68,7 +68,7 @@ class PhotoViews:
         self.timer.timeout.connect(self.look)
         self.timer.start(LOOK_AGAIN_MS)
         self.soon = QTimer(shell.photos)  # while a view is shown: new files in its folders come in within a minute
-        self.soon.timeout.connect(lambda: self.look() if self.active else None)
+        self.soon.timeout.connect(lambda: self.look() if self.active and not self.active.get("library") else None)
         self.soon.start(LOOK_WHILE_SHOWN_MS)
         QTimer.singleShot(60_000, self.look)  # (not while the app is starting)
         photos = self.photos
@@ -99,6 +99,24 @@ class PhotoViews:
                 self._apply_group()
 
         photos.open_folder, photos.set_group = opening, grouping
+        self.online: set[str] = set()  # the Library's files only in OneDrive (not read: photo_library)
+        read = photos._read_meta
+
+        def read_meta(paths: list[str], generation: int | None = None) -> dict:
+            skip = photos.model.skip_reading
+            if skip is None or not any(skip(p) for p in paths):
+                return read(paths, generation)
+            if generation is not None and generation != photos.model.generation:
+                return {}
+            from photo_manager.core.metadata import Meta
+
+            result = read([p for p in paths if not skip(p)], generation)
+            for p in paths:
+                if skip(p):
+                    result[p] = Meta(date_taken=photo_library.date_of(p), date_source="name")
+            return result
+
+        photos._read_meta = read_meta
         self.strip = DayStrip(photos, self.media)  # December Daily
         photos.day_strip = self.strip  # (the Layouts and Templates tabs read the day from it)
         photos.sort_combo.currentIndexChanged.connect(self._sorted)
@@ -203,7 +221,7 @@ class PhotoViews:
     def _looked(self, changed: bool) -> None:
         self.looking = False
         try:
-            if self.active:
+            if self.active and not self.active.get("library"):
                 self.photos.sync_folder()  # (photos labelled elsewhere since come in)
                 self.photos._show_count()
             if getattr(self.shell, "folder_counts", None) is not None:
@@ -211,18 +229,44 @@ class PhotoViews:
         except RuntimeError:  # (the window closed meanwhile)
             pass
 
-    def show(self, view: dict) -> None:
+    def show_library(self) -> None:
+        """Photos' Library: every photo in its folder and all its folders, by year then month (photo_library)."""
         photos = self.photos
-        roots = self.roots()
-        if not roots:
-            photos.status.setText("No folders to look in (OneDrive's Pictures or the print folder)")
+        folder = photo_library.root(self.media)
+        if not folder:
+            photos.status.setText("No Library folder: choose one with ⚙ › Library folder…")
             return
+        view = photo_library.view(self.media)
+        self._start(view)
+        photos.model.every_day = None
+        photos.view_passes = None
+        self._show_sort(view.get("sort") or "date")
+        self._show_reverse(view.get("reverse", True))
+        online = self.online
+        photos.model.listing = lambda: photo_library.listing(folder, online)
+        photos.model.skip_reading = lambda path: os.path.normcase(path) in online
+        photos.hide_labelled = None
+        self.where = folder
+        photos.open_folder(folder)
+        photos.apply_filter()
+
+    def _start(self, view: dict) -> None:
+        photos = self.photos
         if self.active is None:
             self._main = {"filters": copy.deepcopy(photos.filters), "sort": photos.settings.sort_by,
                           "reverse": self.media.sort_reverse}
         self.active = view
         photos.filters = {"types": set(), "labels": set(), "needs_rename": False, "no_keywords": False,
                           "printed": False, "not_printed": False, "missing": False}  # its own Filter
+
+    def show(self, view: dict) -> None:
+        photos = self.photos
+        roots = self.roots()
+        if not roots:
+            photos.status.setText("No folders to look in (OneDrive's Pictures or the print folder)")
+            return
+        self._start(view)
+        photos.model.skip_reading = None
         label = view["label"]
         if is_december_daily(view.get("name", "")):  # every day of December, by day (approved mock-up)
             photos.model.every_day = 12
@@ -268,6 +312,7 @@ class PhotoViews:
         photos = self.photos
         self.active = None
         photos.model.listing = None
+        photos.model.skip_reading = None
         photos.model.every_day = None
         photos.view_passes = None
         photos.filters = self._main.get("filters", photos.filters)

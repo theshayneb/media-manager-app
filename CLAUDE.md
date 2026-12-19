@@ -246,6 +246,13 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (path → 4 ints; else the old print_brighter / print_brighter_last), saved by `_save_soon`/close. Layouts tab's
   Album page box (LayoutsPanel.page_row/page_box, `set_page`): media.pl_page (`pl_page()`, PL_PAGE = default) or
   the shown December Daily view's "page"; day_plan.PAGE_SIZES + 9x12.
+  0.7.98 (approved mock-ups): Photos' Library = `photo_library.py` (KEY "photo-library" in the Folders list, moves
+  like any folder; root = media.photo_library_folder else faces.scan.pictures_folder; shown by
+  PhotoViews.show_library like a label view, its settings media.photo_library; listing = scan_media(subfolders) +
+  online-only set → PhotoModel.skip_reading: no thumbnail, PhotoViews' _read_meta wrapper dates them by name/mtime).
+  Group "yearmonth" changed inside photo_manager's grid: GroupHeader.year/parent/shown, year header YEAR_BIGGER/
+  YEAR_EXTRA, months as big as weeks, a folded year hides its months. Folders-list dividers: shell DIVIDER keys
+  kept only in media.folder_order (add_divider/remove_divider, NoItemFlags, drawn by FolderList.paintEvent).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

@@ -41,7 +41,7 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, icons, photo_views, scrub, trim
+from . import __version__, bars, icons, photo_library, photo_views, scrub, trim
 from .books.window import BooksWindow
 from .movies import watch
 from .movies.window import KINDS, MoviesWindow
@@ -60,6 +60,9 @@ COUNT_COLOUR = "#8a9099"
 
 
 ORDER_MIME = "application/x-media-manager-folder"
+DIVIDER = "divider:"  # a line in the Folders list (the user's approved mock-up): kept in folder_order only
+DIVIDER_HEIGHT = 13
+DIVIDER_COLOUR = "#4a4d54"
 DROP_COLOUR = QColor(59, 111, 196, 150)  # the folder a photo will be dropped in
 
 
@@ -136,6 +139,16 @@ class FolderList(QListWidget):
             for rect, colour in bars:
                 if rect.intersects(event.rect()):
                     p.fillRect(rect.left() + 7, rect.top() + 4, 4, rect.height() - 8, QColor(colour))
+            p.end()
+        dividers = [self.visualItemRect(self.item(r)) for r in range(self.count())
+                    if str(self.item(r).data(KEY_ROLE) or "").startswith(DIVIDER)]
+        if dividers:
+            p = QPainter(self.viewport())
+            p.setPen(QPen(QColor(DIVIDER_COLOUR), 1))
+            for rect in dividers:
+                if rect.intersects(event.rect()):
+                    y = rect.center().y()
+                    p.drawLine(rect.left() + 22, y, rect.right() - 10, y)
             p.end()
         if self._line_y is not None:
             p = QPainter(self.viewport())
@@ -290,6 +303,11 @@ class MediaWindow(QMainWindow):
 
         self.reverse_sort = ReverseSort(self.photos, media)  # ↑↓ next to Sort (bars puts it there)
         self.photo_folder, self.photo_search = bars.photo_bar(self.photos)
+        tools = next((x.menu() for x in self.photos.menuBar().actions()
+                      if x.menu() is not None and x.text().replace("&", "") == "Tools"), None)
+        if tools is not None:  # ⚙ › Library folder… (the Photos Library's folder; approved mock-up)
+            tools.addSeparator()
+            tools.addAction("Library folder…", self.choose_library_folder)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
         self.reverse_sort.views = self.photo_views
         from .basket import Basket
@@ -443,10 +461,14 @@ class MediaWindow(QMainWindow):
     # ------------------------------------------------------------ the Folders list
     def entries(self) -> dict[str, list[tuple[str, str, str]]]:
         """{kind: [(key, label, tooltip)]}."""
-        photos = [("fav:" + f, os.path.basename(os.path.normpath(f)) or f, f) for f in self.photos.settings.favorites]
+        library = photo_library.root(self.media)
+        photos = [(photo_library.KEY, "Library", "Every photo and video in " + (library or "(choose a folder: ⚙ › "
+                                                                                 "Library folder…)")
+                   + " and all its folders, by year, then month")]
+        photos += [("fav:" + f, os.path.basename(os.path.normpath(f)) or f, f) for f in self.photos.settings.favorites]
         photos += self.photo_views.entries()  # label views (Mini album…)
-        if not photos:
-            photos = [("photo-open", "＋ Open a folder…", "Open a photo folder (📂 in the top bar adds it here)")]
+        if len(photos) == 1:  # (only the Library)
+            photos.append(("photo-open", "＋ Open a folder…", "Open a photo folder (📂 in the top bar adds it here)"))
         music = [(d["key"], d["label"], self.music.folder(d["key"])) for d in self.music.view_defs()]
         movies = []
         for f in self.media.movie_folders:
@@ -474,6 +496,7 @@ class MediaWindow(QMainWindow):
         out = {"photos": photos, "music": music, "movies": movies, "books": books}
         for kind, entries in out.items():  # in the user's order (dragged), the rest after as they come
             order = self.media.folder_order.get(kind, [])
+            entries += [(k, "", "") for k in order if k.startswith(DIVIDER)]  # (lines: only in the order)
             entries.sort(key=lambda e: order.index(e[0]) if e[0] in order else len(order))
         return out
 
@@ -486,6 +509,44 @@ class MediaWindow(QMainWindow):
         keys.insert(keys.index(target) + (0 if before else 1), key)
         self.media.folder_order[kind] = keys
         self.fill()
+
+    def add_divider(self, kind: str, below: str) -> None:
+        """A divider under that entry (right-click › Add a divider below)."""
+        import uuid
+
+        keys = [k for k, _label, _tip in self.entries()[kind] if k not in FIXED]
+        at = keys.index(below) + 1 if below in keys else len(keys)
+        keys.insert(at, DIVIDER + uuid.uuid4().hex[:8])
+        self.media.folder_order[kind] = keys
+        self._save_media()
+        self.fill()
+
+    def remove_divider(self, kind: str, key: str) -> None:
+        order = self.media.folder_order.get(kind, [])
+        if key in order:
+            order.remove(key)
+            self._save_media()
+            self.fill()
+
+    def _save_media(self) -> None:
+        try:
+            self.media.save()
+        except OSError:
+            pass
+
+    def choose_library_folder(self) -> None:
+        """⚙ › Library folder…: the folder the Photos Library shows (with all its folders)."""
+        from PySide6.QtWidgets import QFileDialog
+
+        folder = QFileDialog.getExistingDirectory(self, "Library folder: every photo in it and its folders",
+                                                  photo_library.root(self.media))
+        if not folder:
+            return
+        self.media.photo_library_folder = os.path.normpath(folder)
+        self._save_media()
+        self.fill()
+        if (self.photo_views.active or {}).get("library"):
+            self.photo_views.show_library()
 
     def fill(self) -> None:
         current = self.list.currentItem()
@@ -502,6 +563,15 @@ class MediaWindow(QMainWindow):
             head.setForeground(QColor("#9aa0a8"))
             self.list.addItem(head)
             for key, label, tip in self.entries()[kind]:
+                if key.startswith(DIVIDER):  # just a line: not opened, not selected, arrow keys skip it
+                    line = QListWidgetItem("")
+                    line.setData(KIND_ROLE, kind)
+                    line.setData(KEY_ROLE, key)
+                    line.setFlags(Qt.ItemFlag.NoItemFlags)
+                    line.setSizeHint(QSize(0, DIVIDER_HEIGHT))
+                    line.setToolTip("A divider: drag it up or down; right-click to remove it")
+                    self.list.addItem(line)
+                    continue
                 item = QListWidgetItem("   " + label)
                 item.setData(KIND_ROLE, kind)
                 item.setData(KEY_ROLE, key)
@@ -525,7 +595,7 @@ class MediaWindow(QMainWindow):
                     self.list.setCurrentItem(item)
         for row in range(1, self.list.count()):  # more room above Music and Movies & TV (the user's choice: A)
             head = self.list.item(row)
-            if head.flags() == Qt.ItemFlag.NoItemFlags:
+            if head.flags() == Qt.ItemFlag.NoItemFlags and not head.data(KIND_ROLE):
                 head.setSizeHint(QSize(0, self.list.sizeHintForRow(row) + SECTION_GAP))
                 head.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
         self._filling = False
@@ -536,6 +606,9 @@ class MediaWindow(QMainWindow):
         """What the Folders list's counts are of: (key, kind, folder, with subfolders)."""
         jobs = []
         groups = self.photos.settings.folder_groups
+        library = photo_library.root(self.media)
+        if library:
+            jobs.append((photo_library.KEY, "photos", library, True, ""))
         for f in self.photos.settings.favorites:
             jobs.append(("fav:" + f, "photos", f,
                          groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder", ""))
@@ -590,9 +663,13 @@ class MediaWindow(QMainWindow):
             self.show_kind("books")
             self.books.add_folder()
             return
+        if key.startswith(DIVIDER):
+            return
         self.show_kind(kind)
         self.media.last_kind, self.media.last_key = kind, key
-        if kind == "photos" and key.startswith("fav:"):
+        if kind == "photos" and key == photo_library.KEY:
+            self.photo_views.show_library()
+        elif kind == "photos" and key.startswith("fav:"):
             self.photo_views.leave()  # (the same folder as a view: its own Filter, grouping and sort again)
             self.photos.open_folder(key[4:])
         elif kind == "photos" and key.startswith(photo_views.KEY):
@@ -803,6 +880,13 @@ class MediaWindow(QMainWindow):
         menu = QMenu(self)
         kind = item.data(KIND_ROLE) if item else None
         key = str(item.data(KEY_ROLE) or "") if item else ""
+        if key.startswith(DIVIDER):
+            menu.addAction("Remove divider", lambda: self.remove_divider(kind, key))
+            menu.exec(self.list.mapToGlobal(pos))
+            return
+        if kind and key not in FIXED:
+            menu.addAction("Add a divider below", lambda: self.add_divider(kind, key))
+            menu.addSeparator()
         if kind == "music":
             d = self.music.view_def(key)
             if d and d["kind"] in ("folder", "search"):
@@ -812,6 +896,9 @@ class MediaWindow(QMainWindow):
             menu.addAction("Add a music folder…", self.music.add_folder_view)
             menu.addAction("Save the current music search…", self.music.save_search_view)
         elif kind == "photos":
+            if key == photo_library.KEY:
+                menu.addAction("Library folder…", self.choose_library_folder)
+                menu.addSeparator()
             if key.startswith("fav:"):
                 menu.addAction("Remove from Favorites", lambda: self.photos.toggle_favorite(key[4:]))
                 menu.addSeparator()
