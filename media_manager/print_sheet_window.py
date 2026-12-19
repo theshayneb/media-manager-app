@@ -484,22 +484,15 @@ class PrintSheetWindow(QDialog):
             for p in sheet.placed:
                 self.side_layout.addWidget(self._row(p.piece))
         if self.leftover:
+            self.side_layout.addSpacing(10)  # (a little more room above Waiting: the user's request)
             title = QLabel(f"<b>Waiting</b> ({len(self.leftover)}): not on this sheet, still in the basket")
             title.setWordWrap(True)
+            title.setToolTip("Drag a waiting photo onto the sheet, or click 📌, and the sheet is arranged again "
+                             "around the must-print photos")
             self.side_layout.addWidget(title)
             for piece in self.leftover:
                 self.side_layout.addWidget(self._waiting_row(piece))
-            how = QLabel("Drag a waiting photo onto the sheet, or click 📌, and it's arranged again around the "
-                         "must-print photos.")
-            how.setWordWrap(True)
-            how.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
-            self.side_layout.addWidget(how)
         self.select(self.view.selected)
-        hint = QLabel("☀ Brighter: on the sheet only (the print copy isn't changed), each photo its own amount "
-                      f"(Edit's Brightness; {print_sheet.BRIGHTER} is your External Editor's brightness layer).")
-        hint.setWordWrap(True)
-        hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
-        self.side_layout.addWidget(hint)
         self.side_layout.addStretch(1)
 
     def _row(self, piece: Piece) -> QWidget:
@@ -564,7 +557,7 @@ class PrintSheetWindow(QDialog):
         row = _WaitingRow(piece.path)
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
-        h.addWidget(self._pin_button(piece, "📌 Must print"))
+        h.addWidget(self._pin_button(piece, "📌"))  # (no words: like the sheet's pins, the user's request)
         h.addWidget(self._thumb(piece))
         name = QLabel()
         name.setText(name.fontMetrics().elidedText(os.path.basename(piece.path), Qt.TextElideMode.ElideMiddle, 230))

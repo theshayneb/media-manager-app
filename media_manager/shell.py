@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QSystemTrayIcon,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -906,6 +907,18 @@ class MediaWindow(QMainWindow):
             n = self.people.waiting
             if action is not None:
                 action.setIconText(f"People {n:,}" if n else "People")
+                # Faces waiting for a yes or no: the button lights up in Movies & TV's "new" yellow (the user's
+                # request, 0.7.96)
+                from . import icons
+
+                lit = bool(n)
+                if action.property("mm_lit") != lit:
+                    action.setProperty("mm_lit", lit)
+                    icons.put(action, "people", tint=NEW_COLOUR if lit else None)
+                for widget in action.associatedObjects():
+                    if isinstance(widget, QToolButton):
+                        widget.setStyleSheet(f"QToolButton {{ color: {NEW_COLOUR}; font-weight: bold; }}"
+                                             if lit else "")
             status = self.people.status()
             if status:
                 self.photos.status.setText(status)

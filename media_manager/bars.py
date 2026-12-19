@@ -478,8 +478,9 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         large = QLabel()
         large.setToolTip("Thumbnail size")
         icons.put(large, "large", 16)
-    items = [texts.get("View"), texts.get("Convert"), edit, combine, sheet, qr, steam, people, texts.get("Open"), "|",
-             rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
+    # The user's order (0.7.96): View, Edit, Convert, Open | Combine, QR code (+ Print) | People | Steam | the rest
+    items = [texts.get("View"), edit, texts.get("Convert"), texts.get("Open"), "|", combine, qr, sheet, "|", people,
+             "|", steam, "|", rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
              search, label("Sort:"), photos.sort_combo,
              getattr(photos, "reverse_button", None), label("Group:"), photos.group_combo, photos.filter_btn,
              size, slider, large, spacer(), folder, photos.fav_action, refresh, gear]

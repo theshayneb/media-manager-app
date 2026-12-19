@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -45,7 +46,7 @@ from PySide6.QtWidgets import (
 
 from music_manager.ui.workers import Background
 
-from . import card_edit, date_choice, layouts, print_size, template_fill, template_layers, template_paint
+from . import card_edit, date_choice, icons, layouts, print_size, template_fill, template_layers, template_paint
 from .card_edit import PictureStep, TextStep
 from .card_tools import HANDLE_CURSORS, SNAP, draw_centre_lines, draw_handles, handle_at
 from .template_fill import Placement
@@ -800,6 +801,20 @@ class LayerRow(QFrame):
         self.view.hover(None)
 
 
+class _Elided(QLabel):
+    """A name cut with … to the room it has (Bug 44: a long layer name pushed the list sideways)."""
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.full = text
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(20)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        super().resizeEvent(event)
+        self.setText(self.fontMetrics().elidedText(self.full, Qt.TextElideMode.ElideRight, self.width()))
+
+
 class LayersBox(QWidget):
     """"Layers on this card" (the user's approved mock-up, 0.7.88): the template's picture layers, top first, each
     with a small picture; ✕ takes one off this card only (the template file is never changed), ↺ Bring back (or
@@ -824,6 +839,7 @@ class LayersBox(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # (Bug 44: names cut with …)
         self.scroll.setWidget(holder)
         self.scroll.setMaximumHeight(260)
         layout = QVBoxLayout(self)
@@ -868,7 +884,7 @@ class LayersBox(QWidget):
             thumb.setStyleSheet("background: white; border-radius: 3px;")
             if picture is not None:
                 thumb.setPixmap(picture)
-            name = QLabel(label)
+            name = _Elided(label)
             name.setToolTip(label)
             if gone:
                 strike = name.font()
@@ -998,12 +1014,13 @@ class FillView(QWidget):
         self.swap_btn = QPushButton("⇄  Swap photos")
         self.swap_btn.setToolTip("Swap the selected spot's photo with the next spot's")
         self.swap_btn.clicked.connect(self.swap_selected)
-        self.add_btn = QPushButton("＋  Add picture…")
+        self.add_btn = QPushButton("＋  Insert")  # (the user's word, 0.7.96)
         self.add_btn.setToolTip("Put a picture on the card: a QR code, a small image (or drag one onto the card "
                                 "from Explorer)")
         self.add_btn.clicked.connect(self.choose_picture)
-        self.open_btn = QPushButton("Open")  # "Open in External Editor" (open_with)
-        self.open_btn.setToolTip("Open the template itself in its program")
+        self.open_btn = QPushButton("Open")  # (open_with.open_label; the top bar's Open icon, the user's request)
+        icons.put(self.open_btn, "open")
+        self.open_btn.setToolTip("Open the template itself in the External Editor")
         self.open_btn.clicked.connect(self.open_template)
         self.open_more = QToolButton()
         self.open_more.setText("▾")

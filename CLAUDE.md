@@ -237,6 +237,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   add_text; the edit's FocusIn ends picked. (Fill's text boxes unchanged.)
   0.7.95: the user saw Print size close by itself (not reproduced: no timer/refresh calls cancel_crop or load):
   `edit_view._log_close` notes each Crop/Print size close with its call chain in cache_dir()/edit.log.
+  0.7.96: DayStrip.mark folds/unfolds the day's group (`_fold`); TemplatesPanel.set_focus no longer opens only the
+  page's size; People button lit NEW_COLOUR (shell show_count, "mm_lit"); faces PAGE 50, "Save choices";
+  "Insert"/"Open" labels; Photos bar order in bars. Bug 44: LayersBox names = `_Elided`, no sideways scroll.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

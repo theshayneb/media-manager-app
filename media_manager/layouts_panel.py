@@ -1225,10 +1225,10 @@ class TemplatesPanel(QWidget):
         self.fill = fill if day is not None else None
 
     def set_focus(self, target: str, empty: Counter, context: tuple) -> None:
-        """The spread shown: the album page's size (open), and its empty pockets by size. A new week or day opens
-        the album page's size only."""
+        """The spread shown: the album page's size and its empty pockets by size. The fold-downs stay as you left
+        them (0.7.96, the user's request: no opening/closing by themselves to match the page size)."""
         if context != self._context:
-            self._context, self.opened = context, {target}
+            self._context = context
         self.target, self.empty = target, Counter(empty)
         self._fill()
 

@@ -194,7 +194,7 @@ def test_december_daily_shows_every_day(tmp_path):
     assert any(t.startswith("2x2 - Joy") for t in texts) and not any(t.startswith("3x4 - Merry") for t in texts)
     strip.jump(7)
     layouts_tab.refresh()
-    assert cards.opened == {"6x4"} and cards.list.count() == 2  # another day: 2x2 folded again
+    assert cards.opened == {"2x2"} and cards.list.count() == 3  # left as it was (0.7.96)
 
     pic = strip.grab()  # draws without trouble (full, started and empty days)
     assert not pic.isNull()
@@ -206,8 +206,10 @@ def test_december_daily_shows_every_day(tmp_path):
     assert view["done_days"] == ["2026-12-09"] and strip.state_of(*strip.days[8]) == "full"
     head = next(r for r in photos.model.rows if isinstance(r, GroupHeader) and "December 9," in r.title)
     assert head.note == "marked done" and not head.started
+    assert head.title in photos.model.collapsed and head.collapsed  # folded away (the user's request)
     assert not strip.grab().isNull()
     strip.mark(nine, False)
+    assert head.title not in photos.model.collapsed
     assert view["done_days"] == [] and strip.state_of(*strip.days[8]) == before
     strip.jump(31)
     QApplication.processEvents()

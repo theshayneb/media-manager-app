@@ -224,9 +224,10 @@ def test_top_bars_share_one_layout(tmp_path):
     assert music.index("Keep") < music.index("Rename") < music.index("Show in Explorer") < music.index("Refresh")
     assert "Play" in _bar_texts(win.movies) and "Rename for Plex" in _bar_texts(win.movies)
     photos = _bar_texts(win.photos)
-    assert photos.index("View") < photos.index("Edit") < photos.index("Print") < photos.index("Open")
+    assert photos.index("View") < photos.index("Edit") < photos.index("Convert") < photos.index("Open")
     assert win.music.delete_action.text() == "🗑 Delete"  # menus keep the full name
-    assert photos.index("Print") < photos.index("QR code") < photos.index("Steam")
+    assert photos.index("Open") < photos.index("Combine") < photos.index("QR code") < photos.index("Print")
+    assert photos.index("Print") < photos.index("People") < photos.index("Steam")
     assert not win.photos.qr_action.isEnabled()  # until one video is selected
     gear_menus = [b.menu() for b in win.photos.findChildren(QToolButton) if b.menu() is not None
                   and b.toolTip().startswith("Settings")]
@@ -398,7 +399,7 @@ def test_steam_import_kept_this_week_and_flat_bars(tmp_path):
     _music_folders(tmp_path)
     win = build_window()
     photos = _bar_texts(win.photos)
-    assert photos.index("Convert") < photos.index("Steam") < photos.index("Open")
+    assert photos.index("Convert") < photos.index("Open") < photos.index("Steam")
     texts = [w.text() for w in win.music.checkup.findChildren(QLabel)]
     assert not any("KEPT THIS WEEK" in t or "Songs kept" in t for t in texts)
     for part in (win.music, win.photos, win.movies):
@@ -424,7 +425,7 @@ def test_edit_button_window_tray_and_quiet_steam(tmp_path, monkeypatch):
     _music_folders(tmp_path)
     win = build_window()
     photos = _bar_texts(win.photos)
-    assert photos.index("Convert") < photos.index("Edit") < photos.index("Steam")
+    assert photos.index("Edit") < photos.index("Convert") < photos.index("Steam")
     from PySide6.QtGui import QAction
 
     edit = next(a for a in win.photos.findChildren(QAction) if a.iconText() == "Edit")

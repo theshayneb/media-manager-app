@@ -111,7 +111,7 @@ def test_window_tags_the_yes_ones(tmp_path):
     win._all_no()
     assert all(c.answer is False for c in win.cards)
     win.cards[0]._set(True)  # (back as it was for the rest of the test)
-    assert win.tag.text() == "Tag 1 photo"
+    assert win.tag.text() == "Save choices" and win.tag.isEnabled() and "Tag 1 photo" in win.tag.toolTip()
     first = win.cards[0].s.path
     win._tag()
     assert [p for p, _ in writes[0]] == [first] and "-XMP-dc:Subject+=mom" in writes[0][0][1]

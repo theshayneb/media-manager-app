@@ -513,7 +513,7 @@ class CardTools:
         self.fill_btn = QPushButton("Fill")
         self.fill_btn.setToolTip("Fill or recolour part of the card (F)")
         icons.put(self.fill_btn, "fill")
-        self.picture_btn = QPushButton("Picture")
+        self.picture_btn = QPushButton("Insert")  # the Picture tool (the user's word, 0.7.96)
         self.picture_btn.setToolTip("Put a picture on the card: a QR code, a small image (I)")
         icons.put(self.picture_btn, "image")
         for b, name in ((self.text_btn, "text"), (self.fill_btn, "fill"), (self.picture_btn, "picture")):

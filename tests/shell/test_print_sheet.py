@@ -469,8 +469,8 @@ def test_print_sheet_panel_refreshes_cleanly(tmp_path):
     for _ in range(3):  # Auto-arrange, Turn… refill the list
         sheet.arrange()
         _wait(lambda: False, 0.1)
-    hints = [lb for lb in sheet.side.findChildren(QLabel) if lb.isVisible() and "Brighter" in lb.text()]
-    assert len(hints) == 1  # not one per refill
+    heads = [lb for lb in sheet.side.findChildren(QLabel) if lb.isVisible() and "On this sheet" in lb.text()]
+    assert len(heads) == 1  # not one per refill
     name = sheet.names[id(sheet.pieces[0])]
     assert "…" in name.text() and name.toolTip().startswith(str(photo))  # a long name shortened (tooltip: all)
     assert sheet.side.width() <= 380
@@ -576,8 +576,9 @@ def test_print_sheet_window_waiting_and_must_print(tmp_path):
     win = build_window()
     sheet = PrintSheetWindow(win.photos, win.media, paths)
     assert sheet.leftover and "waiting for the next one" in sheet.page_label.text()
-    pins = [b for b in sheet.list_area.findChildren(QToolButton) if b.text() == "📌 Must print"]
-    assert len(pins) == len(sheet.leftover)  # one per waiting photo
+    pins = [b for b in sheet.list_area.findChildren(QToolButton) if b.text() == "📌"]
+    assert len(pins) == len(sheet.pieces)  # one per photo, on the sheet or waiting
+    pins = pins[-len(sheet.leftover):]
     first = sheet.leftover[0]
     pins[0].click()  # pinned: on the sheet now
     assert first.must and first in [p.piece for p in sheet.sheets[0].placed]

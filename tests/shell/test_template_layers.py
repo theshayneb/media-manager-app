@@ -330,6 +330,13 @@ def test_layers_on_this_card_take_a_layer_off(tmp_path, monkeypatch):
     assert _wait(lambda: view.base_layers is not None)
     box = view.text_panel.layers_box
     assert box.isVisibleTo(view) and box.rows.count() == 2
+    # Bug 44: a long name is cut with … — the list never scrolls sideways or clips its rows
+    from PySide6.QtWidgets import QLabel
+
+    name = next(lb for lb in box.holder.findChildren(QLabel) if lb.toolTip() == "banner")
+    name.full = name.full * 20
+    name.resize(120, name.height())
+    assert name.text().endswith("…") and not box.scroll.horizontalScrollBar().isVisible()
     view.hover_part(0)
     assert view.part_rect(0) is not None and view.grab() is not None  # outlined on the card
     view.remove_part(0)

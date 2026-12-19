@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 
 from .store import Store, Suggestion
 
-PAGE = 40  # suggestions shown at a time
+PAGE = 50  # suggestions shown at a time (the user's request, 0.7.96)
 RESCAN_EVERY_MS = 30 * 60 * 1000
 
 
@@ -260,7 +260,9 @@ class PeopleWindow(QWidget):
         self.counts = QLabel()
         self.counts.setStyleSheet("color: #9a9ea6;")
         foot.addWidget(self.counts)
-        self.tag = QPushButton("Tag")
+        from ..edit_view import primary
+
+        self.tag = primary(QPushButton("Save choices"), "save_close")  # one name, blue (the user's request)
         self.tag.setDefault(True)
         self.tag.clicked.connect(self._tag)
         foot.addWidget(self.tag)
@@ -330,7 +332,9 @@ class PeopleWindow(QWidget):
         yes = sum(1 for c in self.cards if c.answer is True)
         no = sum(1 for c in self.cards if c.answer is False)
         self.counts.setText(f"{yes} yes, {no} no" if (yes or no) else "")
-        self.tag.setText(f"Tag {yes} photo{'s' if yes != 1 else ''}" if yes else ("Save the no's" if no else "Tag"))
+        self.tag.setEnabled(bool(yes or no))
+        self.tag.setToolTip(f"Tag {yes} photo{'s' if yes != 1 else ''} and keep {no} no{'s' if no != 1 else ''}"
+                            if yes or no else "Say yes or no to some first")
         self.tag.setEnabled(bool(yes or no))
         self.all_yes.setEnabled(bool(self.cards))
         self.all_no.setEnabled(bool(self.cards))

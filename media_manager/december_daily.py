@@ -137,7 +137,17 @@ class DayStrip(QWidget):
         self.view["done_days"] = sorted(days)
         if self.media is not None:
             self.media.save()
+        self._fold(day, done)
         self.refresh()
+
+    def _fold(self, day: date, done: bool) -> None:
+        """A day marked done folds its group away; marked not done, it opens again (the user's request)."""
+        title = _title(day)
+        if title not in self.model.group_titles() or (title in self.model.collapsed) == done:
+            return
+        self.model.set_collapsed(title, done)  # (the shell's wrapper remembers it)
+        self.grid.apply_hidden()
+        self.grid.relayout()
 
     def state_of(self, day: date, fill: day_plan.DayFill) -> str:
         return "full" if self.marked(day) else fill.state

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.96
+
+- December Daily: marking a day done in the date strip folds that day's group away (marking it not done opens it again).
+- Layouts tab: the fold-down lists no longer open and close by themselves to match the page size.
+- People: the top-bar button turns yellow while faces wait for you. The window's last button is a blue
+  "Save choices", and it shows 50 suggestions at a time.
+- Print sheet: the pin buttons are just 📌, a little more room above "Waiting", and no explanations at the bottom.
+- Edit's "Picture" and the card window's "Add picture" are now "Insert"; every "Open in External Editor" button is
+  "Open" with the top bar's Open icon.
+- Photos' top bar: View, Edit, Convert, Open | Combine, QR code, Print | People | Steam | the rest.
+- Bug 44: in the card window, "Layers on this card" with long names scrolled sideways and cut off its rows and
+  "Bring back" (most visible once every text was taken off). Long names are now cut with "…".
+
 ## 0.7.95
 
 - Edit: Print size (and Crop) closing by itself couldn't be made to happen here, so every time one closes, what
