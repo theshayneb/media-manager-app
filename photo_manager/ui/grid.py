@@ -665,12 +665,39 @@ def draw_basket(painter: QPainter, c) -> None:  # type: ignore[no-untyped-def]
     painter.restore()
 
 
+def draw_album(painter: QPainter, c) -> None:  # type: ignore[no-untyped-def]
+    """Media Manager: "a copy is in Project Life" (approved mock-up, option B): a white open album in circle c."""
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPainterPath
+
+    painter.save()
+    pen = QPen(QColor("white"))
+    pen.setWidthF(max(1.2, c.width() * 0.075))
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    x, y, w, h = c.x(), c.y(), c.width(), c.height()
+    for side in (-1, 1):
+        path = QPainterPath()
+        path.moveTo(x + w * 0.5, y + h * 0.36)
+        path.quadTo(x + w * (0.5 + side * 0.14), y + h * 0.28, x + w * (0.5 + side * 0.28), y + h * 0.32)
+        path.lineTo(x + w * (0.5 + side * 0.28), y + h * 0.70)
+        path.quadTo(x + w * (0.5 + side * 0.14), y + h * 0.66, x + w * 0.5, y + h * 0.74)
+        painter.drawPath(path)
+    painter.drawLine(QPointF(x + w * 0.5, y + h * 0.36), QPointF(x + w * 0.5, y + h * 0.74))
+    painter.restore()
+
+
+ALBUM_COLOR = QColor("#3b6fc4")
+
+
 def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: float = 1.0,
-                missing: bool = False, basket: bool = False) -> None:
+                missing: bool = False, basket: bool = False, in_album: bool = False) -> None:
     """⭐ for Star and 🔖 for Bookmark (the same emoji as the Labels buttons), top-left;
     ✨ bottom-right on a photo saved from Media Manager's Edit window. Media Manager: basket = in the Print sheet
-    basket (drawn after the !)."""
-    if meta is None and not basket:
+    basket (drawn after the !); in_album = a print copy of it is in the Project Life folder (blue, after the basket)."""
+    if meta is None and not basket and not in_album:
         return
     from PySide6.QtCore import QRectF
 
@@ -681,6 +708,7 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
     marks = (["✨"] if getattr(meta, "edited", False) else []) + (["🖨"] if getattr(meta, "printed", False) else [])
     marks += ["!"] if missing else []  # Media Manager: missing data (an orange !)
     marks += ["basket"] if basket else []  # Media Manager: in the Print sheet basket
+    marks += ["album"] if in_album else []  # Media Manager: a copy saved to Project Life
     for n, mark in enumerate(marks):
         step = n * (size + 2 * pad + 3 * s)
         circle = QRectF(target.right() - 4 * s - size - 2 * pad - step, target.bottom() - 4 * s - size - 2 * pad,
@@ -688,8 +716,12 @@ def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: floa
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(MISSING_COLOR if mark == "!" else QColor(0, 0, 0, 140))
+        painter.setBrush(MISSING_COLOR if mark == "!" else ALBUM_COLOR if mark == "album" else QColor(0, 0, 0, 140))
         painter.drawEllipse(circle)
+        if mark == "album":
+            draw_album(painter, circle)
+            painter.restore()
+            continue
         if mark == "basket":
             draw_basket(painter, circle)
             painter.restore()
@@ -758,6 +790,7 @@ class ThumbDelegate(QStyledItemDelegate):
         self.show_type_badges = True
         self.name_regex = None  # files whose names don't match get highlighted
         self.in_basket = None  # Media Manager: path -> in the Print sheet basket (basket.py)
+        self.in_album = None  # Media Manager: path -> a print copy of it is in Project Life (album_copies.py)
 
     def helpEvent(self, event, view, option, index) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
         """Media Manager: hovering over a photo missing data says what's missing."""
@@ -866,7 +899,8 @@ class ThumbDelegate(QStyledItemDelegate):
 
         missing = bool(missing_data(item, self.name_regex)) if self.name_regex is not None else False
         basket = self.in_basket is not None and self.in_basket(item.path)  # Media Manager: Print sheet basket
-        paint_flags(painter, target, item.meta, missing=missing, basket=basket)
+        in_album = self.in_album is not None and self.in_album(item.path)  # Media Manager: copy in Project Life
+        paint_flags(painter, target, item.meta, missing=missing, basket=basket, in_album=in_album)
 
         if self.show_type_badges:
             paint_type_badge(painter, target, item.path, item.kind, option.font)

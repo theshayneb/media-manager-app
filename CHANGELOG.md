@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.86
+
+- Photos: a blue open-album mark (bottom right, after the basket) on a photo that has a print copy in the Project
+  Life folder (Print size's "<photo> - <size> Border/No.jpg", a copy of a copy too). Seen by itself when a copy is
+  saved, renamed or deleted.
+
 ## 0.7.85
 
 - **Bug 40:** a print copy made from another print copy ("… - 3x4 Border - 4x4 Border.jpg") went into a pocket of

@@ -111,6 +111,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   = fold-down lists as tall as their rows (the tab scrolls); LayoutsPanel.focus_changed → TemplatesPanel.set_focus
   (album size open: PL_PAGE 6x8 / the day page; `same_size`; badge "N empty pockets"); empty pocket → `open_size`.
   Bug 40 (0.7.85): `day_plan.size_in_name` = the LAST "<size> Border/No" (a copy of a copy), else the first size.
+- `album_copies.py` (0.7.86, approved mock-up option B): AlbumCopies = the stems print copies in settings.print_folder
+  (+ one level) came from (`originals`: "<stem> - <size> Border/No", a copy of a copy both); Photos' delegate.in_album →
+  `grid.paint_flags(in_album=)`, `grid.draw_album` (blue ALBUM_COLOR, after the basket; changed inside photo_manager);
+  watcher + every 30 s; photos inside the print folder aren't marked.
 - `faces/` (Photos › 👤 People, the user's approved mock-up): `engine.py` (OpenCV YuNet + SFace, models in vendor/faces
   from scripts/get-face-models.ps1, bundled as faces/), `store.py` (SQLite in cache_dir()/faces.db: photos, faces,
   answers; `suggestions`: learned from one-face photos with the person's keyword, cosine ≥ 0.38, one person per face),

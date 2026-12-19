@@ -294,6 +294,9 @@ class MediaWindow(QMainWindow):
         from .basket import Basket
 
         self.basket = Basket(self.photos, media, getattr(self.photos, "print_action", None))  # * → Print sheet
+        from .album_copies import AlbumCopies
+
+        self.album_copies = AlbumCopies(self.photos, media)  # the blue album mark: a copy is in Project Life
 
         # The panels: Folders and Selected (album art + check-up) here, and Music's Tags panel moved out
         # of Music so all three can be dragged by their titles to any edge of the window.
@@ -1207,7 +1210,7 @@ class MediaWindow(QMainWindow):
         self.combine.stop()
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that
         # is still downloading kept 0.6.12 open, frozen, after its window was closed).
-        for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg):
+        for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg, self.album_copies.bg):
             bg.pool.clear()
             bg.shutdown(300)
         for part in (self.books, self.movies, self.music, self.photos):
