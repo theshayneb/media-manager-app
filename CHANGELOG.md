@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.90
+
+- Edit's Text tool has a blue Done button (and Enter), like Fill and Picture: it puts the text on the card and
+  closes Text, so Save and close shows again. Add text is now a plain button.
+
 ## 0.7.89
 
 - Fill view: a template's texts are in "Layers on this card" too: ✕ takes the text off whole (its words, its box on

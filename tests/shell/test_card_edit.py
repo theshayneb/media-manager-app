@@ -148,8 +148,9 @@ def test_edit_view_fill_text_and_save_a_copy(tmp_path, monkeypatch):
     fx, fy = (text.box[0] + text.box[2]) / 2, (text.box[1] + text.box[3]) / 2
     _click(view.view, QPointF(rect.left() + rect.width() * fx, rect.top() + rect.height() * fy))
     assert card.editing is not None and card.box.edit.toPlainText() == "Snow day ❄" and len(card.steps) == 1
-    card.close_tool()  # adds it back
-    assert len(card.steps) == 2
+    assert view.foot_shown() == "text"
+    card.done_text.click()  # Done: adds it back and closes Text, so Save shows again
+    assert len(card.steps) == 2 and card.tool == "" and view.foot_shown() == "main"
 
     # The colours and the font stay for next time.
     again = MediaSettings.load(tmp_path / "media.json")

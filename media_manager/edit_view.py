@@ -971,7 +971,7 @@ class EditView(QWidget):
             if key == Qt.Key.Key_Escape:
                 self.card.set_picking(False) if self.card.picking_row is not None else self.card.close_tool()
                 return
-            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.card.tool in ("fill", "picture"):
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.card.tool in ("fill", "picture", "text"):
                 self.card.close_tool()
                 return
             if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.card.tool == "picture":

@@ -528,7 +528,8 @@ class CardTools:
         r1.addWidget(self.spacing)
         from .edit_view import primary
 
-        self.add_btn = primary(QPushButton("Add text"), "text")
+        self.add_btn = QPushButton("Add text")
+        icons.put(self.add_btn, "text")
         self.add_btn.setToolTip("Put the text on the card (Ctrl+Enter)")
         self.add_btn.clicked.connect(self.add_text)
         cancel = QPushButton("Cancel")
@@ -539,13 +540,17 @@ class CardTools:
         icons.put(undo_text, "undo")
         undo_text.setToolTip("Take back the last thing put on the card (Ctrl+Z)")
         undo_text.clicked.connect(self.undo)
+        done_text = primary(QPushButton("Done"), "keep")
+        done_text.setToolTip("Put the text on the card and close Text, so the card can be saved (Enter)")
+        done_text.clicked.connect(self.close_tool)
+        self.done_text = done_text
         flow = FlowLayout(spacing=14)
         flow.addWidget(first)
         flow.addWidget(second)
         tv.addLayout(flow)
         self.text_hint = view.tool_foot(
             "text", self.text_bar, "Drag a box on the card · click text to change it · select words for B / I · "
-            "Ctrl+C / Ctrl+V copies the whole box", [undo_text, None, cancel, None, self.add_btn])
+            "Ctrl+C / Ctrl+V copies the whole box", [undo_text, None, cancel, None, self.add_btn, done_text])
         self.text_bar.setVisible(False)
 
         # -- Fill's bar

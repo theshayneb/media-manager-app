@@ -219,6 +219,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.89: texts in the same list (keys ("text", n) / ("part", n); FillView.remove/bring_back; removed_texts = the step
   before, the step emptied: no box, not clickable, its edit hidden). Bug 41: PhotoStrip setGridSize. Bug 42: FillMode's
   save reads the card's tags (`photos._load_meta`); a labelled card isn't in the week's regular cards (the user's rule).
+  0.7.90 (user's request): Edit's Text tool foot has Done (`CardTools.done_text` = close_tool; Enter too).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
