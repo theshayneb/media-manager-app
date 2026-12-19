@@ -8,7 +8,8 @@
 - Light grey crop marks: a cross where cuts meet, every corner (outside ones too), so each piece keeps its marks
   whichever cut comes first; in white or on the line between two touching prints' borders, never on a picture.
   And every cut's line carried on out to the paper's edges (the user's request: the cutter is lined up on them).
-- "Brighter" per photo, its own amount (21 by default, the user's External Editor brightness layer), on the sheet only.
+- Colour for printing per photo (brightness 21 by default, the user's External Editor brightness layer; warmth, tint,
+  contrast), on the sheet only.
 No Qt here except in the window (print_sheet_window.py).
 """
 
@@ -41,6 +42,19 @@ class Piece:
     week: str = ""  # "Week 46": printed small beside it, to keep each week's prints together
     label: str = ""  # its label ("Mini album"): printed instead of the week when it has one (the user's request)
     must: bool = False  # 📌 Must print: on the first sheet before anything else (the user's request, 0.7.92)
+    # Colour for printing (0.7.97, the user's approved mock-up; the sheet only, never the photo): Edit's scales.
+    warmth: int = 0    # cooler/bluer (-) <-> warmer/yellower (+)
+    tint: int = 0      # greener (-) <-> pinker (+)
+    contrast: int = 0  # less (-) <-> more (+)
+
+    @property
+    def colour(self) -> tuple[int, int, int, int]:
+        """(brightness, warmth, tint, contrast)."""
+        return self.brighter, self.warmth, self.tint, self.contrast
+
+    @colour.setter
+    def colour(self, values: tuple[int, int, int, int]) -> None:
+        self.brighter, self.warmth, self.tint, self.contrast = (int(v) for v in values)
 
     @property
     def area(self) -> int:
@@ -295,6 +309,29 @@ def brighter(image: Image.Image, amount: int) -> Image.Image:
     return apply(image, Adjustments(brightness=max(-100, min(100, amount))))
 
 
+def coloured(image: Image.Image, piece: Piece) -> Image.Image:
+    """The photo as it goes on the sheet: its Colour for printing (brightness, warmth, tint, contrast)."""
+    if not any(piece.colour):
+        return image
+    from .photo_edit import Adjustments, apply
+
+    def cap(v: int) -> int:
+        return max(-100, min(100, v))
+
+    return apply(image, Adjustments(brightness=cap(piece.brighter), yellow=cap(piece.warmth), red=cap(piece.tint),
+                                    contrast=cap(piece.contrast)))
+
+
+def colour_words(piece: Piece) -> str:
+    """What a photo gets, short: "☀ 25 · warmer" ("" = as it is)."""
+    words = [f"☀ {piece.brighter}"] if piece.brighter else []
+    for value, less, more in ((piece.warmth, "cooler", "warmer"), (piece.tint, "greener", "pinker"),
+                              (piece.contrast, "less contrast", "more contrast")):
+        if value:
+            words.append(more if value > 0 else less)
+    return " · ".join(words)
+
+
 def render(sheet: Sheet, images: dict[str, Image.Image] | None = None, grey: str = "D",
            brown: str = "D", picks: list | tuple = ()) -> Image.Image:
     """The sheet at 600 DPI: white paper, the photos at their own size (never scaled), the crop marks; with
@@ -302,7 +339,7 @@ def render(sheet: Sheet, images: dict[str, Image.Image] | None = None, grey: str
     page = Image.new("RGB", sheet.size, "white")
     for p in sheet.placed:
         image = (images or {}).get(p.piece.path) or load(p.piece.path)
-        image = apply_fixes(brighter(image, p.piece.brighter), grey, brown, picks)
+        image = apply_fixes(coloured(image, p.piece), grey, brown, picks)
         if p.turned:
             image = image.transpose(Image.Transpose.ROTATE_90)
         if image.size != (p.w, p.h):  # (not a print copy at its exact size: fitted, never cropped)

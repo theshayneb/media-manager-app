@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -504,11 +505,11 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
     printer.setOutputFileName("")
 
 
-def test_brighter_remembered(tmp_path):
-    """☀ Brighter: every photo opens ticked (the user's request: the printer prints dark), at its own amount, else
-    the last amount used."""
+def test_colour_for_printing_remembered(tmp_path):
+    """Colour for printing (0.7.97, approved mock-up): every photo opens brighter (the user's request: the printer
+    prints dark), at its own amount, else the last used; warmth/tint/contrast per photo; Reset; Same for every photo."""
     from PIL import Image
-    from PySide6.QtWidgets import QApplication, QCheckBox, QSpinBox
+    from PySide6.QtWidgets import QApplication
 
     from media_manager.print_sheet_window import PrintSheetWindow
     from media_manager.settings import MediaSettings
@@ -523,21 +524,33 @@ def test_brighter_remembered(tmp_path):
     _music_folders(tmp_path)
     win = build_window()
     media = MediaSettings.load()
+    media.print_brighter = {os.path.normcase(str(b)): 40}  # (set before 0.7.97: still used)
     sheet = PrintSheetWindow(win.photos, media, [str(a)])
     from media_manager import print_sheet as ps
 
-    assert sheet.pieces[0].brighter == ps.BRIGHTER  # never set: ticked at the usual amount
-    row = sheet.list_area.findChildren(QCheckBox)[0]
-    assert row.isChecked()
-    sheet.list_area.findChildren(QSpinBox)[0].setValue(30)
-    assert sheet.pieces[0].brighter == 30
-    sheet.close()
+    piece = sheet.pieces[0]
+    assert piece.colour == (ps.BRIGHTER, 0, 0, 0)  # never set: brighter at the usual amount
+    assert not sheet.sliders["warmth"].isEnabled()  # nothing picked yet
+    sheet.select(piece)
+    assert sheet.sliders["brightness"].value() == ps.BRIGHTER and sheet.sliders["warmth"].isEnabled()
+    sheet.sliders["brightness"].setValue(30)
+    sheet.sliders["warmth"].setValue(8)
+    assert piece.colour == (30, 8, 0, 0)
+    assert sheet.chips[id(piece)].text() == "☀ 30 · warmer"
+    warm = ps.coloured(Image.new("RGB", (4, 4), (128, 128, 128)), piece).getpixel((0, 0))
+    assert warm[0] > warm[2]  # yellower: more red/green than blue
+    sheet.close()  # (saved at once on close)
     again = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a), str(b)])
-    assert [p.brighter for p in again.pieces] == [30, 30]  # a: its own; b: never set, the last amount
-    again.list_area.findChildren(QCheckBox)[0].setChecked(False)  # unticked for one sheet…
+    by = {p.path: p for p in again.pieces}
+    assert by[str(a)].colour == (30, 8, 0, 0) and by[str(b)].colour == (40, 0, 0, 0)
+    again.select(by[str(a)])
+    again.colour_all.click()
+    assert by[str(b)].colour == (30, 8, 0, 0)
+    again.colour_reset.click()
+    assert by[str(a)].colour == (0, 0, 0, 0) and again.sliders["brightness"].value() == 0
     again.close()
     third = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a)])
-    assert third.pieces[0].brighter == 30 and third.list_area.findChildren(QCheckBox)[0].isChecked()  # …ticked again
+    assert third.pieces[0].colour == (0, 0, 0, 0)  # reset kept: as it is
     third.close()
     win.close()
 

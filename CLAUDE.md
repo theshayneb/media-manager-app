@@ -240,6 +240,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.96: DayStrip.mark folds/unfolds the day's group (`_fold`); TemplatesPanel.set_focus no longer opens only the
   page's size; People button lit NEW_COLOUR (shell show_count, "mm_lit"); faces PAGE 50, "Save choices";
   "Insert"/"Open" labels; Photos bar order in bars. Bug 44: LayersBox names = `_Elided`, no sideways scroll.
+  0.7.97 (approved mock-ups): Print sheet's Colour for printing = Piece.warmth/tint/contrast (+ brighter; `colour`),
+  `print_sheet.coloured` (Edit's Adjustments: yellow/red/contrast/brightness), `colour_words` (the chip and the
+  sheet's badge); window `_colour_box` (COLOUR_SLIDERS, Reset, Same for every photo), settings.print_colour
+  (path → 4 ints; else the old print_brighter / print_brighter_last), saved by `_save_soon`/close. Layouts tab's
+  Album page box (LayoutsPanel.page_row/page_box, `set_page`): media.pl_page (`pl_page()`, PL_PAGE = default) or
+  the shown December Daily view's "page"; day_plan.PAGE_SIZES + 9x12.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

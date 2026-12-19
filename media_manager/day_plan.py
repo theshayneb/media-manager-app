@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from .layouts import Layout, Pocket
 
 DEFAULT_PAGE = "6x4"
-PAGE_SIZES = ["6x4", "4x6", "4x4", "6x8", "8x8", "12x12"]  # offered in the label view's dialog
+PAGE_SIZES = ["6x4", "4x6", "4x4", "6x8", "8x8", "9x12", "12x12"]  # the Album page box + the view's dialog
 
 
 def inches(size: str) -> tuple[int, int]:

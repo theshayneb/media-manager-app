@@ -31,6 +31,7 @@ class MediaSettings:
     movie_seen: dict = field(default_factory=dict)  # Movies & TV folder -> the videos seen there (new ones alert)
     # The scrapbook: where Print size saves its copies, and the page layouts (pictures of pockets).
     print_folder: str = r"C:\Users\talkt\Documents\Dashboard\Hobbies\Digital Craft Supplies\Project Life"
+    pl_page: str = "6x8"  # Project Life's album page size (the Layouts tab's Album page box; it changes yearly)
     layouts_folder: str = r"C:\Users\talkt\Documents\Dashboard\Hobbies\Digital Craft Supplies\Digital Templates"
     print_grey: str = "D"       # the printer's colour fix (Print sheet's colour check): A cooler … D none … G warmer
     print_brown: str = "D"
@@ -38,6 +39,7 @@ class MediaSettings:
     printer_profile: str = "auto"  # the printer + paper ICC profile Print sheet converts for ("" none; "auto": find
                                    # the iP8700 series' Matte Photo Paper one the first time)
     print_brighter: dict = field(default_factory=dict)  # Print sheet's ☀ Brighter per photo (path → amount, 0 off)
+    print_colour: dict = field(default_factory=dict)  # Print sheet: path → [bright, warm, tint, contrast]
     print_brighter_last: int = 0  # the last ☀ box changed: where a photo never set starts
     printer_name: str = ""   # the printer chosen in the print dialog last time (printer_setup, Bug 39)
     printer_setup: str = ""  # its Preferences then: Windows' DEVMODE, base64

@@ -19,6 +19,7 @@ from PySide6.QtCore import QMimeData, QPointF, QRect, QRectF, QSize, Qt, QTimer,
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -100,7 +101,7 @@ def small_pictures(paths) -> list[tuple[str, QImage]]:  # type: ignore[no-untype
     return out
 
 
-PL_PAGE = "6x8"  # Project Life's album page (the user's): the template size opened in the Layouts tab
+PL_PAGE = "6x8"  # Project Life's album page until set (0.7.97: media.pl_page, the "Album page" box; it changes yearly)
 HEADING = Qt.ItemDataRole.UserRole + 1  # a list row that's a fold-down heading: its name
 BADGE = Qt.ItemDataRole.UserRole + 2    # (text, colour) on the heading's right
 OPEN = Qt.ItemDataRole.UserRole + 3     # the heading is open
@@ -607,6 +608,25 @@ class LayoutsPanel(QWidget):
         self.heading = QLabel("")
         self.heading.setWordWrap(True)
         self.heading.setTextFormat(Qt.TextFormat.RichText)
+        # "Album page" (0.7.97, the user's approved mock-up): Project Life's page size (media.pl_page), or the shown
+        # December Daily view's (its "page", also in its Change… box). Set once a year.
+        self.page_row = QWidget()
+        row = QHBoxLayout(self.page_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.page_label = QLabel("Album page")
+        self.page_label.setStyleSheet(f"color: {DIM};")
+        self.page_box = QComboBox()
+        self.page_box.setToolTip("Your album's page size (change it when a new year's album has another size)")
+        for size in day_plan.PAGE_SIZES:
+            self.page_box.addItem(day_plan.shown(size), size)
+        self.page_box.activated.connect(lambda _i: self.set_page(self.page_box.currentData()))
+        self.page_what = QLabel("Project Life")
+        self.page_what.setStyleSheet(f"color: {DIM};")
+        row.addWidget(self.page_label)
+        row.addWidget(self.page_box)
+        row.addWidget(self.page_what)
+        row.addStretch(1)
         self.only_fit = QCheckBox("Only what fits")  # (the Layouts tab shares one with Photo Templates)
         self.only_fit.toggled.connect(lambda _on: self._fill())
         self.list = FitList()  # the Pages fold-down (layouts / December Daily's page protectors)
@@ -663,6 +683,45 @@ class LayoutsPanel(QWidget):
         if title is None:
             return os.path.basename(folder), [i.path for i in pictures]
         return title, [i.path for i in pictures if i.extra.get("group") == title]
+
+    def pl_page(self) -> str:
+        """Project Life's album page size ("6x8"): the user's, set in the Album page box."""
+        size = getattr(self.media, "pl_page", "") or PL_PAGE
+        return size if size in day_plan.PAGE_SIZES else PL_PAGE
+
+    def _show_page_box(self, size: str, what: str) -> None:
+        index = self.page_box.findData(size)
+        if index < 0:
+            self.page_box.addItem(day_plan.shown(size), size)
+            index = self.page_box.count() - 1
+        self.page_box.setCurrentIndex(index)
+        self.page_what.setText(what)
+
+    def set_page(self, size: str | None) -> None:
+        """A new album page size: the shown December Daily view's, else Project Life's."""
+        if not size:
+            return
+        strip = self.day_strip()
+        if strip is not None and strip.view is not None:
+            if strip.view.get("page") == size:
+                return
+            strip.view["page"] = size
+            strip.page = size
+            self._save_media()
+            strip.refresh()  # counted again (its changed signal shows the day again)
+            self._fill_day(strip)
+            return
+        if self.pl_page() == size:
+            return
+        self.media.pl_page = size
+        self._save_media()
+        self.refresh(force=True)
+
+    def _save_media(self) -> None:
+        try:
+            self.media.save()
+        except (OSError, AttributeError):
+            pass
 
     def day_strip(self):  # type: ignore[no-untyped-def]
         """December Daily's strip while its view is shown (then the day's spread is shown, not a week's)."""
@@ -788,7 +847,7 @@ class LayoutsPanel(QWidget):
             year, number, first, last = self.album or album_week(week.start, self.week_start())
             self.heading.setText(f"<b>Week {number}</b><br>"
                                  f'<span style="color: {DIM}">{first:%a, %b} {first.day} – {last:%a, %b} {last.day}'
-                                 f" · Project Life, {day_plan.shown(PL_PAGE)}</span>")
+                                 "</span>")
             context = ("week", year, number)
         left, right = self._spread()
         self.heading.setToolTip("\n".join(week.names) or "No print copies from this week yet")
@@ -824,7 +883,8 @@ class LayoutsPanel(QWidget):
                          "(not counted)")
         self.note.setText("\n".join(notes))
         self.note.setVisible(bool(notes))
-        self._focus(context, PL_PAGE, self.empty)
+        self._show_page_box(self.pl_page(), "Project Life")
+        self._focus(context, self.pl_page(), self.empty)
 
     # ---------------------------------------------------------------- December Daily: a day's spread
     def _fill_day(self, strip) -> None:  # type: ignore[no-untyped-def]
@@ -843,8 +903,9 @@ class LayoutsPanel(QWidget):
         fill = strip.fill_of(day) or day_plan.fill_day(left, right, page, [])
         when = f"{day:%B} {day.day}"
         self.heading.setText(f"<b>{when}</b><br>"
-                             f'<span style="color: {DIM}">December Daily · a spread of two '
-                             f"{day_plan.shown(page)} pages</span>")
+                             f'<span style="color: {DIM}">{fill.filled} of {fill.total} pocket'
+                             f'{"" if fill.total == 1 else "s"}</span>')
+        self._show_page_box(page, "December Daily")
         self.heading.setToolTip("")
         self.spread.setVisible(True)
         sides = {"Left": [], "Right": []}  # type: dict[str, list[str | None]]
@@ -932,13 +993,13 @@ class LayoutsPanel(QWidget):
         placed = plan.placed(year, number)
         filled = layouts.assign([left, right], self.week, placed) if self.week is not None else [[], []]
         self.filled = filled
-        self.left_pic.show_page(left, PL_PAGE, mirrored=locked, paths=filled[0])
-        self.right_pic.show_page(right, PL_PAGE, paths=filled[1])
+        self.left_pic.show_page(left, self.pl_page(), mirrored=locked, paths=filled[0])
+        self.right_pic.show_page(right, self.pl_page(), paths=filled[1])
         self._movable(self.week is not None)
         self.reset_btn.setVisible(bool(placed))
         self._show_pictures()
-        self.left_text.setText(self._caption("Left", left_name, left, PL_PAGE, locked))
-        self.right_text.setText(self._caption("Right", right_name, right, PL_PAGE, False))
+        self.left_text.setText(self._caption("Left", left_name, left, self.pl_page(), locked))
+        self.right_text.setText(self._caption("Right", right_name, right, self.pl_page(), False))
         self.left_text.setToolTip("")
         self.right_text.setToolTip("")
         self.left_clear.setVisible(bool(left_name) and not locked)
@@ -947,7 +1008,7 @@ class LayoutsPanel(QWidget):
         for page, row in ((left, filled[0]), (right, filled[1])):
             for pocket, path in zip(page.pockets if page else [], row, strict=False):
                 if not path:
-                    empty[pocket_size(pocket, PL_PAGE) or pocket.shape] += 1
+                    empty[pocket_size(pocket, self.pl_page()) or pocket.shape] += 1
         self.empty = empty
         pages = [p for p in (left, right) if p]
         if self.week is not None:
@@ -1354,6 +1415,7 @@ class LayoutsTab(QWidget):
         for b in pages.header_buttons:
             top.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
         box.addLayout(top)
+        box.addWidget(pages.page_row)
         box.addWidget(pages.spread)
         box.addWidget(pages.spread_verdict)
         box.addWidget(pages.waiting)

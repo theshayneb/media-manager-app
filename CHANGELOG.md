@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.97
+
+- Print sheet: "Colour for printing" replaces the ☀ box and the % arrows. Click a photo (on the sheet or in the
+  list) to set its Brightness, Warmth, Tint and Contrast; it changes on the sheet as you drag. Each photo shows what
+  it gets ("☀ 21 · warmer"), Reset puts it back as it is, and "Same for every photo on this sheet" copies it to the
+  rest. Only the print changes, never the photo. Every photo still starts brighter, at the amount you used last.
+- Layouts tab: an "Album page" box under the heading sets the album's page size: Project Life's (was fixed at
+  6 × 8) or, for a December Daily day, that view's. Set it once a year; 9 × 12 added to the sizes.
+
 ## 0.7.96
 
 - December Daily: marking a day done in the date strip folds that day's group away (marking it not done opens it again).

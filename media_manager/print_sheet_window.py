@@ -9,10 +9,9 @@ import os
 from datetime import date
 
 from PIL import Image
-from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QDrag, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QDialog,
     QFrame,
@@ -21,7 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QSpinBox,
+    QSlider,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -34,6 +33,25 @@ WAITING_MIME = "application/x-media-manager-waiting"  # a waiting photo dragged 
 PIN_COLOUR = "#e8a33d"  # 📌 Must print (the approved mock-up)
 PIN_STYLE = ("QToolButton { padding: 1px 6px; } QToolButton:checked { background: #5a4320; color: #f2c27a; "
              f"border: 1px solid {PIN_COLOUR}; border-radius: 3px; }}")
+COLOUR_KEYS = ("brightness", "warmth", "tint", "contrast")
+# (key, name, lowest, highest, the slider's track, the words under its ends)
+COLOUR_SLIDERS = (
+    ("brightness", "☀ Brightness", -50, 80, "stop:0 #222, stop:1 #fff", ()),
+    ("warmth", "Warmth", -50, 50, "stop:0 #4f8fe0, stop:0.5 #ddd, stop:1 #e8b040",
+     ("cooler (bluer)", "warmer (yellower)")),
+    ("tint", "Tint", -50, 50, "stop:0 #4caf50, stop:0.5 #ddd, stop:1 #c04cc0", ("greener", "pinker")),
+    ("contrast", "Contrast", -50, 50, "stop:0 #777, stop:0.5 #999, stop:1 #ddd", ()),
+)
+SLIDER_STYLE = ("QSlider::groove:horizontal { height: 6px; border-radius: 3px;"
+                " background: qlineargradient(x1:0, y1:0, x2:1, y2:0, %s); }"
+                " QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px;"
+                " background: #e6e7ea; border: 1px solid #555; }"
+                " QSlider::handle:horizontal:disabled { background: #777; }")
+RESET_STYLE = ("QPushButton { background: #3b6fc4; color: white; font-weight: bold; padding: 2px 10px;"
+               " border-radius: 4px; } QPushButton:disabled { background: #555; color: #999; }")
+CHIP_STYLE = "background: rgba(128, 128, 128, 0.22); border-radius: 8px; padding: 1px 7px; font-size: 11px;"
+CHIP_CHANGED = "background: #4a3d1f; color: #f2c27a; border-radius: 8px; padding: 1px 7px; font-size: 11px;"
+DIM_STYLE = "color: palette(placeholder-text);"
 SELECTED_NAME = "background: #3b6fc4; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
 BRIGHTER_KEPT = 3000  # photos whose ☀ Brighter is remembered (settings.print_brighter)
 PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
@@ -179,10 +197,11 @@ class SheetView(QWidget):
                 painter.drawImage(r, image)
             else:
                 painter.fillRect(r, QColor("#cccccc"))
-            if p.piece.brighter:
+            words = print_sheet.colour_words(p.piece)
+            if words:
                 painter.setPen(QColor("white"))
                 painter.drawText(r.adjusted(4, 2, -4, -2), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight,
-                                 f"☀ {p.piece.brighter}")
+                                 words)
             if p.piece.must:  # 📌 Must print: an orange disc with a pin, top left
                 painter.save()
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -213,7 +232,7 @@ class SheetView(QWidget):
 
     @staticmethod
     def _key(p: Placed) -> str:
-        return f"{p.piece.path}|{p.turned}|{p.piece.brighter}"
+        return f"{p.piece.path}|{p.turned}|{p.piece.colour}"
 
     def _at(self, pos) -> Placed | None:  # type: ignore[no-untyped-def]
         if self.sheet is None:
@@ -266,12 +285,19 @@ class PrintSheetWindow(QDialog):
         for piece in self.pieces:  # its scrapbook week (the file's name), and its label (printed instead of the week)
             piece.week = self._week_of(piece.path)
             piece.label = self._label_of(piece.path)
-            piece.brighter = self._brighter_of(piece.path)
+            piece.colour = self._colour_of(piece.path)
         self.sheets: list[Sheet] = []
         self.leftover: list[Piece] = []
         self.names: dict[int, QLabel] = {}
         self.current = 0
         self.thumbs: dict[str, Image.Image] = {}  # a small copy of each photo (for the preview)
+        self.chips: dict[int, QLabel] = {}
+        self.sliders: dict[str, QSlider] = {}
+        self._quiet = False
+        self._save_soon = QTimer(self)  # (the settings saved once a slider stops, not at every step)
+        self._save_soon.setSingleShot(True)
+        self._save_soon.setInterval(500)
+        self._save_soon.timeout.connect(self._save_settings)
 
         bar = QHBoxLayout()
         self.arrange_btn = QPushButton("⟳ Auto-arrange")
@@ -419,7 +445,7 @@ class PrintSheetWindow(QDialog):
                 key = SheetView._key(p)
                 if key in self.view.small or p.piece.path not in self.thumbs:
                     continue
-                image = print_sheet.brighter(self.thumbs[p.piece.path], p.piece.brighter)
+                image = print_sheet.coloured(self.thumbs[p.piece.path], p.piece)
                 if p.turned:
                     image = image.transpose(Image.Transpose.ROTATE_90)
                 self.view.small[key] = _qimage(image)
@@ -448,6 +474,7 @@ class PrintSheetWindow(QDialog):
         self.view.update()
         for key, label in self.names.items():
             label.setStyleSheet(SELECTED_NAME if piece is not None and key == id(piece) else "")
+        self._show_colour(piece)
 
     def turn_selected(self) -> None:
         piece = self.view.selected
@@ -469,7 +496,7 @@ class PrintSheetWindow(QDialog):
         self._previews()
         self.view.update()
 
-    # ---------------------------------------------------------------- the list beside it (☀ Brighter)
+    # ---------------------------------------------------------------- the list beside it (Colour for printing)
     def _fill_side(self) -> None:
         while self.side_layout.count():
             item = self.side_layout.takeAt(0)
@@ -479,10 +506,13 @@ class PrintSheetWindow(QDialog):
                 old.setParent(None)
                 old.deleteLater()
         self.names: dict[int, QLabel] = {}
+        self.chips: dict[int, QLabel] = {}
+        self.sliders: dict[str, QSlider] = {}
         for sheet in self.sheets:
             self.side_layout.addWidget(QLabel(f"<b>On this sheet</b> ({len(sheet.placed)})"))
             for p in sheet.placed:
                 self.side_layout.addWidget(self._row(p.piece))
+            self.side_layout.addWidget(self._colour_box())
         if self.leftover:
             self.side_layout.addSpacing(10)  # (a little more room above Waiting: the user's request)
             title = QLabel(f"<b>Waiting</b> ({len(self.leftover)}): not on this sheet, still in the basket")
@@ -501,7 +531,7 @@ class PrintSheetWindow(QDialog):
         h.setContentsMargins(0, 0, 0, 0)
         name = QLabel()
         # Long names shortened in the middle (they can't wrap, and pushed the panel wider than its space).
-        name.setText(name.fontMetrics().elidedText(os.path.basename(piece.path), Qt.TextElideMode.ElideMiddle, 175))
+        name.setText(name.fontMetrics().elidedText(os.path.basename(piece.path), Qt.TextElideMode.ElideMiddle, 140))
         name.setMinimumWidth(40)
         name.setToolTip(piece.path + "\n(click to pick it on the sheet)")
         name.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -509,27 +539,12 @@ class PrintSheetWindow(QDialog):
         self.names[id(piece)] = name
         h.addWidget(self._pin_button(piece, "📌"))
         h.addWidget(self._thumb(piece))
-        check = QCheckBox("☀")
-        check.setToolTip("Brighter on the sheet")
-        check.setChecked(bool(piece.brighter))
-        amount = QSpinBox()
-        amount.setRange(1, 100)
-        amount.setSuffix("%")
-        amount.setValue(piece.brighter or print_sheet.BRIGHTER)
-        amount.setEnabled(bool(piece.brighter))
-
-        def changed(_v=None) -> None:  # type: ignore[no-untyped-def]
-            amount.setEnabled(check.isChecked())
-            piece.brighter = amount.value() if check.isChecked() else 0
-            self._keep_brighter(piece)
-            self._previews()
-            self.view.update()
-
-        check.toggled.connect(changed)
-        amount.valueChanged.connect(changed)
+        chip = QLabel()
+        chip.setToolTip("Its colour for printing (click the photo to change it)")
+        self.chips[id(piece)] = chip
+        self._chip(piece)
         h.addWidget(name, 1)
-        h.addWidget(check)
-        h.addWidget(amount)
+        h.addWidget(chip)
         return row
 
     # ---------------------------------------------------------------- 📌 Must print (the user's request, 0.7.92)
@@ -579,28 +594,172 @@ class PrintSheetWindow(QDialog):
         if piece is not None:
             self.pin(piece, True)
 
-    # ---------------------------------------------------------------- ☀ remembered (the user's request)
+    # ---------------------------------------------------------------- Colour for printing (approved mock-up, 0.7.97)
+    def _chip(self, piece: Piece) -> None:
+        chip = self.chips.get(id(piece))
+        if chip is None:
+            return
+        words = print_sheet.colour_words(piece)
+        chip.setText(words or "as it is")
+        changed = bool(piece.warmth or piece.tint or piece.contrast)
+        chip.setStyleSheet(CHIP_CHANGED if changed else CHIP_STYLE)
+
+    def _colour_box(self) -> QFrame:
+        """Under "On this sheet": the selected photo's brightness, warmth, tint and contrast, for the sheet only."""
+        box = QFrame()
+        box.setObjectName("colourBox")
+        box.setStyleSheet("#colourBox { border: 1px solid palette(mid); border-radius: 5px; }")
+        v = QVBoxLayout(box)
+        v.setContentsMargins(10, 8, 10, 8)
+        v.setSpacing(4)
+        head = QHBoxLayout()
+        title = QLabel("<b>Colour for printing</b>")
+        self.colour_name = QLabel("")
+        self.colour_name.setStyleSheet(DIM_STYLE)
+        self.colour_reset = QPushButton("Reset")
+        self.colour_reset.setStyleSheet(RESET_STYLE)
+        self.colour_reset.setToolTip("Back to the photo as it is (no change on the sheet)")
+        self.colour_reset.clicked.connect(lambda: self._set_colour((0, 0, 0, 0)))
+        head.addWidget(title)
+        head.addWidget(self.colour_name, 1)
+        head.addWidget(self.colour_reset)
+        v.addLayout(head)
+        for key, label, low, high, track, ends in COLOUR_SLIDERS:
+            line = QHBoxLayout()
+            name = QLabel(label)
+            name.setFixedWidth(84)
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(low, high)
+            slider.setStyleSheet(SLIDER_STYLE % track)
+            slider.setToolTip(f"{label}: {ends[0]} ← → {ends[1]}" if ends else label)
+            value = QLabel("0")
+            value.setFixedWidth(34)
+            value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            slider.valueChanged.connect(lambda n, k=key, lab=value: self._slid(k, n, lab))
+            slider.setProperty("value_label", value)
+            line.addWidget(name)
+            line.addWidget(slider, 1)
+            line.addWidget(value)
+            v.addLayout(line)
+            if ends:
+                words = QHBoxLayout()
+                words.setContentsMargins(88, 0, 38, 0)
+                for n, word in enumerate(ends):
+                    w = QLabel(word)
+                    w.setStyleSheet(DIM_STYLE + " font-size: 10px;")
+                    words.addWidget(w, 1, Qt.AlignmentFlag.AlignRight if n else Qt.AlignmentFlag.AlignLeft)
+                v.addLayout(words)
+            self.sliders[key] = slider
+        v.addSpacing(4)
+        self.colour_all = QPushButton("Same for every photo on this sheet")
+        self.colour_all.clicked.connect(self._colour_for_all)
+        v.addWidget(self.colour_all, 0, Qt.AlignmentFlag.AlignLeft)
+        note = QLabel("Only the print changes — the photo itself stays as it is.")
+        note.setWordWrap(True)
+        note.setStyleSheet(DIM_STYLE)
+        v.addWidget(note)
+        return box
+
+    def _colour_piece(self) -> Piece | None:
+        """The selected photo, when it's on the sheet."""
+        piece = self.view.selected
+        on = any(p.piece is piece for s in self.sheets for p in s.placed)
+        return piece if on else None
+
+    def _show_colour(self, piece: Piece | None) -> None:
+        if not self.sliders:
+            return
+        piece = self._colour_piece()
+        self._quiet = True
+        for key, value in zip(COLOUR_KEYS, piece.colour if piece else (0, 0, 0, 0), strict=True):
+            slider = self.sliders[key]
+            slider.setValue(value)
+            slider.setEnabled(piece is not None)
+            slider.property("value_label").setText(f"{value:+d}" if value else "0")
+        self._quiet = False
+        name = os.path.splitext(os.path.basename(piece.path))[0] if piece else ""
+        self.colour_name.setText(("· " + self.colour_name.fontMetrics().elidedText(
+            name, Qt.TextElideMode.ElideMiddle, 150)) if piece else "· click a photo to change it")
+        self.colour_reset.setEnabled(piece is not None)
+        self.colour_all.setEnabled(piece is not None)
+
+    def _slid(self, key: str, value: int, label: QLabel) -> None:
+        label.setText(f"{value:+d}" if value else "0")
+        piece = self._colour_piece()
+        if self._quiet or piece is None:
+            return
+        values = list(piece.colour)
+        values[COLOUR_KEYS.index(key)] = value
+        piece.colour = tuple(values)  # type: ignore[assignment]
+        self._colour_changed([piece])
+
+    def _set_colour(self, values: tuple[int, int, int, int]) -> None:
+        piece = self._colour_piece()
+        if piece is not None:
+            piece.colour = values
+            self._colour_changed([piece])
+            self._show_colour(piece)
+
+    def _colour_for_all(self) -> None:
+        piece = self._colour_piece()
+        if piece is None:
+            return
+        pieces = [p.piece for s in self.sheets for p in s.placed]
+        for other in pieces:
+            other.colour = piece.colour
+        self._colour_changed(pieces)
+
+    def _colour_changed(self, pieces: list[Piece]) -> None:
+        for piece in pieces:
+            self._chip(piece)
+            self._keep_colour(piece)
+        self._previews()
+        self.view.update()
+        self._save_soon.start()
+
+    def _colour_of(self, path: str) -> tuple[int, int, int, int]:
+        """This photo's colour for printing: its own, if set; else brightness as before (every photo starts brighter,
+        the user's request: the printer prints dark): its own ☀ amount, else the last used (else BRIGHTER)."""
+        kept = getattr(self.media, "print_colour", None)
+        own = kept.get(os.path.normcase(path)) if isinstance(kept, dict) else None
+        if isinstance(own, list) and len(own) == 4 and all(isinstance(v, int) for v in own):
+            return tuple(own)  # type: ignore[return-value]
+        return self._brighter_of(path), 0, 0, 0
+
     def _brighter_of(self, path: str) -> int:
-        """This photo's ☀: every photo starts ticked (the user's request: the printer prints dark), at its own amount
-        if one was set, else the last amount used (else BRIGHTER)."""
-        kept = getattr(self.media, "print_brighter", None)
+        kept = getattr(self.media, "print_brighter", None)  # (before 0.7.97: the ☀ box's amount)
         value = kept.get(os.path.normcase(path), 0) if isinstance(kept, dict) else 0
         if isinstance(value, int) and 1 <= value <= 100:
             return value
         last = getattr(self.media, "print_brighter_last", 0)
         return last if isinstance(last, int) and 1 <= last <= 100 else print_sheet.BRIGHTER
 
-    def _keep_brighter(self, piece: Piece) -> None:
-        kept = getattr(self.media, "print_brighter", None)
+    def _keep_colour(self, piece: Piece) -> None:
+        kept = getattr(self.media, "print_colour", None)
         if not isinstance(kept, dict):
             return
         key = os.path.normcase(piece.path)
         kept.pop(key, None)
-        kept[key] = piece.brighter  # (newest last)
+        kept[key] = list(piece.colour)  # (newest last)
         while len(kept) > BRIGHTER_KEPT:
             kept.pop(next(iter(kept)))
-        if piece.brighter:
+        if piece.brighter > 0:
             self.media.print_brighter_last = piece.brighter
+
+    def _flush(self) -> None:
+        if self._save_soon.isActive():  # (closed right after a change: saved now)
+            self._save_soon.stop()
+            self._save_settings()
+
+    def hideEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._flush()
+        super().hideEvent(event)
+
+    def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._flush()
+        super().closeEvent(event)
+
+    def _save_settings(self) -> None:
         try:
             self.media.save()
         except (OSError, AttributeError):

@@ -368,6 +368,15 @@ def test_spread_in_the_layouts_panel(tmp_path):
 
     select("w46-0.jpg")
     assert panel.album[1] == 46 and "Week 46" in panel.heading.text()
+    # Album page (0.7.97, approved mock-up): Project Life's size, kept in the settings (it changes yearly)
+    assert panel.page_box.currentData() == "6x8" and panel.page_what.text() == "Project Life"
+    seen = []
+    panel.focus_changed.connect(lambda size, *_a: seen.append(size))
+    panel.set_page("8x8")
+    assert panel.media.pl_page == "8x8" and panel.pl_page() == "8x8"
+    assert _wait(lambda: "8x8" in seen) and panel.page_box.currentData() == "8x8"
+    panel.set_page("6x8")
+    assert _wait(lambda: seen[-1] == "6x8")
     four = next(i for i in range(panel.list.count())
                 if panel.list.item(i).data(Qt.ItemDataRole.UserRole) == "Four 3x4")
     panel.list.itemDoubleClicked.emit(panel.list.item(four))       # this week's right page
