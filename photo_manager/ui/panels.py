@@ -127,7 +127,9 @@ class InfoPanel(QWidget):
         lines.append(f"{item.size / 1_048_576:.2f} MB")
         if meta and meta.file_created:
             lines.append(f"Windows created: {dates.format_display(meta.file_created, fmt)}")
-        lines.append(f"Modified: {dates.format_display(datetime.fromtimestamp(item.mtime), fmt)}")
+        modified = _from_timestamp(item.mtime)  # (Media Manager, Bug 45)
+        if modified is not None:
+            lines.append(f"Modified: {dates.format_display(modified, fmt)}")
         self.details.setText("\n".join(lines))
 
 
@@ -424,10 +426,19 @@ PATTERN_HELP = ("<b>Placeholders</b><br>{YYYY} {YY} year · {MM} month · {DD} d
                 "{name} = the current name")
 
 
+def _from_timestamp(seconds: float) -> datetime | None:
+    """Media Manager (Bug 45): a file's time, or None when Windows can't convert it (before 1970: Errno 22)."""
+    try:
+        return datetime.fromtimestamp(seconds)
+    except (OSError, OverflowError, ValueError):
+        return None
+
+
 def rename_date(item: Item, source: str) -> datetime | None:
     meta = item.meta
     if source == "file_modified":
-        return datetime.fromtimestamp(item.mtime).replace(microsecond=0)
+        modified = _from_timestamp(item.mtime)
+        return modified.replace(microsecond=0) if modified is not None else None
     if meta is None:
         return None
     if source == "created":

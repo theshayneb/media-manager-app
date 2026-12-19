@@ -253,6 +253,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   Group "yearmonth" changed inside photo_manager's grid: GroupHeader.year/parent/shown, year header YEAR_BIGGER/
   YEAR_EXTRA, months as big as weeks, a folded year hides its months. Folders-list dividers: shell DIVIDER keys
   kept only in media.folder_order (add_divider/remove_divider, NoItemFlags, drawn by FolderList.paintEvent).
+  Bug 45 (0.7.99): grid._sort_items sorted by date_taken.timestamp() — Windows raises OSError Errno 22 before 1970;
+  now (0, naive date) / (1,). panels `_from_timestamp` guards Modified / rename "file_modified" (changed in photo_manager).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

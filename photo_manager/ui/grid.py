@@ -394,9 +394,10 @@ class PhotoModel(QAbstractListModel):
 
     def _sort_items(self) -> None:
         if self.sort_by == "date":
-            far = 1e18
+            # Media Manager (Bug 45): the dates themselves, not .timestamp() — Windows can't make a timestamp of a date
+            # before 1970 (OSError: [Errno 22] Invalid argument), and the Library has every old photo in Pictures.
             self.items.sort(key=lambda i: (
-                i.meta.date_taken.timestamp() if i.meta and i.meta.date_taken else far,
+                (0, i.meta.date_taken.replace(tzinfo=None)) if i.meta and i.meta.date_taken else (1,),
                 _natural_key(i.name)))
         elif self.sort_by == "modified":
             self.items.sort(key=lambda i: (i.mtime, _natural_key(i.name)))

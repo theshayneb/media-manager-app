@@ -120,3 +120,21 @@ def test_dividers_in_the_folders_list(tmp_path):
     assert not any(k.startswith(DIVIDER) for k in win.media.folder_order["music"])
     assert win._item("music", line) is None
     win.close()
+
+
+def test_old_dates_sort_without_timestamps(tmp_path):
+    """Bug 45: Windows can't make a timestamp of a date before 1970 (OSError: [Errno 22] Invalid argument); the
+    Library sorted every photo in Pictures by .timestamp() and crashed on an old one. Year 1 fails everywhere."""
+    from photo_manager.ui.grid import Item, PhotoModel
+
+    QApplication.instance() or QApplication([])
+    model = PhotoModel()
+    items = []
+    for n, when in enumerate((datetime(2026, 1, 1), datetime(1, 1, 1), datetime(1904, 5, 5), None)):
+        item = Item(str(tmp_path / f"{n}.jpg"), "photo", 1, 1.0)
+        item.meta = Meta(date_taken=when)
+        items.append(item)
+    model.all_items = items
+    model.group_by, model.sort_by = "yearmonth", "date"
+    model.regroup()
+    assert [i.name for i in model.items] == ["1.jpg", "2.jpg", "0.jpg", "3.jpg"]

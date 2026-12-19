@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.99
+
+- Bug 45: "OSError: [Errno 22] Invalid argument" with Photos sorted by date taken (the Library does that over all of
+  Pictures). Windows can't turn a date before 1970 into a timestamp, so one photo with an old or odd date taken
+  stopped the sort. Dates are now compared directly; a file's Modified time Windows can't read is left out.
+
 ## 0.7.98
 
 - Photos: a "Library" in the Folders list shows every photo and video in your Pictures folder and all its folders,
