@@ -1,5 +1,6 @@
 """What's been found, kept between runs (no Qt): an SQLite file in Media Manager's cache folder. Each photo's
-faces and keywords; the user's "no" answers. And the suggestions made from them."""
+faces and keywords; the user's answers; the faces they showed ("Show me", 0.7.102). And the suggestions made
+from them."""
 
 from __future__ import annotations
 
@@ -39,6 +40,8 @@ class Store:
                     score REAL, emb BLOB, PRIMARY KEY (path, idx));
                 CREATE TABLE IF NOT EXISTS answers (person TEXT, path TEXT, idx INTEGER, yes INTEGER,
                     PRIMARY KEY (person, path, idx));
+                CREATE TABLE IF NOT EXISTS shown (person TEXT, path TEXT, x REAL, y REAL, w REAL, h REAL,
+                    emb BLOB);
             """)
 
     # -- photos --
@@ -79,6 +82,22 @@ class Store:
             self.db.execute("INSERT OR REPLACE INTO answers VALUES (?, ?, ?, ?)",
                             (person.lower(), path, idx, int(yes)))
 
+    def show(self, person: str, path: str, box: tuple[float, float, float, float], embedding: bytes) -> None:
+        """The user pointed at this face: it's them ("Show me"). Kept with its fingerprint, so a rescan of the
+        photo (its faces numbered again) can't lose it."""
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM shown WHERE person = ? AND path = ?", (person.lower(), path))
+            self.db.execute("INSERT INTO shown VALUES (?, ?, ?, ?, ?, ?, ?)", (person.lower(), path, *box, embedding))
+
+    def photos_with(self, person: str, limit: int = 60) -> list[str]:
+        """Photos already tagged with the person, those with several faces first (the ones to point them out in)."""
+        key = person.lower()
+        with self.lock:
+            rows = list(self.db.execute("SELECT path, keywords, faces FROM photos"))
+        found = [(p, n) for p, kws, n in rows if key in {k.lower() for k in json.loads(kws or "[]")}]
+        found.sort(key=lambda r: (r[1] < 2, r[0].casefold()))
+        return [p for p, _ in found[:limit]]
+
     def all_keywords(self) -> list[str]:
         seen: dict[str, str] = {}
         with self.lock:
@@ -91,7 +110,7 @@ class Store:
     def suggestions(self, people: list[str]) -> tuple[dict[str, list[Suggestion]], dict[str, int]]:
         """For each person: the faces (best first) in photos without their keyword that look most like them
         (each face is offered for one person only: the one it's most like), and how many faces they were
-        learned from (photos with their keyword and only one face)."""
+        learned from (photos with their keyword and only one face, faces they said yes to, faces they showed)."""
         import numpy as np
 
         with self.lock:
@@ -100,19 +119,24 @@ class Store:
             rows = list(self.db.execute("SELECT path, idx, x, y, w, h, emb FROM faces"))
             noes = {(person, p, i) for person, p, i in
                     self.db.execute("SELECT person, path, idx FROM answers WHERE yes = 0")}
+            yeses = list(self.db.execute("SELECT person, path, idx FROM answers WHERE yes = 1"))
+            shown = list(self.db.execute("SELECT person, emb FROM shown"))
         people = [p.lower() for p in people]
         out: dict[str, list[Suggestion]] = {p: [] for p in people}
         learned = {p: 0 for p in people}
         if not rows or not people:
             return out, learned
         emb = np.frombuffer(b"".join(r[6] for r in rows), dtype="float32").reshape(len(rows), -1)
+        at = {(r[0], r[1]): n for n, r in enumerate(rows)}
         samples = {}
         for person in people:
             idx = [n for n, r in enumerate(rows) if person in photos.get(r[0], (set(), 0))[0]
                    and photos[r[0]][1] == 1]
-            learned[person] = len(idx)
-            if idx:
-                samples[person] = emb[idx]
+            idx += [at[(p, i)] for who, p, i in yeses if who == person and (p, i) in at and at[(p, i)] not in idx]
+            mine = [np.frombuffer(e, dtype="float32") for who, e in shown if who == person]
+            learned[person] = len(idx) + len(mine)
+            if idx or mine:
+                samples[person] = np.vstack([emb[idx]] + ([np.vstack(mine)] if mine else []))
         if not samples:
             return out, learned
         names = list(samples)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.102
+
+- People: "Show me <person>" for someone who's never alone in a photo. Click their face in a group photo (or drag a box around a face that wasn't found) and press "This is <person>": People then looks for them everywhere. "Pick a photo…" for a photo without their keyword (it gets the keyword).
+- People now also learns from every ✓ Yes.
+
 ## 0.7.101
 
 - Bug 46: a big Photos folder (the Library with 40,000 photos) no longer flashes for minutes while its tags are read: the grid is rebuilt every few seconds and once at the end, not after every 100 photos.

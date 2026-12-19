@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -239,6 +240,7 @@ class PeopleWindow(QWidget):
         split.addWidget(left)
         right = QWidget()
         rl = QVBoxLayout(right)
+        rl.setContentsMargins(0, 0, 0, 0)
         self.head = QLabel()
         self.head.setStyleSheet("font-size: 16px; font-weight: 600;")
         rl.addWidget(self.head)
@@ -267,7 +269,16 @@ class PeopleWindow(QWidget):
         self.tag.clicked.connect(self._tag)
         foot.addWidget(self.tag)
         rl.addLayout(foot)
-        split.addWidget(right)
+        from .show_me import ShowMe
+
+        self.show_me = ShowMe(people)  # someone not learned yet: "Show me <person>" (0.7.102)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(right)
+        self.pages.addWidget(self.show_me)
+        holder = QWidget()
+        hl = QVBoxLayout(holder)
+        hl.addWidget(self.pages)
+        split.addWidget(holder)
         split.setSizes([230, 770])
         self.status = QLabel()
         self.status.setStyleSheet("color: #9a9ea6;")
@@ -287,7 +298,8 @@ class PeopleWindow(QWidget):
         for person in self.people.media.face_people:
             key = person.lower()
             n = len(self.people.suggestions.get(key, []))
-            item = QListWidgetItem(f"{person}   {n} waiting" if n else person)
+            item = QListWidgetItem(f"{person}   {n} waiting" if n else
+                                   f"{person}   not learned yet" if self.people.learned.get(key) == 0 else person)
             item.setToolTip(f"learned from {self.people.learned.get(key, 0)} photos")
             item.setData(Qt.ItemDataRole.UserRole, person)
             self.list.addItem(item)
@@ -299,7 +311,8 @@ class PeopleWindow(QWidget):
         extra = f"  ·  {self.people.online_only:,} photos are only in OneDrive (not on this PC), so they weren't " \
                 "looked at." if self.people.online_only else ""
         self.status.setText((self.people.status() or "Looked through your Pictures folder.") + extra)
-        if not self.cards:
+        if not self.cards and (self.pages.currentWidget() is not self.show_me or
+                               self.people.learned.get(self._person().lower())):
             self._show()
 
     def _show(self) -> None:
@@ -307,6 +320,12 @@ class PeopleWindow(QWidget):
         key = person.lower()
         suggestions = self.people.suggestions.get(key, [])[:PAGE]
         learned = self.people.learned.get(key, 0)
+        if person and key in self.people.learned and not learned:
+            self.cards = []
+            self.show_me.set_person(person)
+            self.pages.setCurrentWidget(self.show_me)
+            return
+        self.pages.setCurrentIndex(0)
         self.head.setText(f"Is this {person}?" if person else "")
         if not learned:
             self.hint.setText(f"Not learned yet: no photo with the keyword \"{person}\" and only one face in it "

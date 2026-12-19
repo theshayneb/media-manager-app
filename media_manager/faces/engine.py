@@ -13,6 +13,7 @@ RECOGNIZER = "face_recognition_sface_2021dec.onnx"
 MAX_SIDE = 1280      # photos are looked at this big (faces smaller than ~40 px then aren't used)
 MIN_FACE = 40        # px, at that size
 MIN_SCORE = 0.85     # how sure the detector must be that it's a face
+DRAWN_SCORE = 0.5    # inside a box the user drew ("Show me"): less sure will do
 
 
 @dataclass
@@ -56,6 +57,52 @@ class Engine:
 
     def faces(self, path: str) -> list[Face]:
         """The faces in a photo (upright as it's shown)."""
+        bgr = self._load(path)
+        h, w = bgr.shape[:2]
+        out = []
+        for row in self._detect(bgr):
+            x, y, fw, fh, score = float(row[0]), float(row[1]), float(row[2]), float(row[3]), float(row[14])
+            if min(fw, fh) < MIN_FACE or score < MIN_SCORE:
+                continue
+            out.append(Face((max(0.0, x / w), max(0.0, y / h), fw / w, fh / h), score, self._feature(bgr, row)))
+        return out
+
+    def face_at(self, path: str, box: tuple[float, float, float, float]) -> Face:
+        """The face in a box the user drew ("Show me": a face that wasn't found by itself). Looked for again inside
+        it, bigger and less strictly; if still not found, the box itself is used as the face."""
+        import numpy as np
+
+        bgr = self._load(path)
+        h, w = bgr.shape[:2]
+        bx, by, bw, bh = box[0] * w, box[1] * h, max(2.0, box[2] * w), max(2.0, box[3] * h)
+        # the box and some room around it, looked at at least 320 px big
+        left, top = int(max(0, bx - bw * 0.5)), int(max(0, by - bh * 0.5))
+        right, bottom = int(min(w, bx + bw * 1.5)), int(min(h, by + bh * 1.5))
+        part = bgr[top:bottom, left:right]
+        zoom = max(1.0, 320 / max(1, min(part.shape[:2])))
+        if zoom > 1:
+            part = self.cv2.resize(part, (round(part.shape[1] * zoom), round(part.shape[0] * zoom)))
+        cx, cy = (bx + bw / 2 - left) * zoom, (by + bh / 2 - top) * zoom
+        best = None
+        for row in self._detect(part, DRAWN_SCORE):
+            fx, fy, fw, fh = (float(v) for v in row[:4])
+            if fx <= cx <= fx + fw and fy <= cy <= fy + fh:
+                d = (fx + fw / 2 - cx) ** 2 + (fy + fh / 2 - cy) ** 2
+                if best is None or d < best[0]:
+                    best = (d, row)
+        if best is not None:
+            row = best[1]
+            fx, fy, fw, fh = (float(v) for v in row[:4])
+            found = ((left + fx / zoom) / w, (top + fy / zoom) / h, fw / zoom / w, fh / zoom / h)
+            return Face(found, float(row[14]), self._feature(part, row))
+        face = bgr[int(by):int(by + bh), int(bx):int(bx + bw)]
+        face = self.cv2.resize(face, (112, 112))
+        feature = self.recognizer.feature(np.ascontiguousarray(face)).astype("float32").flatten()
+        feature /= max(1e-6, float(np.linalg.norm(feature)))
+        return Face(box, 0.0, feature.tobytes())
+
+    def _load(self, path: str):  # type: ignore[no-untyped-def]
+        """The photo upright, at most MAX_SIDE, as OpenCV's BGR."""
         import numpy as np
         from PIL import Image, ImageOps
 
@@ -68,20 +115,25 @@ class Engine:
             scale = min(1.0, MAX_SIDE / max(im.size))
             if scale < 1:
                 im = im.resize((round(im.width * scale), round(im.height * scale)))
-            bgr = np.ascontiguousarray(np.asarray(im)[:, :, ::-1])
+            return np.ascontiguousarray(np.asarray(im)[:, :, ::-1])
+
+    def _detect(self, bgr, threshold: float = MIN_SCORE) -> list:  # type: ignore[no-untyped-def,type-arg]
         h, w = bgr.shape[:2]
         self.detector.setInputSize((w, h))
-        _ok, found = self.detector.detect(bgr)
-        out = []
-        for row in (found if found is not None else []):
-            x, y, fw, fh, score = float(row[0]), float(row[1]), float(row[2]), float(row[3]), float(row[14])
-            if min(fw, fh) < MIN_FACE or score < MIN_SCORE:
-                continue
-            aligned = self.recognizer.alignCrop(bgr, row)
-            feature = self.recognizer.feature(aligned).astype("float32").flatten()
-            feature /= max(1e-6, float(np.linalg.norm(feature)))
-            out.append(Face((max(0.0, x / w), max(0.0, y / h), fw / w, fh / h), score, feature.tobytes()))
-        return out
+        self.detector.setScoreThreshold(threshold)
+        try:
+            _ok, found = self.detector.detect(bgr)
+        finally:
+            self.detector.setScoreThreshold(MIN_SCORE)
+        return list(found) if found is not None else []
+
+    def _feature(self, bgr, row) -> bytes:  # type: ignore[no-untyped-def]
+        import numpy as np
+
+        aligned = self.recognizer.alignCrop(bgr, row)
+        feature = self.recognizer.feature(aligned).astype("float32").flatten()
+        feature /= max(1e-6, float(np.linalg.norm(feature)))
+        return feature.tobytes()
 
 
 def online_only(path: str) -> bool:

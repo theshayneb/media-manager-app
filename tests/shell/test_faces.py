@@ -117,3 +117,96 @@ def test_window_tags_the_yes_ones(tmp_path):
     assert [p for p, _ in writes[0]] == [first] and "-XMP-dc:Subject+=mom" in writes[0][0][1]
     out, _ = store.suggestions(media.face_people)
     assert out["mom"] == []  # one tagged, one said no to
+
+
+def test_shown_faces_and_yes_answers_teach(tmp_path):
+    s = Store(tmp_path / "faces.db")
+    s.put("group1.jpg", 1, 1, ["lisa"], [face(emb(*JOSH)), face(emb(*MOM))])  # never alone: not learned
+    s.put("group2.jpg", 1, 1, [], [face(emb(0, 0, 1)), face(emb(0.97, 0.12, 0.03))])
+    s.put("group3.jpg", 1, 1, [], [face(emb(0.96, 0.15, 0.02))])
+    out, learned = s.suggestions(["lisa"])
+    assert learned == {"lisa": 0} and out["lisa"] == []
+    assert s.photos_with("Lisa") == ["group1.jpg"]
+    s.show("Lisa", "group1.jpg", (0.5, 0.1, 0.2, 0.2), emb(*MOM))  # "Show me Lisa": this face
+    out, learned = s.suggestions(["lisa"])
+    assert learned == {"lisa": 1}
+    assert sorted(x.path for x in out["lisa"]) == ["group2.jpg", "group3.jpg"] and out["lisa"][0].face in (0, 1)
+    s.answer("lisa", "group3.jpg", 0, True)  # a ✓ Yes teaches too
+    s.put("group1.jpg", 2, 2, ["lisa"], [face(emb(*JOSH)), face(emb(*MOM))])  # looked at again: still known
+    _, learned = s.suggestions(["lisa"])
+    assert learned == {"lisa": 2}
+
+
+def test_show_me_page(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from PIL import Image
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    app = QApplication.instance() or QApplication([])
+    from media_manager.faces.window import People, PeopleWindow
+
+    group, other = str(tmp_path / "group.jpg"), str(tmp_path / "other.jpg")
+    Image.new("RGB", (400, 300), (90, 120, 90)).save(group)
+    Image.new("RGB", (400, 300), (120, 90, 90)).save(other)
+    store = Store(tmp_path / "faces.db")
+    found = [Face((0.1, 0.2, 0.2, 0.3), 0.9, emb(*JOSH)), Face((0.6, 0.2, 0.2, 0.3), 0.9, emb(*MOM))]
+    store.put(group, 1, 1, ["Lisa"], found)
+    store.put(other, 1, 1, [], [Face((0.3, 0.3, 0.2, 0.3), 0.9, emb(0.97, 0.12, 0.03))])
+    writes = []
+
+    class Photos(QWidget):
+        settings = None
+
+        def write_metadata(self, jobs, what):
+            writes.append(jobs)
+
+    class FakeEngine:
+        def faces(self, path):
+            return found if path == group else []
+
+        def face_at(self, path, box):
+            return Face(box, 0.0, emb(*MOM))
+
+    from media_manager.faces import engine
+
+    monkeypatch.setattr(engine, "Engine", FakeEngine)
+    media = SimpleNamespace(face_people=["Lisa"], save=lambda: None)
+    people = People(media, Photos(), store)
+    people.timer.stop()
+    people._suggested(*store.suggestions(media.face_people))
+    win = PeopleWindow(people)
+    win.resize(1000, 680)
+    win.show()
+    sm = win.show_me
+
+    def wait(cond):
+        for _ in range(300):
+            app.processEvents()
+            if cond():
+                return True
+            QTest.qWait(10)
+        return False
+
+    assert win.pages.currentWidget() is sm and win.list.item(0).text() == "Lisa   not learned yet"
+    assert sm.head.text() == "Show me Lisa" and sm.this_is.text() == "This is Lisa" and sm.paths == [group]
+    assert wait(lambda: sm.picker.image is not None) and len(sm.picker.faces) == 2
+    assert not sm.this_is.isEnabled()
+    r = sm.picker._to_screen(found[1].box)
+    QTest.mouseClick(sm.picker, Qt.MouseButton.LeftButton, pos=r.center().toPoint())
+    assert sm.picker.chosen == 1 and sm.this_is.isEnabled()
+    # a box drawn instead
+    pic = sm.picker.picture_rect()
+    a = QPoint(int(pic.x() + pic.width() * 0.4), int(pic.y() + pic.height() * 0.6))
+    b = a + QPoint(40, 40)
+    QTest.mousePress(sm.picker, Qt.MouseButton.LeftButton, pos=a)
+    for k in range(1, 6):
+        QTest.mouseMove(sm.picker, a + (b - a) * (k / 5))
+    QTest.mouseRelease(sm.picker, Qt.MouseButton.LeftButton, pos=b)
+    assert isinstance(sm.picker.chosen, tuple) and abs(sm.picker.chosen[0] - 0.4) < 0.02
+    sm.confirm()
+    assert wait(lambda: win.pages.currentIndex() == 0)  # learned: the suggestions again
+    assert people.learned["lisa"] == 1 and [s.path for s in people.suggestions["lisa"]] == [other]
+    assert writes == []  # (the photo had their keyword already)
