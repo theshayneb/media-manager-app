@@ -30,7 +30,7 @@ def app_name(path: str) -> str:
 
 
 def open_label(_path: str) -> str:
-    return "Open in External Editor"  # (the user's request, 0.7.86: no program named)
+    return "Open in External Editor"  # (the user's request, 0.7.87: no program named)
 
 
 def open_file(path: str) -> None:

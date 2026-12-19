@@ -53,7 +53,7 @@ def _drop_printer() -> None:
 
 def kept_printer(name: str, media=None):  # type: ignore[no-untyped-def]
     """The printer as Media Manager prints: the whole page, 600 DPI, letter (choose the matte paper and borderless
-    settings in the print dialog, as for the External Editor). One for as long as the app is open, so the printer and its
+    settings in the print dialog, as for the editor). One for as long as the app is open, so the printer and its
     Preferences chosen in the print dialog (paper, colour correction off) stay chosen for the next print (a new one
     each time started from Windows' defaults again). At the first print after a start, the printer and Preferences
     chosen last time come back (printer_setup, Bug 39)."""
