@@ -188,6 +188,17 @@ def test_text_panel_changes_a_templates_text(tmp_path, monkeypatch):
     assert view.grab() is not None
     panel.reset()
     assert view.steps[0] == view.areas[0].step and panel.edits[0].toPlainText() == "hello"
+    # 0.7.89: the text taken off whole ("Layers on this card"): no words, no box, no edit box; Bring back
+    box = view.text_panel.layers_box
+    view.text_panel.layers_box.fill()
+    assert box.isVisibleTo(view) and box.rows.count() == 1  # Text: "hello"
+    view.remove(("text", 0))
+    assert view.steps[0].text == "" and not panel.edits[0].isVisibleTo(view) and panel.current == -1
+    assert view.canvas.text_at(view.canvas.text_rect(0).center()) == -1  # its box can't be clicked
+    card = template_paint.to_pil(template_paint.render(view.layers, [], {}, view.steps, view.areas, view.dpi))
+    assert card.getpixel((120, 310))[:3] == (250, 250, 250)  # nothing drawn where "hello" was
+    view.bring_back(("text", 0))
+    assert view.steps[0] == view.areas[0].step and panel.edits[0].isVisibleTo(view)
     view.close()
 
 
@@ -335,3 +346,27 @@ def test_layers_on_this_card_take_a_layer_off(tmp_path, monkeypatch):
     assert view.removed == set()
     assert _wait(lambda: view.layers.slab_files == {})  # the banner back
     view.close()
+
+
+def test_photo_strip_photos_never_overlap():
+    """Bug 41: photos of other shapes arriving later were drawn on top of each other in "Photos to choose from"."""
+    QApplication.instance() or QApplication([])
+    from PySide6.QtGui import QIcon, QPixmap
+    from PySide6.QtWidgets import QListWidgetItem
+
+    from media_manager.template_fill_window import PhotoStrip
+
+    strip = PhotoStrip()
+    strip.resize(600, 100)
+    strip.show()
+    for _ in range(4):
+        strip.addItem(QListWidgetItem())
+    for n, (w, h) in enumerate(((40, 96), (96, 72), (30, 30), (96, 40))):  # tall, wide, small, very wide
+        pix = QPixmap(w, h)
+        pix.fill()
+        strip.item(n).setIcon(QIcon(pix))
+    QApplication.processEvents()
+    rects = [strip.visualItemRect(strip.item(n)) for n in range(4)]
+    assert all(not a.intersects(b) for i, a in enumerate(rects) for b in rects[i + 1:])
+    assert all(r.width() == rects[0].width() for r in rects)
+    strip.close()

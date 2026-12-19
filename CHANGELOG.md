@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.89
+
+- Fill view: a template's texts are in "Layers on this card" too: ✕ takes the text off whole (its words, its box on
+  the card and its box in "Text on this card"); ↺ Bring back or Ctrl+Z puts it back.
+- Fill view's Print size row says "Date:" (as Edit's).
+- **Bug 41:** "Photos to choose from" drew photos on top of each other (thumbnails of other shapes arriving later).
+  Every photo has the same slot now.
+- **Bug 42:** a card saved from Fill showed "No date taken" in the grid: its tags weren't read after saving (the
+  file had its date). They're read now.
+
 ## 0.7.88
 
 - Fill view: "Layers on this card" (under the text list) lists a PSD template's picture layers, top first, each with

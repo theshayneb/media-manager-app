@@ -103,7 +103,7 @@ def _mouse(widget, kind, pos, buttons=Qt.MouseButton.LeftButton):
     QApplication.sendEvent(widget, ev)
 
 
-def test_fill_from_the_templates_tab(tmp_path):
+def test_fill_from_the_templates_tab(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
     from music_manager.core.settings import Settings as MusicSettings
     from photo_manager.core.metadata import Meta
@@ -192,10 +192,17 @@ def test_fill_from_the_templates_tab(tmp_path):
 
     # Save card → the Project Life folder; back to the grid
     read()
+    from media_manager import layouts as lay
+
+    monkeypatch.setattr(lay, "is_inside", lambda _a, _b: True)  # (as if Photos showed the Project Life folder)
     view.finished.emit("save")
     assert photos.stack.currentWidget() is photos.grid
     card = tmp_path / "Project Life" / "3x4 - Joy - 12-06-2026.jpg"
     assert _wait(lambda: card.exists(), 10)
+    # Bug 42: the card listed in the grid with its date taken read (it said "No date taken")
+    assert _wait(lambda: photos.model.item(str(card)) is not None and photos.model.item(str(card)).meta is not None
+                 and photos.model.item(str(card)).meta.date_taken is not None, 10)
+    monkeypatch.undo()
     photos.bg.wait(5000)
     with Image.open(card) as im:
         assert im.size == (1782, 2340)  # a 3x4 print copy (Print size), white border
@@ -203,5 +210,7 @@ def test_fill_from_the_templates_tab(tmp_path):
     photos.grid.select_paths([wide, tall])
     win._chosen_photos()
     assert not tabs.cards.isHidden()
-    assert "Joy" in tabs.cards.text()  # this week's cards
+    # The card has photo 1's label (Red): it's for that label's album, not this week's regular cards (the user's
+    # rule), now that the grid reads the card's tags (Bug 42)
+    assert "Joy" not in tabs.cards.text() and "None yet" in tabs.cards.text()
     win.close()

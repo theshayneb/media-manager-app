@@ -216,6 +216,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   composited again from the PSD, cached as slab<n>-<tag>.png/json; Layers.parts (Part: name, box, layers = places in
   psd.descendants(); a parent group's layers = one part; part<n>.png thumbnails via topil), slab_layers, slab_files;
   VERSION 2). remove_part/bring_back/Ctrl+Z (removed_order), hover_part → Canvas outlines Part.box.
+  0.7.89: texts in the same list (keys ("text", n) / ("part", n); FillView.remove/bring_back; removed_texts = the step
+  before, the step emptied: no box, not clickable, its edit hidden). Bug 41: PhotoStrip setGridSize. Bug 42: FillMode's
+  save reads the card's tags (`photos._load_meta`); a labelled card isn't in the week's regular cards (the user's rule).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
