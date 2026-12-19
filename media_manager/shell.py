@@ -358,6 +358,8 @@ class MediaWindow(QMainWindow):
         self.templates.cache_dir = getattr(self.photos.model, "cache_dir", None)  # thumbnails kept on disk
         self.layouts_tab = LayoutsTab(self.layouts, self.templates)
         self.layouts_dock = self._dock("Layouts", "media-layouts", self.layouts_tab)
+        # Details shares its column: the tab is never narrower than Details needs (it was what held the column)
+        self.layouts_tab.setMinimumWidth(max(220, self.photos.sidebar.minimumSizeHint().width() + 24))
         self._watch_templates()
         self.layouts_dock.visibilityChanged.connect(lambda shown: self.layouts.refresh() if shown else None)
         self._layouts_timer = QTimer(self)  # another photo selected: perhaps another week
