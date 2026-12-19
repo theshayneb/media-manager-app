@@ -388,6 +388,27 @@ def test_spread_in_the_layouts_panel(tmp_path):
     assert panel.strip.heightForWidth(1000) == 56 and panel.strip.heightForWidth(60) > 56 * 6  # wraps
     panel.choose("right", "Four 3x4")
     assert "Missing: 2 tall" in panel.spread_verdict.text()      # 8 tall needed, 6 there
+    # Dragging prints between pockets (0.7.93, the user's approved mock-up): they swap, the order is kept.
+    first = str(pl / "w47-0.jpg")
+    assert panel.right_pic.paths[:2] == [str(pl / "w47-4.jpg"), str(pl / "w47-5.jpg")] and not panel.right_pic.paths[2]
+    assert panel.left_pic.movable and panel.strip.movable and not panel.reset_btn.isVisibleTo(panel)
+    assert panel.right_pic.shape_of(first) == "tall" and panel.right_pic.shape_of(str(pl / "w47-wide.jpg")) == "wide"
+    panel.right_pic.dropped.emit(first, 0)
+    assert panel.right_pic.paths[0] == first and panel.left_pic.paths[0] == str(pl / "w47-4.jpg")  # swapped
+    assert layouts.Plan(str(pl)).placed(2026, 47)["1:0"] == "w47-0.jpg" and panel.reset_btn.isVisibleTo(panel)
+    panel.drop_print(1, 2, first)  # into an empty pocket: moves there, its old pocket takes nothing
+    assert panel.right_pic.paths[2] == first and panel.right_pic.paths[0] is None
+    panel.drop_print(1, 0, str(pl / "w47-wide.jpg"))  # the wrong shape: nothing happens
+    assert panel.right_pic.paths[0] is None
+    select("w46-0.jpg")
+    select("w47-0.jpg")  # kept for the week
+    assert panel.right_pic.paths[2] == first and panel.reset_btn.isVisibleTo(panel)
+    panel.reset_btn.click()  # back to date order
+    assert panel.left_pic.paths[0] == first and layouts.Plan(str(pl)).placed(2026, 47) == {}
+    assert not panel.reset_btn.isVisibleTo(panel)
+    panel.drop_print(1, 0, first)
+    panel.choose("right", "Four 3x4")  # another page: other pockets, the order goes
+    assert layouts.Plan(str(pl)).placed(2026, 47) == {} and panel.left_pic.paths[0] == first
     panel.strip.opened(str(pl / "w47-wide.jpg"))                  # double-click: selected in the grid
     assert photos.grid.current_path() == str(pl / "w47-wide.jpg")
     panel.choose("right", None)
@@ -593,3 +614,15 @@ def test_psd_layers_reads_only_the_layer_list(tmp_path, monkeypatch):
     monkeypatch.setattr("builtins.open", counting_open)
     assert [s.shape for s in layouts.psd_spots(str(psd))] == ["square"]
     assert -1 not in read and sum(read) < 10_000
+
+
+def test_assign_keeps_the_dragged_places():
+    four = layouts.Layout("Four", "", [layouts.Pocket(x, y, 0.5, 0.5, "tall") for x in (0, .5) for y in (0, .5)])
+    week = layouts.Week(None, paths=("/a.jpg", "/b.jpg", "/c.jpg", "/w.jpg"), shapes=("tall", "tall", "tall", "wide"))
+    assert layouts.assign([four], week) == [["/a.jpg", "/b.jpg", "/c.jpg", None]]
+    assert layouts.assign([four], week, {"0:3": "a.jpg"}) == [["/b.jpg", "/c.jpg", None, "/a.jpg"]]
+    # A name not this week's, a wrong shape, a pocket that isn't there: left out, the rest by date.
+    assert layouts.assign([four], week, {"0:0": "gone.jpg", "0:1": "w.jpg", "3:0": "a.jpg", "x": "b.jpg"}) == \
+        [["/a.jpg", "/b.jpg", "/c.jpg", None]]
+    filled = layouts.assign([four], week, {"0:3": "a.jpg"})
+    assert layouts.placed_of(filled) == {"0:0": "b.jpg", "0:1": "c.jpg", "0:3": "a.jpg"}

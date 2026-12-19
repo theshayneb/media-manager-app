@@ -444,18 +444,41 @@ def planned_missing(pages: list[Layout], week: Week) -> tuple[str, str]:
     return describe(have), (describe(missing) if missing else "")
 
 
-def assign(pages: list[Layout | None], week: Week) -> list[list[str | None]]:
+def assign(pages: list[Layout | None], week: Week, placed: dict | None = None) -> list[list[str | None]]:
     """The week's prints put into the spread's pockets by shape, in date order (how the Layouts tab draws the
-    spread: a pocket with a print, or empty). One list per page, a path or None per pocket."""
-    left = list(zip(week.paths, week.shapes or ("",) * len(week.paths), strict=False))
-    out: list[list[str | None]] = []
-    for page in pages:
-        row: list[str | None] = []
-        for pocket in page.pockets if page else []:
+    spread: a pocket with a print, or empty). One list per page, a path or None per pocket.
+    placed = where you dragged them (0.7.93): "<page>:<pocket>" → the print's file name; one that's still this
+    week's and the pocket's shape goes there first, the rest fill in by date."""
+    shapes = dict(zip(week.paths, week.shapes or ("",) * len(week.paths), strict=False))
+    by_name = {os.path.basename(p): p for p in week.paths}
+    out: list[list[str | None]] = [[None] * len(page.pockets) if page else [] for page in pages]
+    used: set[str] = set()
+    for key, name in (placed or {}).items():
+        try:
+            page_i, pocket_i = (int(x) for x in str(key).split(":"))
+            page = pages[page_i]
+            pocket = page.pockets[pocket_i] if page else None
+        except (ValueError, IndexError):
+            continue
+        path = by_name.get(name) if isinstance(name, str) else None
+        if pocket is None or path is None or path in used or shapes.get(path) != pocket.shape:
+            continue
+        out[page_i][pocket_i] = path
+        used.add(path)
+    left = [(p, shapes[p]) for p in week.paths if p not in used]
+    for page_i, page in enumerate(pages):
+        for pocket_i, pocket in enumerate(page.pockets if page else []):
+            if out[page_i][pocket_i] is not None:
+                continue
             found = next((i for i, (_p, s) in enumerate(left) if s == pocket.shape), None)
-            row.append(left.pop(found)[0] if found is not None else None)
-        out.append(row)
+            out[page_i][pocket_i] = left.pop(found)[0] if found is not None else None
     return out
+
+
+def placed_of(filled: list[list[str | None]]) -> dict[str, str]:
+    """A spread's pockets as Plan keeps them ("<page>:<pocket>" → file name)."""
+    return {f"{pi}:{ki}": os.path.basename(path) for pi, row in enumerate(filled)
+            for ki, path in enumerate(row) if path}
 
 
 def fit(layout: Layout | list[Layout], week: Week) -> tuple[bool, str]:
@@ -529,7 +552,27 @@ class Plan:
                 return back, True
         return self.weeks.get(self.key(year, number), {}).get("left"), False
 
+    def placed(self, year: int, number: int) -> dict[str, str]:
+        """Where the week's prints were dragged in its spread (0.7.93): "<page>:<pocket>" → file name."""
+        found = self.weeks.get(self.key(year, number), {}).get("placed")
+        return dict(found) if isinstance(found, dict) else {}
+
+    def place(self, year: int, number: int, placed: dict[str, str] | None) -> None:
+        """Keep (or with None, forget: back to date order) where the week's prints go."""
+        week = self.weeks.setdefault(self.key(year, number), {})
+        if placed:
+            week["placed"] = dict(placed)  # type: ignore[assignment]
+        else:
+            week.pop("placed", None)
+        if not week:
+            self.weeks.pop(self.key(year, number), None)
+        self.save()
+
     def choose(self, year: int, number: int, side: str, name: str | None) -> None:
+        for n in (number, number + 1):  # (other pockets now: this week's and the next one's (its back) order goes)
+            other = self.weeks.get(self.key(year, n))
+            if other is not None and other.pop("placed", None) is not None and not other:
+                self.weeks.pop(self.key(year, n), None)
         week = self.weeks.setdefault(self.key(year, number), {})
         if name:
             week[side] = name

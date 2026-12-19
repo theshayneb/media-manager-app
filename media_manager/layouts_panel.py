@@ -15,8 +15,8 @@ import time
 from collections import Counter
 from datetime import date
 
-from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtCore import QMimeData, QPointF, QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -137,14 +137,41 @@ def page_summary(layout: layouts.Layout | None, page: str) -> str:
     return ", ".join(f"{n} × {size}" for size, n in sizes.items())
 
 
+POCKET_MIME = "application/x-media-manager-pocket"  # a print dragged into a pocket (its path)
+FITS_COLOUR, WRONG_COLOUR = "#4c8dff", "#e05555"  # the pocket under a dragged print (the approved mock-up)
+
+
+def _drag_print(source: QWidget, path: str, pixmap: QPixmap | None) -> None:
+    data = QMimeData()
+    data.setData(POCKET_MIME, path.encode("utf-8"))
+    drag = QDrag(source)
+    drag.setMimeData(data)
+    if pixmap is not None and not pixmap.isNull():
+        small = pixmap.scaledToHeight(48, Qt.TransformationMode.SmoothTransformation)
+        drag.setPixmap(small)
+        drag.setHotSpot(small.rect().center())
+    drag.exec(Qt.DropAction.MoveAction)
+
+
+def _dragged(event) -> str | None:  # type: ignore[no-untyped-def]
+    data = event.mimeData()
+    return bytes(data.data(POCKET_MIME)).decode("utf-8") if data.hasFormat(POCKET_MIME) else None
+
+
 class PageView(QWidget):
     """A page of the spread drawn with its pockets (the user's approved mock-up, 0.7.84): a print in a pocket shows
     its picture; an empty pocket is dashed orange with its size. Clicking an empty pocket = that size's templates."""
 
     empty_clicked = Signal(str)  # the empty pocket's size
+    dropped = Signal(str, int)   # a print dropped on pocket n (0.7.93: the user's approved mock-up)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.movable = False  # prints can be dragged between pockets (a week's spread)
+        self.shape_of = lambda _path: None  # a print's shape ("tall"…), set by the panel
+        self._hover: tuple[int, bool] | None = None  # the pocket under a dragged print, and whether it fits
+        self._press: tuple[QPointF, int] | None = None
         self.layout_: layouts.Layout | None = None
         self.page = PL_PAGE
         self.mirrored = False
@@ -223,6 +250,13 @@ class PageView(QWidget):
                 p.drawRect(rect.adjusted(1, 1, -1, -1))
                 p.setPen(QColor("#b07020"))
                 p.drawText(rect, Qt.AlignmentFlag.AlignCenter, pocket_size(pocket, self.page) or pocket.shape)
+            if self._hover is not None and self._hover[0] == i:
+                colour = QColor(FITS_COLOUR if self._hover[1] else WRONG_COLOUR)
+                wash = QColor(colour)
+                wash.setAlpha(70)
+                p.fillRect(rect, wash)
+                p.setPen(QPen(colour, 2.5))
+                p.drawRect(rect.adjusted(1, 1, -1, -1))
 
     def _at(self, pos) -> int:  # type: ignore[no-untyped-def]
         for i, rect in enumerate(self._rects()):
@@ -231,17 +265,72 @@ class PageView(QWidget):
         return -1
 
     def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._drag_check(event):
+            return
         i = self._at(event.position())
         empty = i >= 0 and not self._path(i)
         path = self._path(i) if i >= 0 else None
         self.setCursor(Qt.CursorShape.PointingHandCursor if empty else Qt.CursorShape.ArrowCursor)
-        self.setToolTip(os.path.basename(path) if path else
-                        "Empty: click to see the templates this size" if empty else "")
+        self.setCursor(Qt.CursorShape.OpenHandCursor if path and self.movable else
+                       Qt.CursorShape.PointingHandCursor if empty else Qt.CursorShape.ArrowCursor)
+        self.setToolTip((os.path.basename(path) + ("\n(drag it to another pocket)" if self.movable else ""))
+                        if path else "Empty: click to see the templates this size" if empty else "")
 
     def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         i = self._at(event.position())
         if i >= 0 and not self._path(i) and self.layout_ is not None:
             self.empty_clicked.emit(pocket_size(self.layout_.pockets[i], self.page))
+        self._press = (event.position(), i) if i >= 0 and self._path(i) and self.movable else None
+
+    def mouseReleaseEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._press = None
+
+    def _drag_check(self, event) -> bool:  # type: ignore[no-untyped-def]
+        """A print in a pocket pulled far enough: dragged (to another pocket)."""
+        if self._press is None or not event.buttons() & Qt.MouseButton.LeftButton:
+            return False
+        start, i = self._press
+        if (event.position() - start).manhattanLength() < 6:
+            return False
+        self._press = None
+        path = self._path(i)
+        if path:
+            _drag_print(self, path, self.pictures.get(path))
+        return True
+
+    # Drops: a print over a pocket = blue if it's the pocket's shape, red if not (letting go there does nothing).
+    def _over(self, event) -> int:  # type: ignore[no-untyped-def]
+        path = _dragged(event)
+        i = self._at(event.position()) if path and self.movable and self.layout_ is not None else -1
+        fits = i >= 0 and self.shape_of(path) == self.layout_.pockets[i].shape
+        hover = (i, fits) if i >= 0 else None
+        if hover != self._hover:
+            self._hover = hover
+            self.update()
+        return i if fits else -1
+
+    def dragEnterEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if _dragged(event) and self.movable:
+            event.acceptProposedAction()
+            self._over(event)
+
+    def dragMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if _dragged(event) and self.movable:
+            event.acceptProposedAction()
+            self._over(event)
+
+    def dragLeaveEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._hover = None
+        self.update()
+
+    def dropEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        i = self._over(event)
+        path = _dragged(event)
+        self._hover = None
+        self.update()
+        if i >= 0 and path:
+            event.acceptProposedAction()
+            self.dropped.emit(path, i)
 
 
 class HeadingDelegate(QStyledItemDelegate):
@@ -357,6 +446,8 @@ class ThumbStrip(QWidget):
     def __init__(self, opened, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
         super().__init__(parent)
         self.opened = opened
+        self.movable = False  # its prints can be dragged into the spread's pockets (a week's)
+        self._press: tuple[QPointF, str] | None = None
         self.pictures: list[tuple[str, QPixmap]] = []
         self.setMouseTracking(True)
         policy = self.sizePolicy()
@@ -407,7 +498,20 @@ class ThumbStrip(QWidget):
                 return path
         return None
 
+    def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        path = self._at(event.position().toPoint())
+        self._press = (event.position(), path) if path and self.movable else None
+
+    def mouseReleaseEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._press = None
+
     def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._press is not None and event.buttons() & Qt.MouseButton.LeftButton and \
+                (event.position() - self._press[0]).manhattanLength() >= 6:
+            path = self._press[1]
+            self._press = None
+            _drag_print(self, path, dict(self.pictures).get(path))
+            return
         path = self._at(event.position().toPoint())
         self.setToolTip(os.path.basename(path) if path else "")
         self.setCursor(Qt.CursorShape.PointingHandCursor if path else Qt.CursorShape.ArrowCursor)
@@ -482,6 +586,16 @@ class LayoutsPanel(QWidget):
             grid.addLayout(caption, 1, col)
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
+        # ↺ Reset: back to date order once prints were dragged (the user's request: a small blue button)
+        self.reset_btn = QPushButton("Reset")
+        self.reset_btn.setStyleSheet("QPushButton { background: #3b6fc4; color: white; font-weight: bold;"
+                                     " padding: 2px 10px; border-radius: 4px; }")
+        self.reset_btn.setToolTip("Put the prints back in date order (where they were before you dragged them)")
+        self.reset_btn.clicked.connect(self.reset_order)
+        self.reset_btn.setVisible(False)
+        grid.addWidget(self.reset_btn, 2, 0, 1, 2, Qt.AlignmentFlag.AlignLeft)
+        for page_i, pic in enumerate((self.left_pic, self.right_pic)):
+            pic.dropped.connect(lambda path, pocket, n=page_i: self.drop_print(n, pocket, path))
         self.spread_verdict = QLabel("")  # Planned (green) ·· Missing (orange)
         self.spread_verdict.setWordWrap(True)
         self.spread_verdict.setTextFormat(Qt.TextFormat.RichText)
@@ -738,6 +852,8 @@ class LayoutsPanel(QWidget):
             sides.setdefault(side, []).append(path)
         self.left_pic.show_page(left, page, mirrored=locked, paths=sides["Left"])
         self.right_pic.show_page(right, page, paths=sides["Right"])
+        self._movable(False)  # (a day's prints go by the size in their names)
+        self.reset_btn.setVisible(False)
         self.left_text.setText(self._caption("Left", left_name, left, page, locked))
         self.left_text.setToolTip(left.about if left else "")
         self.left_clear.setVisible(bool(left_name) and not locked)
@@ -813,9 +929,13 @@ class LayoutsPanel(QWidget):
         left_name, locked = plan.left(year, number)
         right_name = plan.right(year, number)
         left, right = self.by_name(left_name), self.by_name(right_name)
-        filled = layouts.assign([left, right], self.week) if self.week is not None else [[], []]
+        placed = plan.placed(year, number)
+        filled = layouts.assign([left, right], self.week, placed) if self.week is not None else [[], []]
+        self.filled = filled
         self.left_pic.show_page(left, PL_PAGE, mirrored=locked, paths=filled[0])
         self.right_pic.show_page(right, PL_PAGE, paths=filled[1])
+        self._movable(self.week is not None)
+        self.reset_btn.setVisible(bool(placed))
         self._show_pictures()
         self.left_text.setText(self._caption("Left", left_name, left, PL_PAGE, locked))
         self.right_text.setText(self._caption("Right", right_name, right, PL_PAGE, False))
@@ -843,6 +963,50 @@ class LayoutsPanel(QWidget):
         self.waiting.setVisible(bool(count))
         self.strip.setVisible(bool(count))
         return left, right
+
+    # ---------------------------------------------------------------- prints dragged between pockets (0.7.93)
+    def _movable(self, on: bool) -> None:
+        shapes = dict(zip(self.week.paths, self.week.shapes, strict=False)) if on and self.week else {}
+        for widget in (self.left_pic, self.right_pic, self.strip):
+            widget.movable = on
+        for pic in (self.left_pic, self.right_pic):
+            pic.shape_of = shapes.get
+
+    def drop_print(self, page_i: int, pocket_i: int, path: str) -> None:
+        """A print dropped on a pocket its shape: it goes there; the print that was there takes its old pocket (or
+        waits, if it came from the strip and wasn't in one)."""
+        if self.album is None or self.week is None or path not in self.week.paths:
+            return
+        filled = [list(row) for row in getattr(self, "filled", [[], []])]
+        page = (self.left_pic, self.right_pic)[page_i].layout_ if page_i < 2 else None
+        if page_i >= len(filled) or pocket_i >= len(filled[page_i]) or page is None or \
+                dict(zip(self.week.paths, self.week.shapes, strict=False)).get(path) != page.pockets[pocket_i].shape:
+            return  # (only into a pocket its shape)
+        was = next(((pi, ki) for pi, row in enumerate(filled) for ki, p in enumerate(row) if p == path), None)
+        if was == (page_i, pocket_i):
+            return
+        there = filled[page_i][pocket_i]
+        if was is not None:
+            filled[was[0]][was[1]] = there  # (the same shape: it fits the old pocket)
+        filled[page_i][pocket_i] = path
+        year, number, _first, _last = self.album
+        try:
+            self.plan().place(year, number, layouts.placed_of(filled))
+        except OSError as exc:
+            QMessageBox.warning(self, "Layouts", f"Couldn't save the plan in the Project Life folder:\n{exc}")
+            return
+        self._spread()
+
+    def reset_order(self) -> None:
+        if self.album is None:
+            return
+        year, number, _first, _last = self.album
+        try:
+            self.plan().place(year, number, None)
+        except OSError as exc:
+            QMessageBox.warning(self, "Layouts", f"Couldn't save the plan in the Project Life folder:\n{exc}")
+            return
+        self._spread()
 
     def show_in_grid(self, path: str) -> None:
         """A thumbnail was double-clicked: that print copy, selected in the Photos grid."""
@@ -1204,6 +1368,7 @@ class LayoutsTab(QWidget):
         inner.addWidget(cards.chosen)
         inner.addWidget(cards.chosen_strip)
         box.addWidget(chosen)
+        chosen.setVisible(False)  # (not shown since 0.7.93, the user's request: Fill's button says how many)
         box.addWidget(pages.list)
         box.addWidget(cards.list)
         box.addWidget(pages.note)

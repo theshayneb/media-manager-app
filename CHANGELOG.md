@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.93
+
+- Layouts tab (approved mock-up): drag a print from one pocket of the week's spread to another the same shape (either
+  page), or from the strip of this week's print copies into a pocket. The pocket lights up blue if it fits, red if
+  it's the wrong shape (letting go there does nothing); a print already there swaps places. The order is kept for
+  the week in Layout plan.json; a small blue **Reset** puts them back in date order. Choosing another page for the
+  week starts the order again. (December Daily's days still go by the size in each print's name.)
+- Layouts tab: the "N photos selected" box is gone (the user's request; Fill's button says how many).
+
 ## 0.7.92
 
 - Print sheet (approved mock-up): the grey "Left over" list is now **Waiting**: each photo still in the basket
