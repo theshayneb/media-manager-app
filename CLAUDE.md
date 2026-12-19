@@ -235,6 +235,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.94 (user's choice): Edit's TextBox.picked: `_open_text` → `_start_text(picked=True)` = box focused, not its
   edit; `keyPressEvent` arrows → `nudge` (screen px, Shift 10), a printable key → `type_in` + the letter, Esc →
   add_text; the edit's FocusIn ends picked. (Fill's text boxes unchanged.)
+  0.7.95: the user saw Print size close by itself (not reproduced: no timer/refresh calls cancel_crop or load):
+  `edit_view._log_close` notes each Crop/Print size close with its call chain in cache_dir()/edit.log.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

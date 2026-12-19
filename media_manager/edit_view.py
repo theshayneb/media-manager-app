@@ -42,6 +42,27 @@ PRIMARY = ("QPushButton { background: #3b6fc4; color: white; font-weight: bold; 
            " QPushButton:disabled { background: palette(button); color: palette(mid); border-color: palette(mid); }")
 
 
+def _log_close(what: str) -> None:
+    """Crop / Print size closed: when and what closed it, kept in cache_dir()/edit.log (the user saw Print size close
+    by itself and it couldn't be made to happen here; the log says which key, button or call did it)."""
+    try:
+        import time
+        import traceback
+
+        from .settings import cache_dir
+
+        here = os.path.dirname(__file__)
+        calls = [f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in traceback.extract_stack()[:-2]
+                 if f.filename.startswith(here) or "photo_manager" in f.filename]
+        path = cache_dir() / "edit.log"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = path.read_text(encoding="utf-8").splitlines()[-300:] if path.exists() else []
+        line = time.strftime("%Y-%m-%d %H:%M:%S ") + f"{what} closed by: " + " → ".join(calls[-6:])
+        path.write_text("\n".join([*old, line]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
 def primary(button: QPushButton, icon: str) -> QPushButton:
     button.setStyleSheet(PRIMARY)
     icons.put(button, icon, tint="#ffffff")
@@ -888,6 +909,8 @@ class EditView(QWidget):
         self.print_requested.emit(self.path, box, size, border, week)
 
     def cancel_crop(self) -> None:
+        if self.cropping:
+            _log_close("Print size" if self.printing else "Crop")
         self.printing = False
         self.print_bar.setVisible(False)
         self.crop_bar.setVisible(False)

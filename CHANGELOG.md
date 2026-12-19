@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.95
+
+- Edit: Print size (and Crop) closing by itself couldn't be made to happen here, so every time one closes, what
+  closed it (a key, a button, the photo reloading…) is noted in edit.log in the app's cache folder
+  (%LOCALAPPDATA%\\MediaManager). Nothing changes on screen.
+
 ## 0.7.94
 
 - Edit's Text tool: clicking a text once picks its box (not typing yet): the arrow keys nudge it 1 pixel, Shift+arrow
