@@ -138,3 +138,14 @@ def test_old_dates_sort_without_timestamps(tmp_path):
     model.group_by, model.sort_by = "yearmonth", "date"
     model.regroup()
     assert [i.name for i in model.items] == ["1.jpg", "2.jpg", "0.jpg", "3.jpg"]
+
+
+def test_grid_lays_out_in_one_pass():
+    """Bug 47: batched layout stopped part way with most rows hidden (folded years of 32,000 photos)."""
+    from PySide6.QtWidgets import QListView
+
+    from media_manager.app import build_window
+
+    QApplication.instance() or QApplication([])
+    win = build_window()
+    assert win.photos.grid.layoutMode() == QListView.LayoutMode.SinglePass

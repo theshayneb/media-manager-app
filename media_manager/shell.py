@@ -310,6 +310,11 @@ class MediaWindow(QMainWindow):
             tools.addAction("Library folder…", self.choose_library_folder)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
         self.meta_batch = meta_batch.MetaBatch(self.photos)  # Bug 46: fewer grid rebuilds while tags are read
+        # Bug 47: Qt's batched layout stops part way (or leaves headings on top of each other) when most rows are hidden
+        # (32,000 photos, years folded); one pass lays every row out.
+        from PySide6.QtWidgets import QListView
+
+        self.photos.grid.setLayoutMode(QListView.LayoutMode.SinglePass)
         self.reverse_sort.views = self.photo_views
         from .basket import Basket
 

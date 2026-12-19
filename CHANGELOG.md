@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.103
+
+- Bug 47: in a big Library (32,000 photos) with the years folded, some years were missing or drawn on top of each other, and opening one froze. The grid is now laid out in one pass.
+
 ## 0.7.102
 
 - People: "Show me <person>" for someone who's never alone in a photo. Click their face in a group photo (or drag a box around a face that wasn't found) and press "This is <person>": People then looks for them everywhere. "Pick a photo…" for a photo without their keyword (it gets the keyword).

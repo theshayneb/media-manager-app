@@ -262,6 +262,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   now (0, naive date) / (1,). panels `_from_timestamp` guards Modified / rename "file_modified" (changed in photo_manager).
   Bug 46 (0.7.101): `meta_batch.py` wraps photos._meta_loaded: a tag chunk's regroup waits (`wait_ms`, 1.5–8 s by photo
   count; at once when bg.pending is 0), so 40k photos aren't ~400 model resets (the grid flashed with groups folded).
+  Bug 47 (0.7.103): Qt's Batched layout (grid's batch 300) stopped part way / overlapped headings with most rows hidden
+  (32k photos, years folded): the shell sets photos.grid to SinglePass (~1.5 s for 32k unfolded, under 1 s folded).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
