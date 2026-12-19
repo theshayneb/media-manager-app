@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.91
+
+- Print sheet: every photo opens with ☀ Brighter ticked (your printer prints dark), at the amount it had last time,
+  else the last amount you used. Unticking is for that sheet only.
+- **Bug 43:** the printer's Preferences (chosen in the print dialog) were still forgotten. Cause: not proven (Windows
+  printers can't be tried here); Media Manager gave them back through Qt's own copy only. Fix: they're also made
+  your own Windows default for that printer (Printing preferences, no admin needed), so every print starts from
+  them, and what happens is noted in printer.log in the app's cache folder.
+
 ## 0.7.90
 
 - Edit's Text tool has a blue Done button (and Enter), like Fill and Picture: it puts the text on the card and

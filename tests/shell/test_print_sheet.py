@@ -505,7 +505,8 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
 
 
 def test_brighter_remembered(tmp_path):
-    """☀ Brighter kept per photo; a photo never set starts as the last box changed (the user's request)."""
+    """☀ Brighter: every photo opens ticked (the user's request: the printer prints dark), at its own amount, else
+    the last amount used."""
     from PIL import Image
     from PySide6.QtWidgets import QApplication, QCheckBox, QSpinBox
 
@@ -523,13 +524,19 @@ def test_brighter_remembered(tmp_path):
     win = build_window()
     media = MediaSettings.load()
     sheet = PrintSheetWindow(win.photos, media, [str(a)])
-    assert sheet.pieces[0].brighter == 0
+    from media_manager import print_sheet as ps
+
+    assert sheet.pieces[0].brighter == ps.BRIGHTER  # never set: ticked at the usual amount
     row = sheet.list_area.findChildren(QCheckBox)[0]
+    assert row.isChecked()
     sheet.list_area.findChildren(QSpinBox)[0].setValue(30)
-    row.setChecked(True)
     assert sheet.pieces[0].brighter == 30
     sheet.close()
     again = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a), str(b)])
-    assert [p.brighter for p in again.pieces] == [30, 30]  # a: its own; b: never set, starts as the last
+    assert [p.brighter for p in again.pieces] == [30, 30]  # a: its own; b: never set, the last amount
+    again.list_area.findChildren(QCheckBox)[0].setChecked(False)  # unticked for one sheet…
     again.close()
+    third = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a)])
+    assert third.pieces[0].brighter == 30 and third.list_area.findChildren(QCheckBox)[0].isChecked()  # …ticked again
+    third.close()
     win.close()

@@ -476,13 +476,14 @@ class PrintSheetWindow(QDialog):
 
     # ---------------------------------------------------------------- ☀ remembered (the user's request)
     def _brighter_of(self, path: str) -> int:
-        """This photo's ☀ as set last time; a photo never set starts as the last ☀ box changed (on, with its amount,
-        or off)."""
+        """This photo's ☀: every photo starts ticked (the user's request: the printer prints dark), at its own amount
+        if one was set, else the last amount used (else BRIGHTER)."""
         kept = getattr(self.media, "print_brighter", None)
-        if not isinstance(kept, dict):
-            return 0
-        value = kept.get(os.path.normcase(path), getattr(self.media, "print_brighter_last", 0))
-        return value if isinstance(value, int) and 0 <= value <= 100 else 0
+        value = kept.get(os.path.normcase(path), 0) if isinstance(kept, dict) else 0
+        if isinstance(value, int) and 1 <= value <= 100:
+            return value
+        last = getattr(self.media, "print_brighter_last", 0)
+        return last if isinstance(last, int) and 1 <= last <= 100 else print_sheet.BRIGHTER
 
     def _keep_brighter(self, piece: Piece) -> None:
         kept = getattr(self.media, "print_brighter", None)
@@ -493,7 +494,8 @@ class PrintSheetWindow(QDialog):
         kept[key] = piece.brighter  # (newest last)
         while len(kept) > BRIGHTER_KEPT:
             kept.pop(next(iter(kept)))
-        self.media.print_brighter_last = piece.brighter
+        if piece.brighter:
+            self.media.print_brighter_last = piece.brighter
         try:
             self.media.save()
         except (OSError, AttributeError):

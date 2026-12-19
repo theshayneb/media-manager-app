@@ -49,3 +49,9 @@ def test_ok_in_the_print_dialog_saves_the_printer(monkeypatch):
     assert print_sheet_window.ask_printer(printer, None, media)
     assert media.printer_name == "Canon iP8700 series" and saved
     assert printer_setup.unpack(media.printer_setup) == _devmode()
+
+
+def test_making_the_preferences_the_default_is_harmless_off_windows():
+    """Bug 43: the Preferences also become the user's Windows default for the printer (a no-op here)."""
+    assert printer_setup.save_as_default("Canon iP8700 series", _devmode()) is False
+    assert printer_setup.save_as_default("", b"") is False

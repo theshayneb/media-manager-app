@@ -139,6 +139,7 @@ def restore(printer, name: str, data: bytes) -> bool:  # type: ignore[no-untyped
         from PySide6.QtPrintSupport import QPrinterInfo
 
         if name not in QPrinterInfo.availablePrinterNames():
+            _log(f"at start: {name!r} isn't installed")
             return False
         printer.setPrinterName(name)
         if not data:
@@ -146,6 +147,7 @@ def restore(printer, name: str, data: bytes) -> bool:  # type: ignore[no-untyped
         good = _checked(name, data)
         address = _engine(printer)
         if not good or not address:
+            _log(f"at start: {name!r}, driver took the Preferences: {bool(good)}, engine: {bool(address)}")
             return True
         k = _kernel()
         handle = k.GlobalAlloc(0x0042, len(good))  # GHND; Qt keeps it from now on (as its print dialog's)
@@ -156,8 +158,53 @@ def restore(printer, name: str, data: bytes) -> bool:  # type: ignore[no-untyped
         k.GlobalUnlock(handle)
         _get, put = _functions()
         put(address, None, handle)
+        _log(f"at start: {name!r}, Preferences {len(good)} bytes given back")
         return True
-    except Exception:  # noqa: BLE001 - the printer as Windows sets it up, as before
+    except Exception as exc:  # noqa: BLE001 - the printer as Windows sets it up, as before
+        _log(f"at start: {name!r} not given back: {exc}")
+        return False
+
+
+def _log(text: str) -> None:
+    """What happened to the printer's Preferences, kept in cache_dir()/printer.log (for finding out why they didn't
+    stick on a PC: Windows printers can't be tried here)."""
+    try:
+        import time
+
+        from .settings import cache_dir
+
+        path = cache_dir() / "printer.log"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = path.read_text(encoding="utf-8").splitlines()[-200:] if path.exists() else []
+        path.write_text("\n".join([*old, time.strftime("%Y-%m-%d %H:%M:%S ") + text]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def save_as_default(name: str, data: bytes) -> bool:
+    """The Preferences made this user's own default for the printer (Windows' Printing preferences, PRINTER_INFO_9:
+    no admin needed), so a new print starts from them even where Qt's own copy isn't taken back (Bug 43)."""
+    if sys.platform != "win32" or not name or not data:
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        good = _checked(name, data) or data
+        w = ctypes.WinDLL("winspool.drv", use_last_error=True)
+        w.OpenPrinterW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.HANDLE), ctypes.c_void_p]
+        w.SetPrinterW.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+        w.ClosePrinter.argtypes = [wintypes.HANDLE]
+        handle = wintypes.HANDLE()
+        if not w.OpenPrinterW(name, ctypes.byref(handle), None):
+            return False
+        try:
+            buffer = ctypes.create_string_buffer(good, len(good))
+            info = ctypes.c_void_p(ctypes.addressof(buffer))  # PRINTER_INFO_9 = { DEVMODEW *pDevMode }
+            return bool(w.SetPrinterW(handle, 9, ctypes.byref(info), 0))
+        finally:
+            w.ClosePrinter(handle)
+    except Exception:  # noqa: BLE001 - never stop a print over this
         return False
 
 
@@ -169,6 +216,8 @@ def remember(printer, media) -> None:  # type: ignore[no-untyped-def]
     if not name or printer.outputFormat() != QPrinter.OutputFormat.NativeFormat:
         return  # (a PDF isn't a printer)
     data = capture(printer)
+    default = save_as_default(name, data)
+    _log(f"after the dialog: {name!r}, Preferences {len(data)} bytes, made the default: {default}")
     media.printer_name = name
     media.printer_setup = pack(data) if data else ""
     try:
