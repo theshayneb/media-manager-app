@@ -1,4 +1,4 @@
-"""Opening a file in its Windows program (the user's request: the button says which, "Open in PhotoCraft"), or in
+"""Opening a file in its Windows program (the button says "Open in External Editor": the user's request, 0.7.87), or in
 another one chosen from Windows' own "Open with" list."""
 
 from __future__ import annotations
@@ -29,9 +29,8 @@ def app_name(path: str) -> str:
         return ""
 
 
-def open_label(path: str) -> str:
-    name = app_name(path)
-    return f"Open in {name}" if name else "Open"
+def open_label(_path: str) -> str:
+    return "Open in External Editor"  # (the user's request, 0.7.86: no program named)
 
 
 def open_file(path: str) -> None:

@@ -53,7 +53,7 @@ def _drop_printer() -> None:
 
 def kept_printer(name: str, media=None):  # type: ignore[no-untyped-def]
     """The printer as Media Manager prints: the whole page, 600 DPI, letter (choose the matte paper and borderless
-    settings in the print dialog, as for Affinity). One for as long as the app is open, so the printer and its
+    settings in the print dialog, as for the External Editor). One for as long as the app is open, so the printer and its
     Preferences chosen in the print dialog (paper, colour correction off) stay chosen for the next print (a new one
     each time started from Windows' defaults again). At the first print after a start, the printer and Preferences
     chosen last time come back (printer_setup, Bug 39)."""
@@ -244,7 +244,7 @@ class PrintSheetWindow(QDialog):
         self.profile_box = QComboBox()
         self.profile_box.setMinimumContentsLength(22)
         self.profile_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.profile_box.addItem("None (as Affinity prints now)", "")
+        self.profile_box.addItem("None (as your External Editor prints)", "")
         profiles = print_sheet.printer_profiles()
         for path in profiles:
             self.profile_box.addItem(print_sheet.profile_name(path), str(path))  # (Canon's files: code names)
@@ -433,7 +433,7 @@ class PrintSheetWindow(QDialog):
                 self.side_layout.addWidget(name)
         self.select(self.view.selected)
         hint = QLabel("☀ Brighter: on the sheet only (the print copy isn't changed), each photo its own amount "
-                      f"(Edit's Brightness; {print_sheet.BRIGHTER} is your Affinity brightness layer).")
+                      f"(Edit's Brightness; {print_sheet.BRIGHTER} is your External Editor's brightness layer).")
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
         self.side_layout.addWidget(hint)

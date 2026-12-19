@@ -1,9 +1,9 @@
-"""Print copies for the scrapbook (Project Life pockets), the user's Affinity crop presets and macros in one:
+"""Print copies for the scrapbook (Project Life pockets), the user's External Editor crop presets and macros in one:
 crop to the right shape, resize to exact pixels at 600 DPI, add an even white border if wanted, and save a
 JPG copy (the original stays as it is). Bordered or not, a size always ends up the same number of pixels,
 so every print is the same size in the album.
 
-The finished sizes are the user's Affinity macros' canvas sizes; the border is the same width all round
+The finished sizes are the user's External Editor macros' canvas sizes; the border is the same width all round
 (BORDER px), taken off the photo part, never added to the finished size.
 """
 
@@ -62,7 +62,7 @@ BY_NAME = {s.name: s for s in SIZES}
 
 
 def copy_name(path: str, size: PrintSize, border: bool) -> str:
-    """"IMG_2041 - 3x4 Border.jpg" / "IMG_2041 - 3x4 No.jpg" (Affinity's preset names)."""
+    """"IMG_2041 - 3x4 Border.jpg" / "IMG_2041 - 3x4 No.jpg" (the External Editor's preset names)."""
     return f"{Path(path).stem} - {size.name} {'Border' if border else 'No'}.jpg"
 
 

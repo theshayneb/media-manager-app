@@ -856,7 +856,7 @@ class FillView(QWidget):
         self.add_btn.setToolTip("Put a picture on the card: a QR code, a small image (or drag one onto the card "
                                 "from Explorer)")
         self.add_btn.clicked.connect(self.choose_picture)
-        self.open_btn = QPushButton("Open")  # "Open in PhotoCraft": Windows' program for it (open_with)
+        self.open_btn = QPushButton("Open")  # "Open in External Editor" (open_with)
         self.open_btn.setToolTip("Open the template itself in its program")
         self.open_btn.clicked.connect(self.open_template)
         self.open_more = QToolButton()

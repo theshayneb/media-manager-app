@@ -164,7 +164,7 @@ class EditMode:
             current = photos.grid.current_path()
             if path:
                 self.enter(path)
-            elif current and kind(current) == "document":  # an Affinity or Photoshop file: open it there
+            elif current and kind(current) == "document":  # a .af or .psd file: open it in the External Editor
                 from PySide6.QtCore import QUrl
                 from PySide6.QtGui import QDesktopServices
 

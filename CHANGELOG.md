@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.87
+
+- No program is named in the app any more: the Fill view's and Photo Templates' button says "Open in External
+  Editor", and Print sheet's colour profile "None (as your External Editor prints)".
+
 ## 0.7.86
 
 - Photos: a blue open-album mark (bottom right, after the basket) on a photo that has a print copy in the Project

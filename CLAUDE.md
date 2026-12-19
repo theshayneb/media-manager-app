@@ -78,7 +78,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (SelectionOrder = the grid's selection order, CombinePanel in the Folders dock's place, CombineView in Photos'
   stack; Combine → save → Edit). Photos' top bar `photos.combine_action` (2–4 editable photos, bars), right-click
   "Combine…", shell `self.combine` / `photos.combine_photos`.
-- `print_size.py` (Edit's 🖨 Print size: the user's Affinity crop presets + border macros as one tool; finished
+- `print_size.py` (Edit's 🖨 Print size: the user's External Editor crop presets + border macros as one tool; finished
   sizes at 600 DPI (+ 2x2/4x4 square, user's request: 1170/2340 px), an even 63 px border taken off the photo part, copies to settings.print_folder) and
   `layouts.py`/`layouts_panel.py` (Bug 37: a refresh asked for while reading is done after it, `_again`) (the Layouts tab with Details: pockets read from layout pictures in
   settings.layouts_folder + assets/layouts; fit against the week's print copies, or, inside the print
@@ -201,7 +201,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   leading, alignment; its own picture used until changed) — cached in cache_dir()/templates; PNG/JPG = one flat slab) and
   `template_paint.py` (QtGui: `paint` for screen and saving alike, `render`, `text_areas`/`find_family` = the PSD's font
   on this PC). The Fill view: Edit's Print size row (size, White border, Week; frame on the card, dragged to move),
-  TextPanel ("Text on this card"), Open in <Windows' app> + ▾ Open with… (`open_with.py`). Save card = a print copy:
+  TextPanel ("Text on this card"), "Open in External Editor" + ▾ Open with… (`open_with.py`; no program named in the app: the user's request, 0.7.87). Save card = a print copy:
   `make_card` renders at the print's pixels, `print_size.make_print`, `template_fill.write_card`
   ("<size> - <template> - MM-DD-YYYY.jpg"; `card_of` ignores the size). `print_size.week_choices`/`week_range` shared
   with Edit. 0.7.74 (user's request, approved mock-up): `date_choice.py` adds "Choose a date…" to both Week lists
@@ -275,5 +275,6 @@ The user's requirements (keep them):
 - Music: flat library in OneDrive; lyrics embedded AND `<song>.txt`; no cover.jpg; ratings in files; MP3 V0;
   never re-encode MP3s.
 - Keep it simple and reliable.
+- Never name Affinity (or another editing program) in the app: say "External Editor" (0.7.87).
 - Once the user approves building something, release it when it's built and tested: don't ask again
   (PC version bump; also android/version.txt when the phone changed).

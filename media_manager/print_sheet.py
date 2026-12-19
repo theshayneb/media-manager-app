@@ -1,4 +1,4 @@
-"""Print sheet: print copies laid out on 8.5 × 11 in paper at 600 DPI, as the user did by hand in Affinity.
+"""Print sheet: print copies laid out on 8.5 × 11 in paper at 600 DPI, as the user did by hand in their External Editor.
 
 - Photos touch edge to edge (no gap), in a grid: every cut goes all the way across the sheet, so lined up on
   the crop marks at both ends it never touches a photo, whatever order you cut in; turned sideways when that
@@ -8,7 +8,7 @@
 - Light grey crop marks: a cross where cuts meet, every corner (outside ones too), so each piece keeps its marks
   whichever cut comes first; in white or on the line between two touching prints' borders, never on a picture.
   And every cut's line carried on out to the paper's edges (the user's request: the cutter is lined up on them).
-- "Brighter" per photo, its own amount (21 by default, the user's Affinity brightness layer), on the sheet only.
+- "Brighter" per photo, its own amount (21 by default, the user's External Editor brightness layer), on the sheet only.
 No Qt here except in the window (print_sheet_window.py).
 """
 
@@ -28,7 +28,7 @@ MARGIN = 75                   # 1/8 in kept clear at every edge (no printer prin
 MARK = 300                    # crop marks: 0.5 in long (the user's approved mock-up; were 0.15 in)
 MARK_GAP = 12                 # … starting this far from the photo
 MARK_COLOUR = (200, 200, 200)  # light grey
-BRIGHTER = 21                 # the user's Affinity brightness layer (21%)
+BRIGHTER = 21                 # the user's External Editor brightness layer (21%)
 
 
 @dataclass

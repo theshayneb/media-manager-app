@@ -419,7 +419,7 @@ class EditView(QWidget):
         self.rotate_btn.setToolTip("Turn the photo 90° clockwise (R)")
         icons.put(self.rotate_btn, "rotate")
         self.rotate_btn.clicked.connect(self.rotate)
-        # Print size: a scrapbook print copy (the user's Affinity presets + border macros).
+        # Print size: a scrapbook print copy (the user's External Editor presets + border macros).
         self.print_btn = QPushButton("Print size")
         self.print_btn.setToolTip("Save a print copy at an exact size (600 DPI), with or without a white border (P)")
         icons.put(self.print_btn, "print")
