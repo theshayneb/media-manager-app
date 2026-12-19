@@ -257,6 +257,11 @@ class Canvas(QWidget):
                 p.drawRect(self.text_rect(n).adjusted(-4, -4, 4, 4))
         if 0 <= self.picked < len(view.extras):
             draw_handles(p, self.extra_rect(self.picked))
+        hovered = view.part_rect(view.hovered) if view.hovered >= 0 else None
+        if hovered is not None:  # "Layers on this card": the row under the mouse, outlined (blue dashes)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(BLUE, 2, Qt.PenStyle.DashLine))
+            p.drawRect(hovered.adjusted(-3, -3, 3, 3))
         if self._box_press is not None and self._box_press[5]:
             draw_centre_lines(p, page, self.centred)
         if view.loading:
@@ -539,6 +544,7 @@ class TextPanel(QFrame):
         title.setFont(font)
         hint = QLabel("The template's own text, ready to change. Click text on the card or a box here. Select "
                       "words to make just them B or I.")
+        self.title, self.hint = title, hint
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(placeholder-text);")
         self.boxes = QVBoxLayout()
@@ -549,6 +555,7 @@ class TextPanel(QFrame):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(holder)
+        self.scroll = scroll
 
         self.which = QLabel("")
         self.which.setFont(font)
@@ -616,6 +623,8 @@ class TextPanel(QFrame):
         layout.addWidget(title)
         layout.addWidget(hint)
         layout.addWidget(scroll, 1)
+        self.layers_box = LayersBox(view)  # "Layers on this card": under the text list (the approved mock-up)
+        layout.addWidget(self.layers_box)
         layout.addWidget(style)
         layout.addWidget(self.missing)
         self._quiet = False
@@ -643,7 +652,13 @@ class TextPanel(QFrame):
                               "you change that text.") if missing else "")
         self.current = -1
         self.select(0 if self.edits else -1)
-        self.setVisible(bool(self.edits))
+        texts = bool(self.edits)
+        for widget in (self.title, self.hint, self.scroll):
+            widget.setVisible(texts)
+        self.layers_box.fill()
+        if not texts:
+            self.style_box.setVisible(False)
+        self.setVisible(texts or self.layers_box.has_parts())
         self.view.show_side()
 
     def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
@@ -758,6 +773,111 @@ class TextPanel(QFrame):
         self.select(n)
 
 
+class LayerRow(QFrame):
+    """A row of "Layers on this card"; hovering it outlines its layer on the card."""
+
+    def __init__(self, view: FillView, n: int):
+        super().__init__()
+        self.view, self.n = view, n
+
+    def enterEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self.view.hover_part(self.n)
+
+    def leaveEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self.view.hover_part(-1)
+
+
+class LayersBox(QWidget):
+    """"Layers on this card" (the user's approved mock-up, 0.7.88): the template's picture layers, top first, each
+    with a small picture; ✕ takes one off this card only (the template file is never changed), ↺ Bring back (or
+    Ctrl+Z) puts it back; hovering a row outlines it on the card."""
+
+    def __init__(self, view: FillView):
+        super().__init__()
+        self.view = view
+        title = QLabel("Layers on this card")
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        hint = QLabel("The template's pictures and icons. ✕ takes one off this card (the template stays as it is). "
+                      "Hover = shown on the card.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+        self.rows = QVBoxLayout()
+        self.rows.setSpacing(2)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        holder = QWidget()
+        holder.setLayout(self.rows)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidget(holder)
+        self.scroll.setMaximumHeight(260)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 8, 0, 4)
+        layout.addWidget(title)
+        layout.addWidget(hint)
+        layout.addWidget(self.scroll)
+        layout.addStretch(1)  # (no text on the card: the box stays at the top, not spread out)
+        self.holder = holder
+        self.setVisible(False)
+
+    def has_parts(self) -> bool:
+        layers = self.view.base_layers
+        return layers is not None and bool(layers.parts)
+
+    def fill(self) -> None:
+        while self.rows.count():
+            item = self.rows.takeAt(0)
+            if item.widget() is not None:
+                item.widget().hide()  # (gone at once, not when Qt deletes it)
+                item.widget().deleteLater()
+        view, layers = self.view, self.view.base_layers
+        if not self.has_parts():
+            self.setVisible(False)
+            return
+        for n, part in enumerate(layers.parts):  # type: ignore[union-attr]
+            gone = n in view.removed
+            row = LayerRow(view, n)
+            line = QHBoxLayout(row)
+            line.setContentsMargins(4, 2, 2, 2)
+            thumb = QLabel()
+            thumb.setFixedSize(36, 36)
+            thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            thumb.setStyleSheet("background: white; border-radius: 3px;")
+            picture = view.part_picture(n)
+            if picture is not None:
+                thumb.setPixmap(picture)
+            name = QLabel(part.name)
+            name.setToolTip(part.name)
+            if gone:
+                strike = name.font()
+                strike.setStrikeOut(True)
+                name.setFont(strike)
+                name.setStyleSheet("color: palette(placeholder-text);")
+                thumb.setGraphicsEffect(None)
+            button = QToolButton()
+            button.setAutoRaise(True)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            if gone:
+                button.setText("↺ Bring back")
+                button.setStyleSheet("color: #7cb0ff;")
+                button.setToolTip("Put this layer back on the card")
+                button.clicked.connect(lambda _c=False, n=n: view.bring_back(n))
+            else:
+                button.setText("✕")
+                button.setToolTip("Take this layer off the card (the template stays as it is)")
+                button.clicked.connect(lambda _c=False, n=n: view.remove_part(n))
+            line.addWidget(thumb)
+            line.addWidget(name, 1)
+            line.addWidget(button)
+            self.rows.addWidget(row)
+        self.setVisible(True)
+        rows = [self.rows.itemAt(i).widget() for i in range(self.rows.count())]
+        tall = sum(r.sizeHint().height() for r in rows) + self.rows.spacing() * max(0, len(rows) - 1)
+        self.scroll.setFixedHeight(min(260, tall + 4))  # (as tall as its rows; more than that scrolls)
+
+
 class PicturesBox(QFrame):
     """"Pictures on this card" (the user's approved mock-up): each picture put on the card, ✕ to take it off."""
 
@@ -843,6 +963,12 @@ class FillView(QWidget):
         self.frame_at = (0.5, 0.5)  # Print size's frame, in the room left over
         self.extras: list[PictureStep] = []  # pictures put on the card (boxes: fractions of the template)
         self._extra_images: dict[str, QImage] = {}
+        # "Layers on this card": the template's own pieces (base_layers) and the parts taken off (layers = without)
+        self.base_layers: template_layers.Layers | None = None
+        self.removed: set[int] = set()
+        self.removed_order: list[int] = []  # (Ctrl+Z brings the last back)
+        self.hovered = -1
+        self._part_pictures: dict[int, QPixmap] = {}
 
         self.title = QLabel("")
         font = self.title.font()
@@ -969,6 +1095,8 @@ class FillView(QWidget):
         self.template_image = to_qimage(layouts.template_image(template.path, PREVIEW) or
                                         template_fill.template_picture(template.path))
         self.layers, self.pictures, self.areas, self.steps = None, None, [], []
+        self.base_layers, self.removed, self.removed_order, self.hovered = None, set(), [], -1
+        self._part_pictures = {}
         self.extras, self.canvas.picked = [], -1
         self.text_panel.fill()
         self.title.setText(template.name)
@@ -1040,7 +1168,7 @@ class FillView(QWidget):
                 self.canvas.update()
                 return
             layers, pictures = result
-            self.layers, self.pictures = layers, pictures
+            self.layers, self.pictures, self.base_layers = layers, pictures, layers
             if len(layers.spots) == len(self.spots):
                 self.spots = list(layers.spots)
             self.dpi = self._dpi(layers.size)
@@ -1099,6 +1227,59 @@ class FillView(QWidget):
             del self.extras[n]
             self.canvas.picked = -1
             self.changed()
+
+    # ------------------------------------------------------------ Layers on this card
+    def part_picture(self, n: int) -> QPixmap | None:
+        if n not in self._part_pictures and self.base_layers is not None:
+            picture = self.base_layers.part_picture(n)
+            if picture is None:
+                return None
+            self._part_pictures[n] = QPixmap.fromImage(to_qimage(picture)).scaled(
+                QSize(32, 32), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return self._part_pictures.get(n)
+
+    def remove_part(self, n: int) -> None:
+        if n not in self.removed:
+            self.removed.add(n)
+            self.removed_order.append(n)
+            self._redraw_parts()
+
+    def bring_back(self, n: int) -> None:
+        if n in self.removed:
+            self.removed.discard(n)
+            if n in self.removed_order:
+                self.removed_order.remove(n)
+            self._redraw_parts()
+
+    def hover_part(self, n: int) -> None:
+        self.hovered = n
+        self.canvas.update()
+
+    def part_rect(self, n: int) -> QRectF | None:
+        layers = self.base_layers
+        if layers is None or not 0 <= n < len(layers.parts):
+            return None
+        return self.canvas.to_page(layers.parts[n].box).intersected(self.canvas.page_rect())
+
+    def _redraw_parts(self) -> None:
+        """The card drawn again without the parts taken off (in the background: the PSD is read again)."""
+        base, removed = self.base_layers, frozenset(self.removed)
+        self.text_panel.layers_box.fill()
+        if base is None or self.template is None:
+            return
+        path = self.template.path
+
+        def work():  # type: ignore[no-untyped-def]
+            layers = template_layers.without(path, base, removed)
+            return layers, template_paint.Pictures(layers, min(1.0, PREVIEW / max(layers.size)))
+
+        def done(result, error) -> None:  # type: ignore[no-untyped-def]
+            if error or result is None or self.base_layers is not base or frozenset(self.removed) != removed:
+                return  # (another template, or changed again meanwhile: that one's drawing counts)
+            self.layers, self.pictures = result
+            self.changed()
+
+        self.bg.run(work, done)
 
     def pick_picture(self, n: int) -> None:
         self.canvas.picked = n
@@ -1220,7 +1401,7 @@ class FillView(QWidget):
 
     def show_side(self) -> None:
         """The right-hand column: shown while the card has text to change or pictures put on it."""
-        self.side.setVisible(bool(self.text_panel.edits) or bool(self.extras))
+        self.side.setVisible(bool(self.text_panel.edits) or bool(self.extras) or self.text_panel.layers_box.has_parts())
         empty = sum(1 for place in self.places if place is None)
         self.note.setText(self.save_note() + (f"  ·  {empty} spot{'' if empty == 1 else 's'} still empty" if empty
                                             else ""))
@@ -1242,6 +1423,9 @@ class FillView(QWidget):
             super().keyPressEvent(event)
         elif event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.canvas.picked >= 0:
             self.remove_picture(self.canvas.picked)
+        elif event.key() == Qt.Key.Key_Z and event.modifiers() & Qt.KeyboardModifier.ControlModifier \
+                and self.removed_order:
+            self.bring_back(self.removed_order[-1])
         elif event.key() == Qt.Key.Key_Escape:
             self.finished.emit("cancel")
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):

@@ -6,6 +6,9 @@ A PSD is read with psd-tools and cut into pieces, bottom to top:
   spot layer's own shape (its alpha), so a tilted spot, a circle, or a banner above the photos all come out right;
 - "text": a live text layer: its own picture as Photoshop drew it until its text is changed, then drawn by Qt
   (card_edit.TextStep) with the template's font, size, colour, tracking and alignment.
+Each picture layer (or each small group: the layers sharing their parent group) is also listed as a Part, with a
+thumbnail, for "Layers on this card" (the user's approved mock-up, 0.7.88): `without` draws the slabs again with some
+parts left out, from the PSD, cached too; the template file itself is never changed.
 The pieces are kept in cache_dir()/templates (building them takes seconds for a big template), keyed by the file's
 path, size and time. Any other template (PNG/JPG, or a PSD psd-tools can't read) is one slab with rectangular spots.
 
@@ -25,7 +28,7 @@ from PIL import Image
 
 from .layouts import Pocket
 
-VERSION = 1
+VERSION = 2  # 2: parts (0.7.88)
 
 
 @dataclass
@@ -47,6 +50,14 @@ class TextInfo:
 
 
 @dataclass
+class Part:
+    """A picture layer (or a group's layers) that can be taken off a card."""
+    name: str
+    box: tuple[int, int, int, int]  # px
+    layers: list[int]               # the layers' places in the PSD (psd.descendants(), groups counted)
+
+
+@dataclass
 class Layers:
     size: tuple[int, int]
     pieces: list[tuple[str, int]]          # ("slab", n) | ("spot", n) | ("text", n), bottom to top
@@ -56,9 +67,17 @@ class Layers:
     texts: list[TextInfo] = field(default_factory=list)
     folder: str = ""                       # the cache folder with slab<n>.png, mask<n>.png, text<n>.png
     layered: bool = True                   # False: one flat picture, rectangular spots
+    parts: list[Part] = field(default_factory=list)  # top layer first ("Layers on this card")
+    slab_layers: list[list[int]] = field(default_factory=list)  # each slab's layers (places as in Part.layers)
+    slab_files: dict[int, str] = field(default_factory=dict)  # `without`: a slab drawn again ("" = nothing left)
 
-    def slab(self, n: int) -> Image.Image:
-        return _load(Path(self.folder) / f"slab{n}.png")
+    def slab(self, n: int) -> Image.Image | None:
+        file = self.slab_files.get(n, f"slab{n}.png")
+        return _load(Path(self.folder) / file) if file else None
+
+    def part_picture(self, n: int) -> Image.Image | None:
+        p = Path(self.folder) / f"part{n}.png"
+        return _load(p) if p.exists() else None
 
     def mask(self, n: int) -> Image.Image | None:
         p = Path(self.folder) / f"mask{n}.png"
@@ -112,6 +131,7 @@ def read(path: str, spots: list[Pocket] | None = None, root: Path | None = None)
         layers = _flat(path, spots or [], folder)
     data = asdict(layers)
     data.pop("folder")
+    data.pop("slab_files")
     info.write_text(json.dumps(data), encoding="utf-8")
     return layers
 
@@ -123,7 +143,9 @@ def _from_json(data: dict, folder: Path) -> Layers:
                   slab_at=[tuple(a) for a in data["slab_at"]],
                   texts=[TextInfo(**{**t, "anchor": tuple(t["anchor"]), "box": tuple(t["box"]),
                                      "shown": tuple(t["shown"])}) for t in data["texts"]],
-                  folder=str(folder), layered=data.get("layered", True))
+                  folder=str(folder), layered=data.get("layered", True),
+                  parts=[Part(d["name"], tuple(d["box"]), list(d["layers"])) for d in data.get("parts", [])],
+                  slab_layers=[list(x) for x in data.get("slab_layers", [])])
 
 
 def _flat(path: str, spots: list[Pocket], folder: Path) -> Layers:
@@ -137,6 +159,107 @@ def _flat(path: str, spots: list[Pocket], folder: Path) -> Layers:
     return Layers((w, h), pieces, list(spots), boxes, [(0, 0)], [], str(folder), layered=False)
 
 
+def _flatten(psd, keep: list) -> tuple[Image.Image, tuple[int, int]]:  # type: ignore[no-untyped-def]
+    """keep's layers flattened, transparent elsewhere; only round them (room for shadows): (picture, at)."""
+    w, h = psd.width, psd.height
+    ids = {id(x) for x in keep}
+    pad = max(w, h) // 20
+    x0 = max(0, min(int(x.bbox[0]) for x in keep) - pad)
+    y0 = max(0, min(int(x.bbox[1]) for x in keep) - pad)
+    x1 = min(w, max(int(x.bbox[2]) for x in keep) + pad)
+    y1 = min(h, max(int(x.bbox[3]) for x in keep) + pad)
+    if x1 <= x0 or y1 <= y0:
+        return Image.new("RGBA", (1, 1), (0, 0, 0, 0)), (0, 0)
+    picture = psd.composite(viewport=(x0, y0, x1, y1), force=True,
+                            layer_filter=lambda x: x.is_group() or id(x) in ids).convert("RGBA")
+    return picture, (x0, y0)
+
+
+def _part_picture(layers: list) -> Image.Image | None:  # type: ignore[no-untyped-def]
+    """A small picture of some layers (their own pixels, no effects: quick), for the list."""
+    x0 = min(int(x.bbox[0]) for x in layers)
+    y0 = min(int(x.bbox[1]) for x in layers)
+    x1 = max(int(x.bbox[2]) for x in layers)
+    y1 = max(int(x.bbox[3]) for x in layers)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    out = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    for layer in layers:
+        try:
+            pixels = layer.topil()
+        except Exception:  # noqa: BLE001 - a layer it can't draw: left out of the small picture
+            pixels = None
+        if pixels is not None:
+            pixels = pixels.convert("RGBA")
+            out.alpha_composite(pixels, (int(layer.bbox[0]) - x0, int(layer.bbox[1]) - y0))
+    out.thumbnail((96, 96), Image.Resampling.LANCZOS)
+    return out
+
+
+def _parts(psd, order: list, places: dict[int, int], folder: Path) -> list[Part]:  # type: ignore[no-untyped-def]
+    """The picture layers as parts, top first: layers sharing a parent group are one part (an icon made of several
+    layers); a layer at the top of the file is its own."""
+    groups: dict[int, tuple[str, list]] = {}
+    for what, layer in order:
+        if what != "layer":
+            continue
+        parent = layer.parent
+        key = id(parent) if parent is not None and parent is not psd else id(layer)
+        name = parent.name if parent is not None and parent is not psd else layer.name
+        groups.setdefault(key, (str(name), []))[1].append(layer)
+    parts = []
+    for name, members in reversed(list(groups.values())):  # (top first)
+        box = (min(int(x.bbox[0]) for x in members), min(int(x.bbox[1]) for x in members),
+               max(int(x.bbox[2]) for x in members), max(int(x.bbox[3]) for x in members))
+        n = len(parts)
+        picture = _part_picture(members)
+        if picture is not None:
+            picture.save(folder / f"part{n}.png")
+        parts.append(Part(name.strip() or "Layer", box, [places[id(x)] for x in members]))
+    return parts
+
+
+def without(path: str, layers: Layers, removed: set[int] | frozenset[int]) -> Layers:
+    """The template's pieces with some parts (indexes in layers.parts) left out: the slabs they're in drawn again
+    from the PSD (cached, by the parts left out). Nothing removed: the pieces as they are."""
+    import copy
+
+    gone = {place for n in removed if 0 <= n < len(layers.parts) for place in layers.parts[n].layers}
+    out = copy.copy(layers)
+    out.slab_files = {}
+    if not gone:
+        return out
+    touched = [n for n, places in enumerate(layers.slab_layers) if gone & set(places)]
+    tag = hashlib.sha1(",".join(str(n) for n in sorted(removed)).encode()).hexdigest()[:10]
+    folder = Path(layers.folder)
+    at = list(layers.slab_at)
+    psd = None
+    for n in touched:
+        file, spot = f"slab{n}-{tag}.png", folder / f"slab{n}-{tag}.json"
+        if spot.exists() and (not json.loads(spot.read_text())["file"] or (folder / file).exists()):
+            info = json.loads(spot.read_text())
+        else:
+            if psd is None:
+                from psd_tools import PSDImage
+
+                psd = PSDImage.open(path)
+                every = list(psd.descendants())
+            keep = [every[i] for i in layers.slab_layers[n] if i not in gone and i < len(every)]
+            info = {"file": "", "at": [0, 0]}
+            if keep:
+                picture, (ax, ay) = _flatten(psd, keep)
+                bbox = picture.getbbox()
+                if bbox is not None:
+                    picture.crop(bbox).save(folder / file)
+                    info = {"file": file, "at": [ax + bbox[0], ay + bbox[1]]}
+            spot.write_text(json.dumps(info))
+        out.slab_files[n] = info["file"]
+        if info["file"]:
+            at[n] = tuple(info["at"])
+    out.slab_at = at
+    return out
+
+
 def _read_psd(path: str, folder: Path) -> Layers:
     from psd_tools import PSDImage
 
@@ -144,7 +267,9 @@ def _read_psd(path: str, folder: Path) -> Layers:
     size = (psd.width, psd.height)
     found: list[tuple[object, tuple[int, int, int, int]]] = []  # the spot layers
     order: list[tuple[str, object]] = []
-    for layer in psd.descendants():
+    every = list(psd.descendants())
+    places = {id(x): i for i, x in enumerate(every)}
+    for layer in every:
         if layer.is_group() or not layer.is_visible():
             continue
         box = tuple(int(v) for v in layer.bbox)
@@ -170,23 +295,13 @@ def _read_psd(path: str, folder: Path) -> Layers:
         boxes.append((x0, y0, x1, y1))
 
     def flatten(keep: list) -> tuple[Image.Image, tuple[int, int]]:
-        """keep's layers flattened, transparent elsewhere; only round them (room for shadows): (picture, at)."""
-        ids = {id(x) for x in keep}
-        pad = max(w, h) // 20
-        x0 = max(0, min(int(x.bbox[0]) for x in keep) - pad)
-        y0 = max(0, min(int(x.bbox[1]) for x in keep) - pad)
-        x1 = min(w, max(int(x.bbox[2]) for x in keep) + pad)
-        y1 = min(h, max(int(x.bbox[3]) for x in keep) + pad)
-        if x1 <= x0 or y1 <= y0:
-            return Image.new("RGBA", (1, 1), (0, 0, 0, 0)), (0, 0)
-        picture = psd.composite(viewport=(x0, y0, x1, y1), force=True,
-                                layer_filter=lambda x: x.is_group() or id(x) in ids).convert("RGBA")
-        return picture, (x0, y0)
+        return _flatten(psd, keep)
 
     pieces: list[tuple[str, int]] = []
     texts: list[TextInfo] = []
     run: list = []
     slab_at: list[tuple[int, int]] = []
+    slab_layers: list[list[int]] = []
 
     def flush() -> None:
         if run:
@@ -196,6 +311,7 @@ def _read_psd(path: str, folder: Path) -> Layers:
                 picture.crop(bbox).save(folder / f"slab{len(slab_at)}.png")
                 pieces.append(("slab", len(slab_at)))
                 slab_at.append((ax + bbox[0], ay + bbox[1]))
+                slab_layers.append([places[id(x)] for x in run])
             run.clear()
 
     for what, layer in order:
@@ -223,7 +339,8 @@ def _read_psd(path: str, folder: Path) -> Layers:
             pieces.append(("text", len(texts)))
             texts.append(info)
     flush()
-    return Layers(size, pieces, spots, boxes, slab_at, texts, str(folder))
+    parts = _parts(psd, order, places, folder)
+    return Layers(size, pieces, spots, boxes, slab_at, texts, str(folder), parts=parts, slab_layers=slab_layers)
 
 
 _JUSTIFY = {0: "left", 1: "right", 2: "center", 3: "justify", 4: "justify", 5: "justify", 6: "justify"}

@@ -123,7 +123,8 @@ def test_fill_view_reads_the_layers_and_saves_a_print_copy(tmp_path, monkeypatch
     assert view.chosen_size().name == "3x4" and view.border.isChecked()
     assert _wait(lambda: view.layers is not None and view.photo_image(str(photo)) is not None)
     assert view.layers.layered and view.dpi == 100  # 300 px / 3 in
-    assert not view.text_panel.isVisibleTo(view)  # no live text in this one
+    assert not view.text_panel.scroll.isVisibleTo(view)  # no live text in this one
+    assert view.text_panel.layers_box.isVisibleTo(view)  # but its picture layers (0.7.88)
     assert view.grab() is not None
     view.size_buttons["2x2"].setChecked(True)
     assert view.frame_movable()  # a square frame on a 3x4: it moves up and down
@@ -284,4 +285,53 @@ def test_fill_view_moves_text_and_puts_pictures_on_the_card(tmp_path, monkeypatc
     canvas.setFocus()
     view.remove_picture(0)
     assert view.extras == [] and canvas.picked == -1 and not view.pictures_box.isVisibleTo(view)
+    view.close()
+
+
+def test_layers_on_this_card_take_a_layer_off(tmp_path, monkeypatch):
+    """0.7.88 (the user's approved mock-up): a picture layer taken off this card only; Ctrl+Z / Bring back."""
+    QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    from media_manager import layouts
+    from media_manager.template_fill_window import FillView, make_card
+
+    monkeypatch.setattr(template_layers, "cache_root", lambda: tmp_path / "cache")
+    path = _psd(tmp_path / "3x4 - Round.psd")
+    layers = template_layers.read(path)
+    assert [p.name for p in layers.parts] == ["banner", "Background paper"]  # top first; not the photo spot
+    assert layers.part_picture(0).getpixel((5, 5))[:3] == (179, 58, 58)
+    gone = template_layers.without(path, layers, {0})
+    blue = QImage(400, 400, QImage.Format.Format_RGB32)
+    blue.fill(0x1E50C8)
+    card = template_paint.to_pil(template_paint.render(gone, [], {}, [], [], 75))
+    assert card.getpixel((10, 240))[:3] == (240, 230, 220)  # the banner's place: the paper now
+    assert card.getpixel((10, 10))[:3] == (240, 230, 220)
+    assert template_layers.without(path, layers, {0}).slab_files == gone.slab_files  # (cached)
+    assert template_layers.without(path, layers, set()).slab_files == {}
+
+    template = layouts.Template("3x4 - Round", path, "3x4", layouts.psd_spots(path))
+    view = FillView()
+    view.resize(1000, 800)
+    view.show()
+    view.load(template, [], [])
+    assert _wait(lambda: view.base_layers is not None)
+    box = view.text_panel.layers_box
+    assert box.isVisibleTo(view) and box.rows.count() == 2
+    view.hover_part(0)
+    assert view.part_rect(0) is not None and view.grab() is not None  # outlined on the card
+    view.remove_part(0)
+    assert _wait(lambda: view.layers is not view.base_layers and 1 in view.layers.slab_files)
+    assert view.base_layers.slab_files == {}  # the template's own pieces untouched
+    dest = make_card(path, view.spots, view.places, view.layers, view.steps, view.areas, view.dpi,
+                     view.chosen_size(), False, view.print_box(), str(tmp_path / "Project Life"),
+                     datetime(2026, 12, 6, 9), "", None)
+    with Image.open(dest) as im:
+        w, h = im.size
+        assert im.getpixel((round(w * 0.03), round(h * 0.6)))[:3] == (240, 230, 220)  # no banner on the card
+    view.setFocus()
+    QApplication.sendEvent(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier))
+    assert view.removed == set()
+    assert _wait(lambda: view.layers.slab_files == {})  # the banner back
     view.close()

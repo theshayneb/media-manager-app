@@ -211,6 +211,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   _drag_box); pictures put on the card = FillView.extras (card_edit.PictureStep, boxes as fractions of the template;
   ＋ Add picture…, drops from Explorer, a strip photo dropped outside the spots), drawn on top by
   template_paint.draw_pictures (paint/render `extras`), PicturesBox ("Pictures on this card"), make_card(extras).
+  0.7.88 (approved mock-up): "Layers on this card" = `LayersBox` in TextPanel under its list (FillView.base_layers =
+  the template's pieces, .layers = `template_layers.without(path, base, removed)`: the slabs holding removed parts
+  composited again from the PSD, cached as slab<n>-<tag>.png/json; Layers.parts (Part: name, box, layers = places in
+  psd.descendants(); a parent group's layers = one part; part<n>.png thumbnails via topil), slab_layers, slab_files;
+  VERSION 2). remove_part/bring_back/Ctrl+Z (removed_order), hover_part → Canvas outlines Part.box.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

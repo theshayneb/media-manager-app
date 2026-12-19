@@ -111,7 +111,9 @@ class Pictures:
 
         for kind, n in layers.pieces:
             if kind == "slab":
-                self.slabs[n] = to_qimage(shrink(layers.slab(n)))
+                slab = layers.slab(n)
+                if slab is not None:  # (None: every layer in it taken off this card)
+                    self.slabs[n] = to_qimage(shrink(slab))
             elif kind == "spot":
                 mask = layers.mask(n)
                 self.masks[n] = to_qimage(_alpha(shrink(mask))) if mask is not None else None

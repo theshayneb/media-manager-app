@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.88
+
+- Fill view: "Layers on this card" (under the text list) lists a PSD template's picture layers, top first, each with
+  a small picture (a group's layers are one row). ✕ takes one off this card only (the template file is never
+  changed); "↺ Bring back" or Ctrl+Z puts it back; hovering a row outlines that layer on the card. Then ＋ Add
+  picture… puts your own sticker there. Saved cards leave the removed layers out too.
+
 ## 0.7.87
 
 - No program is named in the app any more: the Fill view's and Photo Templates' button says "Open in External
