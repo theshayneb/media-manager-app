@@ -140,7 +140,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   titles, ⚙ › Columns via `add_to`; first column always shows; hidden kept by name: media.book_hidden / movie_hidden).
   Music had its own right-click (`_header_menu`, saved in its header state); bars `_music_columns` = its ⚙ › Columns.
   Photos has no columns (a thumbnail grid).
-- Folders list: `shell.SECTION_GAP` = 14 px above each section heading after the first (approved mock-up A, 0.7.67).
+- Folders list: `shell.SECTION_GAP` = 30 px above each section heading after the first (approved mock-up A, 0.7.67; 14 → 30
+  in 0.7.100, the user's request).
 - `folder_counts.py` (approved mock-up): the Folders list's item counts (shell COUNT_ROLE, drawn small by
   `FolderList._paint_counts`; counted in the background like each part lists; label views by Photos' meta cache: photos never read not counted; none for searches).
 - `autorefresh.py`: new files show without F5 (watcher + every 30 s; Photos' own sync_folder, Music/Movies reload only

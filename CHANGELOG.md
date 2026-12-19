@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.100
+
+- Folders list: more space above Music, Movies & TV and Books, so the kinds of media stand apart.
+
 ## 0.7.99
 
 - Bug 45: "OSError: [Errno 22] Invalid argument" with Photos sorted by date taken (the Library does that over all of

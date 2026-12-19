@@ -66,7 +66,7 @@ DIVIDER_COLOUR = "#4a4d54"
 DROP_COLOUR = QColor(59, 111, 196, 150)  # the folder a photo will be dropped in
 
 
-SECTION_GAP = 14  # px above each section heading after the first (approved mock-up A)
+SECTION_GAP = 30  # px above each section heading after the first (was 14; more, the user's request 0.7.100)
 
 
 class FolderList(QListWidget):
