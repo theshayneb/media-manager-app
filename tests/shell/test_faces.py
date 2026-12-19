@@ -210,3 +210,16 @@ def test_show_me_page(tmp_path, monkeypatch):
     assert wait(lambda: win.pages.currentIndex() == 0)  # learned: the suggestions again
     assert people.learned["lisa"] == 1 and [s.path for s in people.suggestions["lisa"]] == [other]
     assert writes == []  # (the photo had their keyword already)
+
+    # "Choose their face again…" (0.7.105): the shown face forgotten, "Show me" again
+    win.choose_again("Lisa")
+    assert win.pages.currentWidget() is sm and "forgotten" in sm.hint.text()
+    assert list(store.db.execute("SELECT * FROM shown")) == []
+    assert wait(lambda: people.learned["lisa"] == 0)
+    win._update()  # (a refresh while choosing: stays on "Show me")
+    assert win.pages.currentWidget() is sm
+    assert wait(lambda: sm.picker.image is not None)
+    QTest.mouseClick(sm.picker, Qt.MouseButton.LeftButton, pos=sm.picker._to_screen(found[0].box).center().toPoint())
+    sm.confirm()
+    assert wait(lambda: win.pages.currentIndex() == 0)
+    assert people.learned["lisa"] == 1 and not win.again

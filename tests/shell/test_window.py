@@ -260,6 +260,20 @@ def test_photo_search_filters_by_name(tmp_path):
     assert win.photos.filter_btn.text() == "Filter"
     win.photo_search.setText("")
     assert _wait(lambda: len(win.photos.model.items) == 3)
+    # keywords too (0.7.105): every word in the name or a keyword
+    from photo_manager.core.metadata import Meta
+
+    city = next(i for i in win.photos.model.all_items if i.name == "city.png")
+    city.meta = Meta(keywords=["Brooklyn", "Trip"])
+    assert win.photo_search.placeholderText() == "Search…"
+    win.photo_search.setText("brooklyn")
+    assert _wait(lambda: [i.name for i in win.photos.model.items] == ["city.png"])
+    win.photo_search.setText("city trip")
+    assert _wait(lambda: [i.name for i in win.photos.model.items] == ["city.png"])
+    win.photo_search.setText("beach trip")
+    assert _wait(lambda: win.photos.model.items == [])
+    win.photo_search.setText("")
+    assert _wait(lambda: len(win.photos.model.items) == 3)
     assert win.photo_folder.path == str(pics)
     win.close()
 

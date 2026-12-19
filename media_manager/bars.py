@@ -426,7 +426,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         if len(paths) == 1 and _is_video(paths[0]) else [])
 
     search = QLineEdit()
-    search.setPlaceholderText("Search names…")
+    search.setPlaceholderText("Search…")  # names and keywords (the user's wording, 0.7.105)
     search.setClearButtonEnabled(True)
     search.setMaximumWidth(170)
     search.setMinimumWidth(120)
@@ -528,7 +528,8 @@ def _type_photo_folder(photos) -> None:  # type: ignore[no-untyped-def]
 
 
 def _add_photo_search(photos, search: QLineEdit) -> None:  # type: ignore[no-untyped-def]
-    """Search by name, on top of Photo Manager's own filters."""
+    """Search by name and keyword (0.7.105), on top of Photo Manager's own filters: every word is in the name or in
+    one of the keywords."""
     passes, active, apply = photos._passes_filter, photos._filter_active, photos.apply_filter
 
     def words() -> list[str]:
@@ -536,9 +537,10 @@ def _add_photo_search(photos, search: QLineEdit) -> None:  # type: ignore[no-unt
 
     def passes_with_search(item) -> bool:  # type: ignore[no-untyped-def]
         name = item.name.casefold()
+        keywords = [k.casefold() for k in (item.meta.keywords if item.meta else [])]
         view = getattr(photos, "view_passes", None)  # a label view (photo_views): only its label's photos
         plain = getattr(photos, "hide_labelled", None)  # the Project Life folder: no labelled photos (photo_views)
-        return (all(w in name for w in words()) and (view is None or view(item))
+        return (all(w in name or any(w in k for k in keywords) for w in words()) and (view is None or view(item))
                 and (plain is None or plain(item)) and (not active() or passes(item)))
 
     def apply_with_search() -> None:

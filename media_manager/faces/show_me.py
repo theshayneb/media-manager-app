@@ -242,14 +242,19 @@ class ShowMe(QWidget):
         lay.addLayout(foot)
 
     # -- the person and their photos --
-    def set_person(self, person: str) -> None:
+    def set_person(self, person: str, again: bool = False) -> None:
         if person == self.person:
             return
         self.person = person
         self.head.setText(f"Show me {person}")
-        self.hint.setText("Pick a photo they're in, then click their face. No outline on their face? Drag a box "
-                          f"around it.\nOnce you've shown one face, People looks for {person} everywhere. "
-                          "Every ✓ Yes teaches it more.")
+        if again:  # "Choose their face again…" (0.7.105)
+            self.hint.setText("The face you showed before is forgotten (your ✓ Yes and ✕ No answers are kept).\n"
+                              "Pick a photo they're in, then click their face. No outline on their face? Drag a box "
+                              "around it.")
+        else:
+            self.hint.setText("Pick a photo they're in, then click their face. No outline on their face? Drag a box "
+                              f"around it.\nOnce you've shown one face, People looks for {person} everywhere. "
+                              "Every ✓ Yes teaches it more.")
         self.this_is.setText(f"This is {person}")
         self.picker.name = person
         self.paths = self.people.store.photos_with(person)

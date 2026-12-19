@@ -89,6 +89,11 @@ class Store:
             self.db.execute("DELETE FROM shown WHERE person = ? AND path = ?", (person.lower(), path))
             self.db.execute("INSERT INTO shown VALUES (?, ?, ?, ?, ?, ?, ?)", (person.lower(), path, *box, embedding))
 
+    def forget_shown(self, person: str) -> None:
+        """"Choose their face again…" (0.7.105): the faces the user showed for them are forgotten (answers kept)."""
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM shown WHERE person = ?", (person.lower(),))
+
     def photos_with(self, person: str, limit: int = 60) -> list[str]:
         """Photos already tagged with the person, those with several faces first (the ones to point them out in)."""
         key = person.lower()

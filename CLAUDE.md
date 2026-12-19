@@ -124,6 +124,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `store.photos_with`, FacePicker (click a found face / drag a box), ShowMe.confirm → `engine.face_at` for a drawn box (detected
   again at DRAWN_SCORE, else the box itself) → `store.show` (table shown: person + embedding, survives rescans). suggestions
   learn from one-face keyword photos + yes answers + shown faces.
+  0.7.105 (approved mock-up): People list right-click "Choose their face again…" = PeopleWindow.choose_again →
+  store.forget_shown, `again` keeps Show me open (set_person(again=True) hint) until ShowMe.learned.
 - `qr_print.py` (a video's QR print: 1200 px = 2 × 2 in at DPI, Print size's BORDER, segno, error "q"), `onedrive.py` (the
   PC's Microsoft Graph: device-code sign-in, DPAPI-protected onedrive.dat in config_dir, `share_link` = anonymous view
   link), `qr_window.py` (SignInDialog, `make_qr`; Photos' right-click on one video via bars' extra_menu_items, and the
@@ -251,6 +253,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (path → 4 ints; else the old print_brighter / print_brighter_last), saved by `_save_soon`/close. Layouts tab's
   Album page box (LayoutsPanel.page_row/page_box, `set_page`): media.pl_page (`pl_page()`, PL_PAGE = default) or
   the shown December Daily view's "page"; day_plan.PAGE_SIZES + 9x12.
+  0.7.105 (user's request): bars' photo search = "Search…", each word in the name OR a keyword (meta.keywords).
   0.7.98 (approved mock-ups): Photos' Library = `photo_library.py` (KEY "photo-library" in the Folders list, moves
   like any folder; root = media.photo_library_folder else faces.scan.pictures_folder; shown by
   PhotoViews.show_library like a label view, its settings media.photo_library; listing = scan_media(subfolders) +

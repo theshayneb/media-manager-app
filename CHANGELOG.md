@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.105
+
+- Photos' search box ("Search…") finds keywords too: every word you type is in the photo's name or one of its keywords.
+- People: right-click a person › "Choose their face again…" forgets the face you showed for them and opens "Show me" again (your ✓ Yes / ✕ No answers are kept).
+
 ## 0.7.104
 
 - Bug 48: clicking a big Library (32,000 photos) froze Media Manager for about a minute (it could only be closed in Task Manager). Laying out the grid asked for every photo's thumbnail at once; now only the photos on screen are asked for.

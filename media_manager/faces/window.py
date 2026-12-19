@@ -232,6 +232,9 @@ class PeopleWindow(QWidget):
         ll.setContentsMargins(0, 0, 0, 0)
         self.list = QListWidget()
         self.list.currentRowChanged.connect(lambda _r: self._show())
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._list_menu)
+        self.again = ""  # the person whose face is being chosen again (0.7.105)
         ll.addWidget(self.list, 1)
         learn = QPushButton("＋ Learn someone else…")
         learn.setToolTip("Pick a keyword you use for them")
@@ -272,6 +275,7 @@ class PeopleWindow(QWidget):
         from .show_me import ShowMe
 
         self.show_me = ShowMe(people)  # someone not learned yet: "Show me <person>" (0.7.102)
+        self.show_me.learned.connect(self._chosen_again)
         self.pages = QStackedWidget()
         self.pages.addWidget(right)
         self.pages.addWidget(self.show_me)
@@ -311,8 +315,8 @@ class PeopleWindow(QWidget):
         extra = f"  ·  {self.people.online_only:,} photos are only in OneDrive (not on this PC), so they weren't " \
                 "looked at." if self.people.online_only else ""
         self.status.setText((self.people.status() or "Looked through your Pictures folder.") + extra)
-        if not self.cards and (self.pages.currentWidget() is not self.show_me or
-                               self.people.learned.get(self._person().lower())):
+        if not self.cards and not self.again and (self.pages.currentWidget() is not self.show_me or
+                                                   self.people.learned.get(self._person().lower())):
             self._show()
 
     def _show(self) -> None:
@@ -320,9 +324,11 @@ class PeopleWindow(QWidget):
         key = person.lower()
         suggestions = self.people.suggestions.get(key, [])[:PAGE]
         learned = self.people.learned.get(key, 0)
-        if person and key in self.people.learned and not learned:
+        if self.again and self.again != person:
+            self.again = ""  # (another person picked: choosing again given up)
+        if person and (self.again or (key in self.people.learned and not learned)):
             self.cards = []
-            self.show_me.set_person(person)
+            self.show_me.set_person(person, again=bool(self.again))
             self.pages.setCurrentWidget(self.show_me)
             return
         self.pages.setCurrentIndex(0)
@@ -385,6 +391,33 @@ class PeopleWindow(QWidget):
                 self.people.store.add_keyword(p, person)
         self.cards = []
         self.people.refresh()
+
+    def _list_menu(self, pos) -> None:  # type: ignore[no-untyped-def]
+        item = self.list.itemAt(pos)
+        if item is None:
+            return
+        from PySide6.QtWidgets import QMenu
+
+        person = item.data(Qt.ItemDataRole.UserRole)
+        menu = QMenu(self)
+        menu.addAction("Choose their face again…", lambda: self.choose_again(person))
+        menu.exec(self.list.viewport().mapToGlobal(pos))
+
+    def choose_again(self, person: str) -> None:
+        """The faces shown for them forgotten; "Show me" opens again (answers kept)."""
+        self.people.store.forget_shown(person)
+        self.again = person
+        self.show_me.person = ""  # (shown from the start)
+        for row in range(self.list.count()):
+            if self.list.item(row).data(Qt.ItemDataRole.UserRole) == person:
+                self.list.blockSignals(True)
+                self.list.setCurrentRow(row)
+                self.list.blockSignals(False)
+        self._show()
+        self.people.refresh()
+
+    def _chosen_again(self) -> None:
+        self.again = ""
 
     def _learn(self) -> None:
         known = [k for k in self.people.store.all_keywords()
