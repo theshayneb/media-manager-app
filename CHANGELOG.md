@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.84
+
+- Edit: the top row is Crop, Flip ↔, Flip ↕ (two buttons now, their icons show the direction), Rotate, Blur |
+  Print size | Text, Picture, Fill. The bottom row is Before | Reset, Cancel | Save and continue, Save and close,
+  every button with an icon; Save and close is blue and Enter presses it.
+- Every tool keeps its settings in the row under the top buttons; what saves, undoes or cancels sits bottom right
+  in place of the main buttons while the tool is open, with the how-to bottom left. Crop: Cancel | Save crop.
+  Text: Undo | Cancel | Add text (its settings on one row). Fill and Picture: Undo | Cancel | Done. Blur: Before |
+  Undo | Cancel | Done. Print size: sizes | White border | Date, then Cancel | Save print copy.
+- Undo on every tool that adds things one at a time (Text and Picture have the button now too).
+- Layouts and Photo Templates are one tab, "Layouts" (behind Details, tabs still at the bottom): the week or day
+  with small folder/print copies/look-again buttons; the spread with both pages drawn (prints in their pockets,
+  empty pockets dashed orange with their size), described the same way; Planned/Missing, the waiting prints and
+  the week's cards; the selected photos in one box; then one list of fold-downs: Pages, then each template size.
+  The album page's size is open, the others folded but marked "N empty pockets" when the spread has one; Pages
+  folds itself once the right page is chosen; clicking an empty pocket opens its size. Fill and "Only what fits"
+  stay at the bottom.
+
 ## 0.7.83
 
 **Bug 38:** the left-hand panel suddenly became very wide and couldn't be made narrower.

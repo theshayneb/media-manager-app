@@ -1,10 +1,10 @@
 """Bug 38: a long file name in Photo Templates' December Daily pockets held the panel wide, not resizable."""
-from datetime import date
+from types import SimpleNamespace
 
 from PySide6.QtWidgets import QApplication, QLabel
 
-from media_manager.day_plan import DayFill
-from media_manager.layouts_panel import TemplatesPanel, short
+from media_manager import day_plan
+from media_manager.layouts_panel import LayoutsPanel, LayoutsTab, TemplatesPanel, short
 from media_manager.settings import MediaSettings
 from media_manager.shell import scrolled
 
@@ -17,18 +17,23 @@ def test_short_keeps_the_ends():
     assert len(cut) <= 34 and cut.startswith("MV5BMTE2") and cut.endswith("4x4 Border") and "…" in cut
 
 
-def test_long_name_in_a_pocket_keeps_the_panel_narrow():
+def test_long_name_keeps_the_layouts_tab_narrow():
+    """Since 0.7.84 the day's pockets are drawn in the spread (a print's name on hover); the tab scrolls."""
     QApplication.instance() or QApplication([])
-    t = TemplatesPanel(MediaSettings.load())
-    t.resize(320, 800)
-    t.show()
+    media = MediaSettings.load()
+    pages, cards = LayoutsPanel(media, SimpleNamespace()), TemplatesPanel(media)
+    tab = LayoutsTab(pages, cards)
+    tab.resize(320, 800)
+    tab.show()
     QApplication.processEvents()
-    before = t.minimumSizeHint().width()
-    t.set_day(date(2026, 12, 15), DayFill([("left", "4x4", None), ("right", "4x4", LONG), ("right", "2x2", None)]))
+    before = tab.minimumSizeHint().width()
+    pages.right_pic.show_page(day_plan.by_name("6x4", day_plan.day_pages("6x4")[0].name), "6x4", paths=[LONG])
+    cards.chosen.setText(LONG.replace(" ", "_"))
+    pages.heading.setText(LONG.replace(" ", "_"))
     QApplication.processEvents()
-    assert t.minimumSizeHint().width() <= before + 20
-    assert "MV5BMTE2MzRhYTktMTFhNi00ZjU3LTg1NTItZmQ3ZTk1ODQ1YWUxXkEyXkFqcGc@._V1_FMjpg_UX1000_" in t.pockets.toolTip()
-    t.close()
+    assert tab.minimumSizeHint().width() <= max(before, 300)
+    assert pages.right_pic._path(0) == LONG
+    tab.close()
 
 
 def test_scrolled_panel_can_be_narrower_than_its_contents():

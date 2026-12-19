@@ -3,6 +3,7 @@ import time
 from PIL import Image
 from PySide6.QtWidgets import QApplication
 
+from media_manager.layouts_panel import BADGE, HEADING
 from photo_manager.core.metadata import Meta
 
 
@@ -154,13 +155,15 @@ def test_december_daily_shows_every_day(tmp_path):
     strip.jump(5)
     layouts_tab.refresh()
     assert "December 5" in layouts_tab.heading.text() and "6 × 4 pages" in layouts_tab.heading.text()
-    assert [layouts_tab.list.item(n).data(0x0100) for n in range(layouts_tab.list.count())] == [
+    assert layouts_tab.list.item(0).data(HEADING) == "Pages for a 6 × 4 album"  # (open: no right page yet)
+    assert [layouts_tab.list.item(n).data(0x0100) for n in range(1, layouts_tab.list.count())] == [
         "2 × 3x4", "1 × 6x4", "6 × 2x2", "4x4 + 2 × 2x2"]
     layouts_tab.choose("right", "2 × 3x4")
     assert (pl / "Layout plan.json").exists()
     strip.jump(6)
     layouts_tab.refresh()
-    assert "🔒\n2 × 3x4" in layouts_tab.left_text.text() and "December 5" in layouts_tab.left_text.text()
+    assert "Left: <b>2 × 3x4</b> 🔒" in layouts_tab.left_text.text() and "back" not in layouts_tab.left_text.text()
+    assert len(layouts_tab.left_pic.paths) == 2 and all(layouts_tab.left_pic.paths)  # both 3x4s drawn in their pockets
     fills = {d.day: f for d, f in strip.days}
     assert (fills[6].filled, fills[6].total, fills[6].state) == (3, 3, "full")  # 2 3x4 left, the 6x4 right
     assert "Planned: 2 3x4 · 1 6x4" in layouts_tab.spread_verdict.text()
@@ -171,7 +174,8 @@ def test_december_daily_shows_every_day(tmp_path):
     assert fills[6].missing() == "2 2x2 · 1 4x4" and fills[6].state == "started"
     assert "Missing: 2 2x2 · 1 4x4" in layouts_tab.spread_verdict.text()
 
-    # The Photo Templates tab: the day's pockets; only the sizes with an empty pocket.
+    # Photo Templates (one Layouts tab since 0.7.84): the day page's size open, the others folded; a size with an
+    # empty pocket says so; clicking an empty pocket opens its size.
     from media_manager import layouts as lay
 
     QApplication.processEvents()
@@ -179,12 +183,15 @@ def test_december_daily_shows_every_day(tmp_path):
     photos.apply_filter()
     win.templates.set_templates({"2x2": [lay.Template("2x2 - Joy", "x.psd", "2x2", [])],
                                  "3x4": [lay.Template("3x4 - Merry", "y.psd", "3x4", [])]})
-    assert win.templates.fill is not None and "December 6" in win.templates.pockets.text()
-    texts = [win.templates.list.item(n).text() for n in range(win.templates.list.count())]
+    layouts_tab.refresh()
+    cards = win.templates
+    heads = {cards.list.item(n).data(HEADING): cards.list.item(n).data(BADGE) for n in range(cards.list.count())
+             if cards.list.item(n).data(HEADING)}
+    assert heads == {"2x2": ("2 empty pockets", "#d8a050"), "3x4": None}
+    assert cards.list.count() == 2  # both folded (no 6x4 templates)
+    win.layouts_tab.open_size("2x2")
+    texts = [cards.list.item(n).text() for n in range(cards.list.count())]
     assert any(t.startswith("2x2 - Joy") for t in texts) and not any(t.startswith("3x4 - Merry") for t in texts)
-    assert "no empty pocket that size" in texts[-1]
-    win.templates.only_empty.setChecked(False)
-    assert any(win.templates.list.item(n).text().startswith("3x4 - Merry") for n in range(win.templates.list.count()))
 
     pic = strip.grab()  # draws without trouble (full, started and empty days)
     assert not pic.isNull()

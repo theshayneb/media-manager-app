@@ -349,6 +349,7 @@ class Week:
     names: tuple[str, ...] = ()
     title: str = ""
     paths: tuple[str, ...] = ()  # the counted pictures, in date order (the Layouts panel's thumbnails)
+    shapes: tuple[str, ...] = ()  # each one's shape ("tall"/"wide"/"square"), as paths
 
 
 def is_inside(folder: str, parent: str) -> bool:
@@ -375,12 +376,15 @@ def group_prints(paths: list[str], title: str) -> Week:
 
     paths = [p for p in paths if not is_sheet(p)]  # (a saved Print sheet isn't a print copy)
     week = Week(None, title=title)
+    shapes = []
     for path in paths:
         shape = shape_of(path)
         if shape:
             setattr(week, shape, getattr(week, shape) + 1)
+        shapes.append(shape or "")
     week.names = tuple(sorted(os.path.basename(p) for p in paths))
     week.paths = tuple(paths)  # (the grid's order)
+    week.shapes = tuple(shapes)
     return week
 
 
@@ -412,9 +416,10 @@ def week_prints(folder: str, start: date, last: date | None = None,
             continue
         setattr(week, shape, getattr(week, shape) + 1)
         names.append(entry.name)
-        found.append((taken, entry.name.lower(), str(entry)))
+        found.append((taken, entry.name.lower(), str(entry), shape))
     week.names = tuple(sorted(names))
-    week.paths = tuple(p for _t, _n, p in sorted(found))
+    week.paths = tuple(p for _t, _n, p, _s in sorted(found))
+    week.shapes = tuple(s for _t, _n, _p, s in sorted(found))
     return week
 
 
@@ -437,6 +442,20 @@ def planned_missing(pages: list[Layout], week: Week) -> tuple[str, str]:
     have = {shape: getattr(week, shape) for shape in SHAPES}
     missing = {shape: need[shape] - have[shape] for shape in SHAPES if need[shape] > have[shape]}
     return describe(have), (describe(missing) if missing else "")
+
+
+def assign(pages: list[Layout | None], week: Week) -> list[list[str | None]]:
+    """The week's prints put into the spread's pockets by shape, in date order (how the Layouts tab draws the
+    spread: a pocket with a print, or empty). One list per page, a path or None per pocket."""
+    left = list(zip(week.paths, week.shapes or ("",) * len(week.paths), strict=False))
+    out: list[list[str | None]] = []
+    for page in pages:
+        row: list[str | None] = []
+        for pocket in page.pockets if page else []:
+            found = next((i for i, (_p, s) in enumerate(left) if s == pocket.shape), None)
+            row.append(left.pop(found)[0] if found is not None else None)
+        out.append(row)
+    return out
 
 
 def fit(layout: Layout | list[Layout], week: Week) -> tuple[bool, str]:

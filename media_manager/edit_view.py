@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -36,6 +35,45 @@ from . import icons, print_size
 from .photo_edit import SATURATION, SAVED_AS_JPG, Adjustments, Turn, apply, auto, white_balance_at
 from .scrub import make_scrubbable
 from .zoom import Zoom, notches
+
+# The button that ends a step, blue (the user's approved mock-up, 0.7.84): Save and close, Save crop, Done…
+PRIMARY = ("QPushButton { background: #3b6fc4; color: white; font-weight: bold; border: 1px solid #3b6fc4;"
+           " border-radius: 4px; padding: 4px 10px; }"
+           " QPushButton:disabled { background: palette(button); color: palette(mid); border-color: palette(mid); }")
+
+
+def primary(button: QPushButton, icon: str) -> QPushButton:
+    button.setStyleSheet(PRIMARY)
+    icons.put(button, icon, tint="#ffffff")
+    return button
+
+
+def separator() -> QFrame:
+    """The thin upright line between groups of buttons."""
+    line = QFrame()
+    line.setFrameShape(QFrame.Shape.VLine)
+    line.setFrameShadow(QFrame.Shadow.Plain)
+    line.setStyleSheet("color: palette(mid);")
+    line.setFixedHeight(22)
+    return line
+
+
+def button_row(items: list) -> QWidget:
+    """A row of buttons (None = a separator line), kept to the right."""
+    row = QWidget()
+    h = QHBoxLayout(row)
+    h.setContentsMargins(0, 0, 0, 0)
+    for item in items:
+        if item is None:
+            h.addSpacing(4)
+            h.addWidget(separator())
+            h.addSpacing(4)
+        else:
+            if isinstance(item, QPushButton):
+                item.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keys stay with the photo
+                item.setAutoDefault(False)
+            h.addWidget(item)
+    return row
 
 ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 PREVIEW_PIXELS = 2400  # sharp enough for a maximized window
@@ -327,31 +365,37 @@ class EditView(QWidget):
         self.info = QLabel("")
         self.info.setStyleSheet("color: palette(placeholder-text);")
         foot.addWidget(self.info, 1)
-        self.before_btn = QPushButton("Hold for Before")
+        self.before_btn = QPushButton("Before")
         icons.put(self.before_btn, "compare")
         self.before_btn.setToolTip("Hold to see the whole original (or hold the space bar)")
         self.before_btn.setAutoDefault(False)
         self.before_btn.pressed.connect(lambda: self._show_before(True))
         self.before_btn.released.connect(lambda: self._show_before(False))
         reset = QPushButton("Reset")
-        reset.setAutoDefault(False)
+        reset.setToolTip("Every change taken back")
+        icons.put(reset, "undo")
         reset.clicked.connect(self.reset)
         cancel = QPushButton("Cancel")
-        cancel.setAutoDefault(False)
+        icons.put(cancel, "cancel")
         cancel.setToolTip("Leave without saving (Shift+E asks first if you changed anything)")
         cancel.clicked.connect(self.reject)
         # The user's request: save, then Print size without opening the photo again.
-        self.keep_btn = QPushButton("Save, keep editing")
+        self.keep_btn = QPushButton("Save and continue")
+        icons.put(self.keep_btn, "save_on")
         self.keep_btn.setToolTip("Save the edit and stay here, e.g. to make a print copy next (Ctrl+S)")
         self.keep_btn.setEnabled(False)
         self.keep_btn.clicked.connect(self.save_keep)
-        self.save_btn = QPushButton("Save")
-        self.save_btn.setToolTip("Save the edit and close")
+        self.save_btn = primary(QPushButton("Save and close"), "save_close")
+        self.save_btn.setToolTip("Save the edit and close (Enter)")
         self.save_btn.setEnabled(False)
         self.save_btn.clicked.connect(self.accept)
-        for b in (self.before_btn, reset, cancel, self.keep_btn, self.save_btn):
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keys (space, ←/→) stay with the photo
-            foot.addWidget(b)
+        # The bottom row (the user's approved mock-up): the edit's own buttons, or, while a tool is open, the
+        # tool's (Undo · Cancel · Save/Done), with its how-to on the left in the edit's note's place.
+        self.foot = foot
+        self.foot_pages: dict[str, tuple[QWidget, QLabel | None, QWidget | None]] = {}
+        main = button_row([self.before_btn, None, reset, cancel, None, self.keep_btn, self.save_btn])
+        foot.addWidget(main)
+        self.foot_pages["main"] = (main, self.info, None)
 
         # Crop, as it was in the big preview: a Crop (C) button over the photo, and its bar while cropping.
         top = QHBoxLayout()
@@ -360,46 +404,37 @@ class EditView(QWidget):
         self.crop_btn = QPushButton("Crop")
         self.crop_btn.setToolTip("Crop (C)")
         icons.put(self.crop_btn, "crop")
-        self.crop_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.crop_btn.clicked.connect(self.start_crop)
-        top.addWidget(self.crop_btn)
-        # Flip and rotate, right of Crop: part of the edit (shown now, saved with Save).
+        # Flip and rotate: part of the edit (shown now, saved with Save). Two flips, each showing its way.
         self.turn = Turn()
-        self.flip_btn = QPushButton("Flip ▾")
-        icons.put(self.flip_btn, "flip")
-        self.flip_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        flip_menu = QMenu(self.flip_btn)
-        flip_menu.addAction("Flip horizontal (H)", lambda: self.flip(False))
-        flip_menu.addAction("Flip vertical (V)", lambda: self.flip(True))
-        self.flip_btn.setMenu(flip_menu)
-        self.flip_btn.setStyleSheet("QPushButton::menu-indicator { width: 0; }")
-        top.addWidget(self.flip_btn)
+        self.flip_h_btn = QPushButton("Flip ↔")
+        self.flip_h_btn.setToolTip("Flip left to right: a mirror image (H)")
+        icons.put(self.flip_h_btn, "flip_h")
+        self.flip_h_btn.clicked.connect(lambda: self.flip(False))
+        self.flip_v_btn = QPushButton("Flip ↕")
+        self.flip_v_btn.setToolTip("Flip top to bottom: upside down (V)")
+        icons.put(self.flip_v_btn, "flip_v")
+        self.flip_v_btn.clicked.connect(lambda: self.flip(True))
         self.rotate_btn = QPushButton("Rotate")
         self.rotate_btn.setToolTip("Turn the photo 90° clockwise (R)")
         icons.put(self.rotate_btn, "rotate")
-        self.rotate_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.rotate_btn.clicked.connect(self.rotate)
-        top.addWidget(self.rotate_btn)
         # Print size: a scrapbook print copy (the user's Affinity presets + border macros).
         self.print_btn = QPushButton("Print size")
         self.print_btn.setToolTip("Save a print copy at an exact size (600 DPI), with or without a white border (P)")
         icons.put(self.print_btn, "print")
-        self.print_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.print_btn.clicked.connect(self.start_print)
-        top.addWidget(self.print_btn)
-        # Text and Fill (the user's approved mock-ups): left of Crop, their bars under this row
+        from .blur_tool import BlurTool
         from .card_tools import CardTools
 
         self.card = CardTools(self)
-        top.insertWidget(top.indexOf(self.crop_btn), self.card.picture_btn)
-        top.insertWidget(top.indexOf(self.card.picture_btn), self.card.fill_btn)
-        top.insertWidget(top.indexOf(self.card.fill_btn), self.card.text_btn)
-        # Blur background (the user's approved mock-up): right of Picture, its bar under this row too
-        from .blur_tool import BlurTool
-
         self.blur = BlurTool(self)
         self.view.blur = self.blur
-        top.insertWidget(top.indexOf(self.crop_btn), self.blur.button)
+        # The top row (the user's approved mock-up, 0.7.84): Crop, Flip ↔, Flip ↕, Rotate, Blur | Print size |
+        # Text, Picture, Fill.
+        top.addWidget(button_row([self.crop_btn, self.flip_h_btn, self.flip_v_btn, self.rotate_btn, self.blur.button,
+                                  None, self.print_btn, None,
+                                  self.card.text_btn, self.card.picture_btn, self.card.fill_btn]))
         open_tool = self.card.open_tool
 
         def open_card_tool(name: str) -> None:  # (one tool at a time)
@@ -422,14 +457,15 @@ class EditView(QWidget):
                                      if self.crop_settings is not None else None)
         bar.addWidget(self.as_copy)
         bar.addStretch(1)
-        bar.addWidget(QLabel("Drag to draw · drag edges/corners to adjust"))
-        apply_btn = QPushButton("Save crop (Enter)")
+        apply_btn = primary(QPushButton("Save crop"), "crop")
+        apply_btn.setToolTip("Save the crop (Enter)")
         apply_btn.clicked.connect(self.apply_crop)
         cancel_crop = QPushButton("Cancel")
+        icons.put(cancel_crop, "cancel")
+        cancel_crop.setToolTip("Leave the photo as it was (Esc)")
         cancel_crop.clicked.connect(self.cancel_crop)
-        for b in (apply_btn, cancel_crop):
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            bar.addWidget(b)
+        self.tool_foot("crop", self.crop_bar, "Drag to draw · drag edges/corners to adjust",
+                       [cancel_crop, None, apply_btn])
         self.crop_bar.setVisible(False)
         self.print_bar = QWidget()
         pbar = QHBoxLayout(self.print_bar)
@@ -456,17 +492,21 @@ class EditView(QWidget):
         self.print_week.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.print_week.setToolTip("The week of the scrapbook this print is for: the print copy gets a date taken "
                                    "in that week (cards without a date too)")
-        for w in (*self.size_buttons.values(), self.print_border, QLabel("  Week:"), self.print_week):
+        # sizes | White border | Date (the user's approved mock-up; "Date": it can be a day now, not only a week)
+        for w in (*self.size_buttons.values(), separator(), self.print_border, separator(), QLabel("Date:"),
+                  self.print_week):
             pbar.addWidget(w)  # (no pixel/DPI/inches text shown: the user's request)
         self.fill_weeks = None  # edit_mode: fills print_week for this photo
         pbar.addStretch(1)
-        save_print = QPushButton("Save print copy (Enter)")
+        save_print = primary(QPushButton("Save print copy"), "print")
+        save_print.setToolTip("Save the print copy (Enter)")
         save_print.clicked.connect(self.apply_print)
         cancel_print = QPushButton("Cancel")
+        icons.put(cancel_print, "cancel")
+        cancel_print.setToolTip("No print copy (Esc)")
         cancel_print.clicked.connect(self.cancel_crop)
-        for b in (save_print, cancel_print):
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            pbar.addWidget(b)
+        self.tool_foot("print", self.print_bar, "Drag the frame to choose what's printed",
+                       [cancel_print, None, save_print])
         self.print_bar.setVisible(False)
         self.print_size.buttonToggled.connect(lambda _b, on: self._print_shape() if on else None)
         self.print_border.toggled.connect(lambda _on: self._print_shape())
@@ -499,6 +539,43 @@ class EditView(QWidget):
         self._timer.setInterval(25)
         self._timer.timeout.connect(self._render)
         self._shown: Image.Image | None = None
+
+    # ---------------------------------------------------------------- the bottom row
+    def tool_foot(self, name: str, bar: QWidget, hint: str | QLabel, items: list) -> QLabel:
+        """A tool's end buttons (Undo · Cancel · Save/Done; None = a separator) and its how-to: shown in the bottom
+        row instead of the edit's own while its bar is (the user's approved mock-up, 0.7.84)."""
+        label = hint if isinstance(hint, QLabel) else QLabel(hint)
+        label.setStyleSheet("color: palette(placeholder-text);")
+        label.setVisible(False)
+        row = button_row(items)
+        row.setVisible(False)
+        self.foot.insertWidget(self.foot.indexOf(self.info) + 1, label, 1)
+        self.foot.addWidget(row)
+        self.foot_pages[name] = (row, label, bar)
+        bar.installEventFilter(self)
+        return label
+
+    def foot_shown(self) -> str:
+        """Which buttons the bottom row shows: "main" or the open tool's name."""
+        return next((name for name, (row, _l, _b) in self.foot_pages.items() if not row.isHidden()), "main")
+
+    def _sync_foot(self) -> None:
+        open_ = next((name for name, (_r, _l, bar) in self.foot_pages.items()
+                      if bar is not None and not bar.isHidden()), "main")
+        for shown in (False, True):  # hidden first: both at once would widen the window for a moment
+            for name, (row, label, _bar) in self.foot_pages.items():
+                if (name == open_) == shown:
+                    row.setVisible(shown)
+                    if label is not None:
+                        label.setVisible(shown)
+
+    def eventFilter(self, watched, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
+        from PySide6.QtCore import QEvent
+
+        if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent) and \
+                any(bar is watched for _r, _l, bar in self.foot_pages.values()):
+            self._sync_foot()
+        return super().eventFilter(watched, event)
 
     def adjustments(self) -> Adjustments:
         """What's applied (shown and saved): an unticked slider counts as 0."""
@@ -913,6 +990,10 @@ class EditView(QWidget):
                 step = 10 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
                 dx, dy = ARROWS[key]
                 self.cropper.nudge(dx * step, dy * step)
+            return
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.modifiers() and not self.card.tool:
+            if self.save_btn.isEnabled():  # the blue button (the user's approved mock-up)
+                self.save_btn.click()
             return
         if key == Qt.Key.Key_P and not event.modifiers():
             self.start_print()

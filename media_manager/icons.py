@@ -63,11 +63,20 @@ PATHS: dict[str, list[str]] = {
     "up": ["M12 19V5M6 11l6-6 6 6"],
     "repair": ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3"
                "l6.9-6.9a6 6 0 0 1 7.9-7.9z"],
+    # Edit's rows (the user's approved mock-up, 0.7.84): the flips show which way (solid = where it is now)
+    "flip_h": ["M12 3v18", "M9 7l-6 5 6 5z", "M15 7l6 5-6 5z"],
+    "flip_v": ["M3 12h18", "M7 9l5-6 5 6z", "M7 15l5 6 5-6z"],
+    "text": ["M5 6V4h14v2", "M12 4v16", "M9 20h6"],
+    "undo": ["M4 4v6h6", "M4.5 10A8 8 0 1 1 6 17"],
+    "cancel": ["M6 6l12 12M18 6L6 18"],
+    "save_on": ["M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M12 13l3 3-3 3", "M8 16h7"],
+    "save_close": ["M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M8.5 15l2.5 2.5 4.5-5"],
     "small": ["M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13 13h3v3h-3z"],
     "large": ["M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
 }
 
 FILLED = {"star_on"}  # (this folder is in the Folders list)
+FILLED_PARTS = {"flip_h": {1}, "flip_v": {1}}  # only these paths of the icon filled
 
 # Right-click menu items that get an icon, by their name (without "…", a leading emoji or a "(shortcut)").
 MENU_ICONS = {
@@ -90,11 +99,15 @@ def colour() -> str:
     return QGuiApplication.palette().color(QPalette.ColorRole.WindowText).name()
 
 
-def icon(name: str, size: int = 16) -> QIcon:
-    """The line icon called name, in the theme's text colour (sharp at 100–200 % scaling)."""
+def icon(name: str, size: int = 16, tint: str | None = None) -> QIcon:
+    """The line icon called name, in the theme's text colour or tint (sharp at 100–200 % scaling)."""
+    c = tint or colour()
+    filled = FILLED_PARTS.get(name, set())
+    paths = "".join(f'<path d="{d}"' + (f' fill="{c}"' if i in filled else "") + "/>"
+                    for i, d in enumerate(PATHS[name]))
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{f}" stroke="{c}" '
            'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{p}</svg>').format(
-        c=colour(), f=colour() if name in FILLED else "none", p="".join(f'<path d="{d}"/>' for d in PATHS[name]))
+        c=c, f=c if name in FILLED else "none", p=paths)
     renderer = QSvgRenderer(QByteArray(svg.encode()))
     out = QIcon()
     for scale in (1, 2):
@@ -109,34 +122,35 @@ def icon(name: str, size: int = 16) -> QIcon:
     return out
 
 
-_GIVEN: list[tuple[weakref.ref, str, int]] = []
+_GIVEN: list[tuple[weakref.ref, str, int, str | None]] = []
 
 
-def put(item, name: str, size: int = 16) -> None:  # type: ignore[no-untyped-def]
-    """Give an action, button or label its icon; it's drawn again when the theme changes."""
-    _set(item, name, size)
+def put(item, name: str, size: int = 16, tint: str | None = None) -> None:  # type: ignore[no-untyped-def]
+    """Give an action, button or label its icon (tint: a fixed colour, e.g. white on a blue button); it's drawn
+    again when the theme changes."""
+    _set(item, name, size, tint)
     _GIVEN[:] = [g for g in _GIVEN if g[0]() is not item]
-    _GIVEN.append((weakref.ref(item), name, size))
+    _GIVEN.append((weakref.ref(item), name, size, tint))
 
 
-def _set(item, name: str, size: int) -> None:  # type: ignore[no-untyped-def]
+def _set(item, name: str, size: int, tint: str | None = None) -> None:  # type: ignore[no-untyped-def]
     if isinstance(item, QLabel):
-        item.setPixmap(icon(name, size).pixmap(size, size))
+        item.setPixmap(icon(name, size, tint).pixmap(size, size))
     else:
-        item.setIcon(icon(name, size))
+        item.setIcon(icon(name, size, tint))
 
 
 def redraw() -> None:
     alive = []
-    for ref, name, size in _GIVEN:
+    for ref, name, size, tint in _GIVEN:
         item = ref()
         if item is None:
             continue
         try:
-            _set(item, name, size)
+            _set(item, name, size, tint)
         except RuntimeError:  # its Qt object is gone
             continue
-        alive.append((ref, name, size))
+        alive.append((ref, name, size, tint))
     _GIVEN[:] = alive
 
 

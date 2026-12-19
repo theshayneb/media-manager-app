@@ -453,8 +453,9 @@ class CardTools:
         self.centred = (False, False)  # the box being moved is in the card's middle (green lines)
         self._grab: tuple[str, QPointF, tuple] | None = None  # Picture: the handle ("" = move), start, its box
 
-        self.text_btn = QPushButton("T  Text")
+        self.text_btn = QPushButton("Text")
         self.text_btn.setToolTip("Type onto the card (T)")
+        icons.put(self.text_btn, "text")
         self.fill_btn = QPushButton("Fill")
         self.fill_btn.setToolTip("Fill or recolour part of the card (F)")
         icons.put(self.fill_btn, "fill")
@@ -472,7 +473,12 @@ class CardTools:
         tv = QVBoxLayout(self.text_bar)
         tv.setContentsMargins(0, 0, 0, 0)
         tv.setSpacing(4)
-        r1, r2 = QHBoxLayout(), QHBoxLayout()
+        # One row of settings (the user's approved mock-up, 0.7.84), its second half wrapping below when narrow.
+        from photo_manager.ui.flowlayout import FlowLayout
+
+        first, second = QWidget(), QWidget()
+        r1 = QHBoxLayout(first)
+        r1.setContentsMargins(0, 0, 0, 0)
         r1.addWidget(QLabel("Font"))
         self.font = QFontComboBox()
         self.font.setMinimumWidth(170)
@@ -499,8 +505,9 @@ class CardTools:
         r1.addSpacing(10)
         self.text_colour = ColourRow(self, "text")
         r1.addWidget(self.text_colour)
-        r1.addStretch(1)
-        r2.addWidget(QLabel("Align"))
+        r1 = QHBoxLayout(second)
+        r1.setContentsMargins(0, 0, 0, 0)
+        r1.addWidget(QLabel("Align"))
         self.aligns = QButtonGroup(self.text_bar)
         self.align_btns: dict[str, QToolButton] = {}
         for name, title in zip(card_edit.ALIGNS, ("Left", "Centre", "Right", "Justify"), strict=True):
@@ -511,29 +518,34 @@ class CardTools:
             b.setStyleSheet(CHECKED)
             self.aligns.addButton(b)
             self.align_btns[name] = b
-            r2.addWidget(b)
-        r2.addSpacing(10)
-        r2.addWidget(QLabel("Line spacing"))
+            r1.addWidget(b)
+        r1.addSpacing(10)
+        r1.addWidget(QLabel("Line spacing"))
         self.spacing = QComboBox()
         self.spacing.setEditable(True)
         self.spacing.addItems(SPACINGS)
         self.spacing.setFixedWidth(70)
-        r2.addWidget(self.spacing)
-        r2.addStretch(1)
-        self.text_hint = QLabel("Drag a box on the card · click text to change it · select words for B / I · "
-                                "Ctrl+C / Ctrl+V copies the whole box")
-        self.text_hint.setStyleSheet("color: #9aa0a8;")
-        r2.addWidget(self.text_hint)
-        self.add_btn = QPushButton("Add text (Ctrl+Enter)")
+        r1.addWidget(self.spacing)
+        from .edit_view import primary
+
+        self.add_btn = primary(QPushButton("Add text"), "text")
+        self.add_btn.setToolTip("Put the text on the card (Ctrl+Enter)")
         self.add_btn.clicked.connect(self.add_text)
         cancel = QPushButton("Cancel")
+        icons.put(cancel, "cancel")
         cancel.setToolTip("Throw away the text being typed")
         cancel.clicked.connect(self.cancel_text)
-        for b in (self.add_btn, cancel):
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            r2.addWidget(b)
-        tv.addLayout(r1)
-        tv.addLayout(r2)
+        undo_text = QPushButton("Undo")
+        icons.put(undo_text, "undo")
+        undo_text.setToolTip("Take back the last thing put on the card (Ctrl+Z)")
+        undo_text.clicked.connect(self.undo)
+        flow = FlowLayout(spacing=14)
+        flow.addWidget(first)
+        flow.addWidget(second)
+        tv.addLayout(flow)
+        self.text_hint = view.tool_foot(
+            "text", self.text_bar, "Drag a box on the card · click text to change it · select words for B / I · "
+            "Ctrl+C / Ctrl+V copies the whole box", [undo_text, None, cancel, None, self.add_btn])
         self.text_bar.setVisible(False)
 
         # -- Fill's bar
@@ -541,7 +553,7 @@ class CardTools:
         fv = QVBoxLayout(self.fill_bar)
         fv.setContentsMargins(0, 0, 0, 0)
         fv.setSpacing(4)
-        f1, f2 = QHBoxLayout(), QHBoxLayout()
+        f1 = QHBoxLayout()
         self.modes = QButtonGroup(self.fill_bar)
         self.mode_btns: dict[str, QToolButton] = {}
         for name, title, tip in (("flat", "Flat fill", "The area becomes the colour, flat"),
@@ -577,22 +589,20 @@ class CardTools:
         self.everywhere.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         f1.addWidget(self.everywhere)
         f1.addStretch(1)
-        hint = QLabel("Click the card to fill · Ctrl+Z undoes the last fill")
-        hint.setStyleSheet("color: #9aa0a8;")
-        f2.addWidget(hint)
-        f2.addStretch(1)
-        self.undo_btn = QPushButton("Undo (Ctrl+Z)")
+        self.undo_btn = QPushButton("Undo")
+        icons.put(self.undo_btn, "undo")
+        self.undo_btn.setToolTip("Take back the last fill (Ctrl+Z)")
         self.undo_btn.clicked.connect(self.undo)
-        done = QPushButton("Done (Enter)")
+        done = primary(QPushButton("Done"), "keep")
+        done.setToolTip("Keep the fills (Enter)")
         done.clicked.connect(self.close_tool)
         cancel_fill = QPushButton("Cancel")
-        cancel_fill.setToolTip("Take back what was done since Fill was opened")
+        icons.put(cancel_fill, "cancel")
+        cancel_fill.setToolTip("Take back what was done since Fill was opened (Esc)")
         cancel_fill.clicked.connect(self.cancel_tool)
-        for b in (self.undo_btn, done, cancel_fill):
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            f2.addWidget(b)
         fv.addLayout(f1)
-        fv.addLayout(f2)
+        view.tool_foot("fill", self.fill_bar, "Click the card to fill · Ctrl+Z undoes the last fill",
+                       [self.undo_btn, None, cancel_fill, None, done])
         self.fill_bar.setVisible(False)
 
         # -- Picture's bar
@@ -602,25 +612,29 @@ class CardTools:
         add = QPushButton("Add picture…")
         add.setToolTip("Choose a picture to put on the card (or drag one here from Explorer)")
         add.clicked.connect(self.choose_picture)
-        self.remove_btn = QPushButton("Remove (Delete)")
+        self.remove_btn = QPushButton("Remove")
         self.remove_btn.setToolTip("Take the chosen picture off the card")
         self.remove_btn.clicked.connect(self.remove_picture)
-        hint = QLabel("Drag a picture to move it · drag a corner to resize it · drag pictures here from Explorer")
-        hint.setStyleSheet("color: #9aa0a8;")
-        done_pic = QPushButton("Done (Enter)")
+        icons.put(add, "image")
+        icons.put(self.remove_btn, "delete")
+        done_pic = primary(QPushButton("Done"), "keep")
+        done_pic.setToolTip("Keep the pictures (Enter)")
         done_pic.clicked.connect(self.close_tool)
         cancel_pic = QPushButton("Cancel")
-        cancel_pic.setToolTip("Take back what was done since Picture was opened")
+        icons.put(cancel_pic, "cancel")
+        cancel_pic.setToolTip("Take back what was done since Picture was opened (Esc)")
         cancel_pic.clicked.connect(self.cancel_tool)
+        undo_pic = QPushButton("Undo")
+        icons.put(undo_pic, "undo")
+        undo_pic.setToolTip("Take back the last thing put on the card (Ctrl+Z)")
+        undo_pic.clicked.connect(self.undo)
         pv.addWidget(add)
         pv.addWidget(self.remove_btn)
-        pv.addSpacing(10)
-        pv.addWidget(hint)
         pv.addStretch(1)
-        for b in (add, self.remove_btn, done_pic, cancel_pic):
+        for b in (add, self.remove_btn):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        pv.addWidget(done_pic)
-        pv.addWidget(cancel_pic)
+        view.tool_foot("picture", self.picture_bar, "Drag a picture to move it · drag a corner to resize it · "
+                       "drag pictures here from Explorer", [undo_pic, None, cancel_pic, None, done_pic])
         self.picture_bar.setVisible(False)
 
         self.photo = PhotoPanel()

@@ -12,11 +12,11 @@ from __future__ import annotations
 import html
 import os
 import time
-from datetime import date, timedelta
-from pathlib import Path
+from collections import Counter
+from datetime import date
 
-from PySide6.QtCore import QRect, QRectF, QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -28,6 +28,10 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -94,6 +98,245 @@ def small_pictures(paths) -> list[tuple[str, QImage]]:  # type: ignore[no-untype
         if im is not None:
             out.append((path, pil_to_qimage(im)))
     return out
+
+
+PL_PAGE = "6x8"  # Project Life's album page (the user's): the template size opened in the Layouts tab
+HEADING = Qt.ItemDataRole.UserRole + 1  # a list row that's a fold-down heading: its name
+BADGE = Qt.ItemDataRole.UserRole + 2    # (text, colour) on the heading's right
+OPEN = Qt.ItemDataRole.UserRole + 3     # the heading is open
+COUNT = Qt.ItemDataRole.UserRole + 4    # how many are under it
+DIM = "#9aa0a8"
+
+
+def same_size(a: str, b: str) -> bool:
+    """ "3x4" and "4x3" are the same print size (turned)."""
+    def dims(size: str) -> tuple[str, ...]:
+        return tuple(sorted(size.lower().replace("×", "x").split("x")))
+    return bool(a and b) and dims(a) == dims(b)
+
+
+def pocket_size(pocket: layouts.Pocket, page: str) -> str:
+    """A pocket's print size ("3x4"): December Daily's are named; a layout picture's from its share of the page,
+    when that's whole inches."""
+    if pocket.size:
+        return pocket.size
+    pw, ph = day_plan.inches(page)
+    w, h = pocket.w * pw, pocket.h * ph
+    if round(w) and round(h) and abs(w - round(w)) <= 0.3 and abs(h - round(h)) <= 0.3:
+        return f"{round(w)}x{round(h)}"
+    return ""
+
+
+def page_summary(layout: layouts.Layout | None, page: str) -> str:
+    """ "4 × 3x4, 2 × 4x6": a page's pockets by size (else by shape)."""
+    if layout is None:
+        return ""
+    sizes = Counter(pocket_size(p, page) for p in layout.pockets)
+    if "" in sizes:
+        return layout.summary()
+    return ", ".join(f"{n} × {size}" for size, n in sizes.items())
+
+
+class PageView(QWidget):
+    """A page of the spread drawn with its pockets (the user's approved mock-up, 0.7.84): a print in a pocket shows
+    its picture; an empty pocket is dashed orange with its size. Clicking an empty pocket = that size's templates."""
+
+    empty_clicked = Signal(str)  # the empty pocket's size
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.layout_: layouts.Layout | None = None
+        self.page = PL_PAGE
+        self.mirrored = False
+        self.paths: list[str | None] = []  # per pocket: the print in it, or None
+        self.pictures: dict[str, QPixmap] = {}
+        self.setMouseTracking(True)
+        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def show_page(self, layout: layouts.Layout | None, page: str, mirrored: bool = False,
+                  paths: list[str | None] | None = None) -> None:
+        self.layout_, self.page, self.mirrored = layout, page, mirrored
+        self.paths = list(paths or [])
+        self.updateGeometry()
+        self.update()
+
+    def set_pictures(self, pictures: dict[str, QPixmap]) -> None:
+        self.pictures = pictures
+        self.update()
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        pw, ph = day_plan.inches(self.page)
+        return max(30, round(width * ph / pw))
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(150, self.heightForWidth(150))
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(60, self.heightForWidth(60))
+
+    def _rects(self) -> list[QRectF]:
+        w, h = self.width(), self.height()
+        out = []
+        for pocket in self.layout_.pockets if self.layout_ else []:
+            x = (1 - pocket.x - pocket.w) if self.mirrored else pocket.x
+            out.append(QRectF(3 + x * (w - 6) + 1.5, 3 + pocket.y * (h - 6) + 1.5,
+                              pocket.w * (w - 6) - 3, pocket.h * (h - 6) - 3))
+        return out
+
+    def _path(self, i: int) -> str | None:
+        return self.paths[i] if i < len(self.paths) else None
+
+    def paintEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(self.rect(), QColor("#e9e6df"))
+        if self.layout_ is None:
+            p.setPen(QColor("#8a877f"))
+            p.drawText(QRectF(self.rect()), Qt.AlignmentFlag.AlignCenter, "?")
+            return
+        font = p.font()
+        font.setBold(True)
+        font.setPointSizeF(max(7.0, font.pointSizeF() * 0.85))
+        p.setFont(font)
+        for i, (rect, pocket) in enumerate(zip(self._rects(), self.layout_.pockets, strict=True)):
+            path = self._path(i)
+            if path:
+                pixmap = self.pictures.get(path)
+                if pixmap is not None and not pixmap.isNull():  # (cover: cut to the pocket's shape)
+                    ratio = pixmap.devicePixelRatio()
+                    pw, ph = pixmap.width() / ratio, pixmap.height() / ratio
+                    scale = max(rect.width() / pw, rect.height() / ph)
+                    sw, sh = rect.width() / scale * ratio, rect.height() / scale * ratio
+                    source = QRectF((pixmap.width() - sw) / 2, (pixmap.height() - sh) / 2, sw, sh)
+                    p.drawPixmap(rect, pixmap, source)
+                else:
+                    p.fillRect(rect, QColor("#8fa274"))
+            else:
+                p.fillRect(rect, QColor("#f3e3c7"))
+                pen = QPen(QColor(SHORT_COLOUR), 1.6, Qt.PenStyle.DashLine)
+                p.setPen(pen)
+                p.drawRect(rect.adjusted(1, 1, -1, -1))
+                p.setPen(QColor("#b07020"))
+                p.drawText(rect, Qt.AlignmentFlag.AlignCenter, pocket_size(pocket, self.page) or pocket.shape)
+
+    def _at(self, pos) -> int:  # type: ignore[no-untyped-def]
+        for i, rect in enumerate(self._rects()):
+            if rect.contains(pos):
+                return i
+        return -1
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        i = self._at(event.position())
+        empty = i >= 0 and not self._path(i)
+        path = self._path(i) if i >= 0 else None
+        self.setCursor(Qt.CursorShape.PointingHandCursor if empty else Qt.CursorShape.ArrowCursor)
+        self.setToolTip(os.path.basename(path) if path else
+                        "Empty: click to see the templates this size" if empty else "")
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        i = self._at(event.position())
+        if i >= 0 and not self._path(i) and self.layout_ is not None:
+            self.empty_clicked.emit(pocket_size(self.layout_.pockets[i], self.page))
+
+
+class HeadingDelegate(QStyledItemDelegate):
+    """A fold-down heading in the Layouts tab's lists: ▸/▾ name · count, and a note on the right (the user's
+    approved mock-up). Other rows as usual."""
+
+    def sizeHint(self, option, index) -> QSize:  # type: ignore[no-untyped-def]  # noqa: N802
+        if index.data(HEADING):
+            return QSize(option.rect.width(), option.fontMetrics.height() + 12)
+        return super().sizeHint(option, index)
+
+    def paint(self, painter, option, index) -> None:  # type: ignore[no-untyped-def]
+        if not index.data(HEADING):
+            super().paint(painter, option, index)
+            return
+        painter.save()
+        r = option.rect
+        if option.state & QStyle.StateFlag.State_MouseOver:
+            painter.fillRect(r, option.palette.alternateBase())
+        painter.setPen(QPen(option.palette.mid().color(), 1))
+        painter.drawLine(r.left(), r.top(), r.right(), r.top())
+        opened = bool(index.data(OPEN))
+        font = QFont(option.font)
+        font.setBold(True)
+        text_rect = r.adjusted(4, 0, -6, 0)
+        badge = index.data(BADGE)
+        room = text_rect.width()
+        if badge:  # the note on the right first; the name gets what's left (never drawn over each other)
+            text, colour = badge
+            text = option.fontMetrics.elidedText(text, Qt.TextElideMode.ElideMiddle, room // 2)
+            painter.setFont(option.font)
+            painter.setPen(QColor(colour))
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, text)
+            room -= option.fontMetrics.horizontalAdvance(text) + 10
+        painter.setFont(font)
+        painter.setPen(option.palette.text().color() if opened else QColor(DIM))
+        name = painter.fontMetrics().elidedText(f"{'▾' if opened else '▸'}  {index.data(HEADING)}",
+                                                Qt.TextElideMode.ElideRight, max(room, 20))
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, name)
+        x = text_rect.left() + painter.fontMetrics().horizontalAdvance(name)
+        room -= painter.fontMetrics().horizontalAdvance(name)
+        painter.setFont(option.font)
+        painter.setPen(QColor(DIM))
+        count = index.data(COUNT)
+        if count is not None and room > option.fontMetrics.horizontalAdvance(f"  · {count}"):
+            painter.drawText(QRect(x, r.top(), room, r.height()),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"  · {count}")
+        painter.restore()
+
+
+def heading_item(name: str, count: int | None, opened: bool, badge: tuple[str, str] | None = None) -> QListWidgetItem:
+    item = QListWidgetItem(name)
+    item.setData(HEADING, name)
+    item.setData(OPEN, opened)
+    item.setData(COUNT, count)
+    item.setData(BADGE, badge)
+    item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+    return item
+
+
+class FitList(QListWidget):
+    """A list as tall as its rows (the Layouts tab scrolls as a whole, so there's one scroll bar, not three)."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setItemDelegate(HeadingDelegate(self))
+        self.setMouseTracking(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(0)
+        self._soon.timeout.connect(self.fit)
+        self._width = -1
+        for signal in (self.model().rowsInserted, self.model().rowsRemoved, self.model().modelReset,
+                       self.model().layoutChanged, self.model().dataChanged):
+            signal.connect(lambda *_a: self._soon.start())
+        self.setFixedHeight(4)
+
+    def fit(self) -> None:
+        self.doItemsLayout()
+        height = self.contentsSize().height() + 2 * self.frameWidth() + 2 if self.count() else 4
+        if height != self.height():
+            self.setFixedHeight(height)
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        super().resizeEvent(event)
+        if self.width() != self._width:  # (words wrap again: other heights)
+            self._width = self.width()
+            self._soon.start()
+
+    def wheelEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        event.ignore()  # (the tab scrolls)
 
 
 SHORT = 34  # characters of a file name shown in the panels' lists (Bug 38)
@@ -188,6 +431,10 @@ def labelled(photos, path: str) -> bool:  # type: ignore[no-untyped-def]
 
 
 class LayoutsPanel(QWidget):
+    """The Layouts tab's spread and Pages (not shown itself: LayoutsTab lays out its parts)."""
+
+    focus_changed = Signal(str, object, object)  # the album page's size, the empty pockets (Counter), the context
+
     def __init__(self, media, photos, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
         super().__init__(parent)
         self.media, self.photos = media, photos
@@ -202,79 +449,76 @@ class LayoutsPanel(QWidget):
         self.day: date | None = None  # December Daily: the day shown (its spread instead of a week's)
         self._day_pictures: tuple = ()
 
-        # This week's spread: the left page (locked: the back of last week's right page) and the right page.
+        self.pages_open: bool | None = None  # the Pages fold-down: None = open until the right page is chosen
+        self._context: tuple | None = None    # the week / day / group shown (a new one: the fold-downs again)
+        self.empty: Counter = Counter()        # the spread's empty pockets by size (for Photo Templates' notes)
+
+        # The spread (the user's approved mock-up, 0.7.84): both pages side by side with their pockets drawn,
+        # described the same way; 🔒 = the left page can't be changed (the back of the page before).
+        from . import icons
+
+        self.left_pic, self.right_pic = PageView(), PageView()
+        self.left_text, self.right_text = QLabel(""), QLabel("")
+        self.left_clear, self.right_clear = QToolButton(text="✕"), QToolButton(text="✕")
+        for text, clear, side in ((self.left_text, self.left_clear, "left"), (self.right_text, self.right_clear,
+                                                                               "right")):
+            text.setWordWrap(True)
+            text.setTextFormat(Qt.TextFormat.RichText)
+            clear.setAutoRaise(True)
+            clear.setToolTip(f"Clear the {side} page")
+            clear.clicked.connect(lambda _c=False, s=side: self.choose(s, None))
         self.spread = QFrame()
         self.spread.setFrameShape(QFrame.Shape.StyledPanel)
         grid = QGridLayout(self.spread)
-        grid.setContentsMargins(6, 4, 6, 4)
-        self.left_pic, self.left_text = QLabel(), QLabel("")
-        self.right_pic, self.right_text = QLabel(), QLabel("")
-        self.left_clear, self.right_clear = QToolButton(text="✕"), QToolButton(text="✕")
-        for row, (pic, text, clear, side) in enumerate(((self.left_pic, self.left_text, self.left_clear, "left"),
-                                                        (self.right_pic, self.right_text, self.right_clear,
-                                                         "right")), start=0):
-            text.setWordWrap(True)
-            clear.setAutoRaise(True)
-            clear.setToolTip(f"Clear this week's {side} page")
-            clear.clicked.connect(lambda _c=False, s=side: self.choose(s, None))
-            grid.addWidget(pic, row, 0)
-            grid.addWidget(text, row, 1)
-            grid.addWidget(clear, row, 2, Qt.AlignmentFlag.AlignTop)
+        grid.setContentsMargins(8, 8, 8, 6)
+        grid.setHorizontalSpacing(10)
+        for col, (pic, text, clear) in enumerate(((self.left_pic, self.left_text, self.left_clear),
+                                                  (self.right_pic, self.right_text, self.right_clear))):
+            grid.addWidget(pic, 0, col)
+            caption = QHBoxLayout()
+            caption.setSpacing(2)
+            caption.addWidget(text, 1)
+            caption.addWidget(clear, 0, Qt.AlignmentFlag.AlignTop)
+            grid.addLayout(caption, 1, col)
+        grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         self.spread_verdict = QLabel("")  # Planned (green) ·· Missing (orange)
         self.spread_verdict.setWordWrap(True)
         self.spread_verdict.setTextFormat(Qt.TextFormat.RichText)
-        grid.addWidget(self.spread_verdict, 2, 0, 1, 3)
         # The week's print copies, any size: what's already waiting to fill the spread
         self.waiting = QLabel("")
         self.waiting.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
-        grid.addWidget(self.waiting, 3, 0, 1, 3)
         self.strip = ThumbStrip(self.show_in_grid)
-        grid.addWidget(self.strip, 4, 0, 1, 3)
 
         self.heading = QLabel("")
         self.heading.setWordWrap(True)
-        self.pages_title = QLabel("")  # December Daily: "Pages for a 6 × 4 album"
-        font = self.pages_title.font()
-        font.setBold(True)
-        self.pages_title.setFont(font)
-        self.pages_title.setVisible(False)
-        self.only_fit = QCheckBox("Only layouts that fit")
+        self.heading.setTextFormat(Qt.TextFormat.RichText)
+        self.only_fit = QCheckBox("Only what fits")  # (the Layouts tab shares one with Photo Templates)
         self.only_fit.toggled.connect(lambda _on: self._fill())
-        self.list = QListWidget()
+        self.list = FitList()  # the Pages fold-down (layouts / December Daily's page protectors)
         self.list.setIconSize(QSize(72, 96))
         self.list.setSpacing(3)
         self.list.setWordWrap(True)
-        self.list.itemDoubleClicked.connect(lambda item: self.choose("right", item.data(Qt.ItemDataRole.UserRole)))
+        self.list.itemDoubleClicked.connect(self._double_clicked)
+        self.list.itemClicked.connect(self._fold)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
-        folder_btn = QPushButton("📂 Layouts folder")
-        folder_btn.setToolTip("Open the Digital Templates folder (add a picture of a layout there)")
+        # Small buttons by the heading (no row of them at the bottom: the user's approved mock-up)
+        folder_btn, prints_btn, again = QToolButton(), QToolButton(), QToolButton()
+        for b, icon, tip in ((folder_btn, "folder", "Open the Digital Templates folder (add a picture of a layout "
+                                                    "there)"),
+                             (prints_btn, "print", "Open the Project Life folder (where Print size saves)"),
+                             (again, "refresh", "Look again (layouts and print copies)")):
+            icons.put(b, icon)
+            b.setToolTip(tip)
+            b.setAutoRaise(False)
         folder_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.media.layouts_folder)))
-        prints_btn = QPushButton("📂 Print copies")
-        prints_btn.setToolTip("Open the Project Life folder (where Print size saves)")
         prints_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.media.print_folder)))
-        again = QPushButton("↻")
-        again.setToolTip("Look again (layouts and print copies)")
-        again.setFixedWidth(34)
         again.clicked.connect(lambda: self.refresh(force=True, layouts_too=True))
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.addWidget(self.heading)
-        layout.addWidget(self.spread)  # (no "Next…"/"Double-click…" wording: it took room, the user said)
-        layout.addWidget(self.only_fit)
-        layout.addWidget(self.pages_title)
-        layout.addWidget(self.list, 1)
-        layout.addWidget(self.note)
-        buttons = QHBoxLayout()
-        buttons.addWidget(folder_btn)
-        buttons.addWidget(prints_btn)
-        buttons.addWidget(again)
-        layout.addLayout(buttons)
+        self.header_buttons = [folder_btn, prints_btn, again]
 
     # ---------------------------------------------------------------- which week
     def week_start(self) -> str:
@@ -365,23 +609,80 @@ class LayoutsPanel(QWidget):
         self._fill()
 
     # ---------------------------------------------------------------- showing it
+    def _caption(self, side: str, name: str | None, layout: layouts.Layout | None, page: str,
+                 locked: bool) -> str:
+        """Both pages described the same way (the user's request): "Left: name 🔒" and its pockets."""
+        if not name:
+            how = "right-click a page below" if side == "Left" else "double-click a page below"
+            return f'{side}: <span style="color: {DIM}">not chosen</span><br><span style="color: {DIM}">{how}</span>'
+        about = page_summary(layout, page) if layout else "not in your layouts"
+        return (f"{side}: <b>{html.escape(name)}</b>{' 🔒' if locked else ''}"
+                f'<br><span style="color: {DIM}">{html.escape(about)}</span>')
+
+    def _pictures(self) -> dict[str, QPixmap]:
+        return dict(self.strip.pictures)
+
+    def _focus(self, context: tuple, target: str, empty: Counter) -> None:
+        """A new week/day: the Pages fold-down auto again; Photo Templates told the album's size and the empty
+        pockets."""
+        if context != self._context:
+            self._context, self.pages_open = context, None
+        self.empty = empty
+        self.focus_changed.emit(target, empty, context)
+
+    def _pages_heading(self, title: str, count: int, right_name: str | None) -> None:
+        opened = self.pages_open if self.pages_open is not None else not right_name
+        badge = (f"✓ {right_name}", FIT_COLOUR) if right_name else None
+        self.list.addItem(heading_item(title, count, opened, badge))
+
+    def _fold_pages(self) -> None:
+        """Pages folded or opened: its rows hidden or shown (the heading is row 0)."""
+        head = self.list.item(0) if self.list.count() else None
+        if head is None or not head.data(HEADING):
+            return
+        opened = bool(head.data(OPEN))
+        for row in range(1, self.list.count()):
+            self.list.setRowHidden(row, not opened)
+        self.list.fit()
+
+    def _fold(self, item: QListWidgetItem) -> None:
+        if not item.data(HEADING):
+            return
+        opened = not item.data(OPEN)
+        self.pages_open = opened
+        item.setData(OPEN, opened)
+        self._fold_pages()
+
+    def _double_clicked(self, item: QListWidgetItem) -> None:
+        name = item.data(Qt.ItemDataRole.UserRole)
+        if name and not item.data(HEADING):
+            self.choose("right", name)
+
     def _fill(self) -> None:
         week = self.week
         if week is None or self.day is not None:
             return
-        self.only_fit.setVisible(True)
-        self.pages_title.setVisible(False)
         self.list.setIconSize(QSize(72, 96))
         total = week.tall + week.wide + week.square
         counts = f"{week.tall} tall, {week.wide} wide" + (f", {week.square} square" if week.square else "")
         if week.start is None:  # a group of the grid, in the Project Life folder
-            self.heading.setText(f"<b>{week.title}</b><br>{total} picture{'' if total == 1 else 's'}: {counts}")
+            self.heading.setText(f"<b>{html.escape(week.title)}</b><br>"
+                                 f'<span style="color: {DIM}">{total} picture{"" if total == 1 else "s"}: '
+                                 f"{counts}</span>")
+            context: tuple = ("group", week.title)
         else:
             year, number, first, last = self.album or album_week(week.start, self.week_start())
-            self.heading.setText(f"<b>Week {number}</b> · {first:%a, %b} {first.day} – {last:%b} {last.day}")
+            self.heading.setText(f"<b>Week {number}</b><br>"
+                                 f'<span style="color: {DIM}">{first:%a, %b} {first.day} – {last:%a, %b} {last.day}'
+                                 f" · Project Life, {day_plan.shown(PL_PAGE)}</span>")
+            context = ("week", year, number)
         left, right = self._spread()
         self.heading.setToolTip("\n".join(week.names) or "No print copies from this week yet")
+        right_name = self.plan().right(*self.album[:2]) if self.album else None
+        if context != self._context:
+            self._context, self.pages_open = context, None
         self.list.clear()
+        self._pages_heading("Pages (your layouts)", len(self.layouts), right_name)
         for layout in self.layouts:
             fits, verdict = layouts.fit([left, layout] if left else layout, week)
             if left:
@@ -398,6 +699,7 @@ class LayoutsPanel(QWidget):
             if layout is right:
                 item.setText("✓ this week's right page\n" + item.text())
             self.list.addItem(item)
+        self._fold_pages()
         notes = []
         if not os.path.isdir(self.media.layouts_folder):
             notes.append(f"Layouts folder not found: {self.media.layouts_folder}")
@@ -408,6 +710,7 @@ class LayoutsPanel(QWidget):
                          "(not counted)")
         self.note.setText("\n".join(notes))
         self.note.setVisible(bool(notes))
+        self._focus(context, PL_PAGE, self.empty)
 
     # ---------------------------------------------------------------- December Daily: a day's spread
     def _fill_day(self, strip) -> None:  # type: ignore[no-untyped-def]
@@ -425,21 +728,20 @@ class LayoutsPanel(QWidget):
         right_name = plan.day_right(day)
         fill = strip.fill_of(day) or day_plan.fill_day(left, right, page, [])
         when = f"{day:%B} {day.day}"
-        self.heading.setText(f"<b>{when}</b> · December Daily<br>"
-                             f'<span style="color: palette(placeholder-text)">A spread of two '
+        self.heading.setText(f"<b>{when}</b><br>"
+                             f'<span style="color: {DIM}">December Daily · a spread of two '
                              f"{day_plan.shown(page)} pages</span>")
         self.heading.setToolTip("")
         self.spread.setVisible(True)
-        self.left_pic.setPixmap(pocket_picture(left, mirrored=locked, w=96, h=64))
-        if locked:
-            before = day - timedelta(days=1)
-            self.left_text.setText(f"Left page 🔒\n{left_name}\nthe back of {before:%B} {before.day}'s right page")
-        else:
-            self.left_text.setText("Left page:\n" + (left_name if left else "not chosen (right-click a page)"))
+        sides = {"Left": [], "Right": []}  # type: dict[str, list[str | None]]
+        for side, _size, path in fill.pockets:
+            sides.setdefault(side, []).append(path)
+        self.left_pic.show_page(left, page, mirrored=locked, paths=sides["Left"])
+        self.right_pic.show_page(right, page, paths=sides["Right"])
+        self.left_text.setText(self._caption("Left", left_name, left, page, locked))
         self.left_text.setToolTip(left.about if left else "")
         self.left_clear.setVisible(bool(left_name) and not locked)
-        self.right_pic.setPixmap(pocket_picture(right, w=96, h=64))
-        self.right_text.setText("Right page:\n" + (right_name if right else "not chosen (double-click a page)"))
+        self.right_text.setText(self._caption("Right", right_name, right, page, False))
         self.right_text.setToolTip(right.about if right else "")
         self.right_clear.setVisible(bool(right_name))
         planned, missing = fill.planned(), fill.missing()
@@ -448,27 +750,36 @@ class LayoutsPanel(QWidget):
             line += f' ·· <span style="color: {SHORT_COLOUR}">Missing: {missing}</span>'
         self.spread_verdict.setText(line)
         paths = tuple(p for _s, _z, p in fill.pockets if p) + tuple(fill.extra)
-        self.waiting.setText(f"{when}'s prints and cards ({len(paths)})")
+        self.waiting.setText(f"{when}'s prints and cards ({len(paths)})"
+                             + (f" · not in a pocket: {len(fill.extra)}" if fill.extra else ""))
         self.waiting.setVisible(bool(paths))
         self.strip.setVisible(bool(paths))
         if paths != self._day_pictures:
             self._day_pictures = paths
             self.strip.set_pictures([])
-            self.bg.run(lambda: small_pictures(paths),
-                        lambda found, _e: self.strip.set_pictures(found) if found is not None
-                        and self._day_pictures == paths else None)
-        self.only_fit.setVisible(False)
-        self.pages_title.setText(f"Pages for a {day_plan.shown(page)} album")
-        self.pages_title.setVisible(True)
+
+            def found(pictures, _error) -> None:  # type: ignore[no-untyped-def]
+                if pictures is not None and self._day_pictures == paths:
+                    self.strip.set_pictures(pictures)
+                    self._show_pictures()
+
+            self.bg.run(lambda: small_pictures(paths), found)
+        self._show_pictures()
+        context = ("day", day)
+        if context != self._context:
+            self._context, self.pages_open = context, None
         self.list.setIconSize(QSize(96, 64))
         self.list.clear()
-        for lay in day_plan.day_pages(page):
+        pages = day_plan.day_pages(page)
+        self._pages_heading(f"Pages for a {day_plan.shown(page)} album", len(pages), right_name)
+        for lay in pages:
             chosen = lay.name == right_name
             item = QListWidgetItem((f"✓ {when}'s right page · " if chosen else "") + f"{lay.name}\n{lay.about}\n"
                                    "built in")
             item.setIcon(QIcon(pocket_picture(lay, w=96, h=64)))
             item.setData(Qt.ItemDataRole.UserRole, lay.name)
             self.list.addItem(item)
+        self._fold_pages()
         notes = []
         if fill.extra:
             names = ", ".join(os.path.basename(p) for p in fill.extra[:3]) + ("…" if len(fill.extra) > 3 else "")
@@ -477,6 +788,12 @@ class LayoutsPanel(QWidget):
             notes.append(f"Print copies folder not found (the plan is kept there): {self.media.print_folder}")
         self.note.setText("\n".join(notes))
         self.note.setVisible(bool(notes))
+        self._focus(context, page, Counter(size for _s, size, path in fill.pockets if not path))
+
+    def _show_pictures(self) -> None:
+        pictures = self._pictures()
+        self.left_pic.set_pictures(pictures)
+        self.right_pic.set_pictures(pictures)
 
     # ---------------------------------------------------------------- the spread (page plan)
     def plan(self) -> layouts.Plan:
@@ -489,26 +806,29 @@ class LayoutsPanel(QWidget):
         """Show this week's spread; returns its (left, right) layouts."""
         self.spread.setVisible(self.album is not None)
         if self.album is None:
+            self.empty = Counter()
             return None, None
         year, number, _first, _last = self.album
         plan = self.plan()
         left_name, locked = plan.left(year, number)
         right_name = plan.right(year, number)
         left, right = self.by_name(left_name), self.by_name(right_name)
-        self.left_pic.setPixmap(pocket_picture(left, mirrored=locked))
+        filled = layouts.assign([left, right], self.week) if self.week is not None else [[], []]
+        self.left_pic.show_page(left, PL_PAGE, mirrored=locked, paths=filled[0])
+        self.right_pic.show_page(right, PL_PAGE, paths=filled[1])
+        self._show_pictures()
+        self.left_text.setText(self._caption("Left", left_name, left, PL_PAGE, locked))
+        self.right_text.setText(self._caption("Right", right_name, right, PL_PAGE, False))
         self.left_text.setToolTip("")
         self.right_text.setToolTip("")
-        if locked:
-            self.left_text.setText(f"Left page 🔒 {left_name}\nfrom Week {number - 1}\n"
-                                   + (left.summary() if left else "not in your layouts"))
-        else:
-            self.left_text.setText("Left page: " + (f"{left_name}\n{left.summary()}" if left else
-                                                    "not chosen (right-click a layout)"))
         self.left_clear.setVisible(bool(left_name) and not locked)
-        self.right_pic.setPixmap(pocket_picture(right))
-        self.right_text.setText("Right page: " + (f"{right_name}\n{right.summary()}" if right else
-                                                  "not chosen (double-click a layout)"))
         self.right_clear.setVisible(bool(right_name))
+        empty: Counter = Counter()
+        for page, row in ((left, filled[0]), (right, filled[1])):
+            for pocket, path in zip(page.pockets if page else [], row, strict=False):
+                if not path:
+                    empty[pocket_size(pocket, PL_PAGE) or pocket.shape] += 1
+        self.empty = empty
         pages = [p for p in (left, right) if p]
         if self.week is not None:
             planned, missing = layouts.planned_missing(pages, self.week)
@@ -537,6 +857,7 @@ class LayoutsPanel(QWidget):
 
     def choose(self, side: str, name: str | None) -> None:
         """Put a layout on this week's left or right page (None: clear it)."""
+        self.pages_open = None  # (a right page chosen: Pages folds itself away)
         strip = self.day_strip()
         if strip is not None and self.day is not None:  # December Daily: that day's page
             try:
@@ -558,6 +879,8 @@ class LayoutsPanel(QWidget):
 
     def _menu(self, pos) -> None:  # type: ignore[no-untyped-def]
         item = self.list.itemAt(pos)
+        if item is not None and item.data(HEADING):
+            return
         strip = self.day_strip()
         if item is not None and strip is not None and self.day is not None:
             name, when = item.data(Qt.ItemDataRole.UserRole), f"{self.day:%B} {self.day.day}"
@@ -586,7 +909,6 @@ class TemplatesPanel(QWidget):
     approved mock-up); double-click (Enter, or Fill…) fills one with them (template_fill_window); right-click opens
     it in its program (Windows' choice for it). Below: this week's cards. The shell fills it."""
 
-    HEADING = Qt.ItemDataRole.UserRole + 1
     fill_requested = Signal(object)  # a layouts.Template
 
     def __init__(self, media, parent: QWidget | None = None):  # type: ignore[no-untyped-def]
@@ -597,7 +919,13 @@ class TemplatesPanel(QWidget):
         self.bg = Background(2)
         self.groups: dict[str, list[layouts.Template]] = {}
         self._icons: dict[tuple[str, float], QIcon] = {}
-        self.list = QListWidget()
+        # Which sizes are open (the user's approved mock-up, 0.7.84): the album page's size, the others folded
+        # until opened; a new week or day starts so again. A size with an empty pocket in the spread says so.
+        self.opened: set[str] = set()
+        self.target = ""
+        self.empty: Counter = Counter()
+        self._context: tuple | None = None
+        self.list = FitList()
         self.list.setIconSize(QSize(72, 96))
         self.list.setSpacing(3)
         self.list.setWordWrap(True)
@@ -610,17 +938,16 @@ class TemplatesPanel(QWidget):
         self.selected: list[tuple[str, str | None]] = []  # (path, shape)
         self._chosen_key: tuple = ()
         self.chosen = QLabel("")
-        self.chosen.setStyleSheet("color: palette(placeholder-text);")
-        self.chosen.setVisible(False)
+        self.chosen.setWordWrap(True)
         self.chosen_strip = ThumbStrip(lambda _path: None)
         self.chosen_strip.setVisible(False)
-        self.only_fit = QCheckBox("Only templates that fit")
-        self.only_fit.setVisible(False)
+        self.only_fit = QCheckBox("Only what fits")  # (the Layouts tab shares one with Pages)
         self.only_fit.toggled.connect(lambda _on: self._fill())
-        self.fill_btn = QPushButton("Fill with the selected photos…   (or double-click)")
+        self.fill_btn = QPushButton("Fill ▸")
         self.fill_btn.setStyleSheet("QPushButton { background: #3b6fc4; color: white; font-weight: bold;"
-                                    " padding: 4px; border-radius: 4px; }"
+                                    " padding: 4px 10px; border-radius: 4px; }"
                                     " QPushButton:disabled { background: palette(button); color: palette(mid); }")
+        self.fill_btn.setToolTip("Fill the chosen template with the selected photos (or double-click it)")
         self.fill_btn.clicked.connect(lambda: self._activated(self.list.currentItem()))
         self.fill_btn.setEnabled(False)
         self.cards = QLabel("")  # This week's cards
@@ -630,27 +957,8 @@ class TemplatesPanel(QWidget):
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
-        # December Daily (the user's approved mock-up): the day's pockets, and only the sizes still to fill
-        self.fill: day_plan.DayFill | None = None
-        self.pockets = QLabel("")
-        self.pockets.setTextFormat(Qt.TextFormat.RichText)
-        self.pockets.setWordWrap(True)
-        self.pockets.setVisible(False)
-        self.only_empty = QCheckBox("Only sizes with an empty pocket")
-        self.only_empty.setChecked(True)
-        self.only_empty.setVisible(False)
-        self.only_empty.toggled.connect(lambda _on: self._fill())
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.addWidget(self.pockets)
-        layout.addWidget(self.chosen)
-        layout.addWidget(self.chosen_strip)
-        layout.addWidget(self.only_empty)
-        layout.addWidget(self.only_fit)
-        layout.addWidget(self.list, 1)
-        layout.addWidget(self.fill_btn)
-        layout.addWidget(self.note)
-        layout.addWidget(self.cards)
+        self.note.setVisible(False)
+        self.fill: day_plan.DayFill | None = None  # December Daily's day (its pockets are drawn in the spread)
 
     def set_templates(self, groups: dict[str, list[layouts.Template]]) -> None:
         self.groups = groups
@@ -668,11 +976,11 @@ class TemplatesPanel(QWidget):
         self.selected = [(p, layouts.shape_of(p)) for p in paths]
         n = len(paths)
         shapes = [shape for _p, shape in self.selected if shape]
-        self.chosen.setText(f"{n} photo{'' if n == 1 else 's'} selected: {template_fill.describe_shapes(shapes)}"
-                            if n else "")
-        self.chosen.setVisible(bool(n))
+        self.chosen.setText(f"<b>{n} photo{'' if n == 1 else 's'} selected</b> · "
+                            f'<span style="color: {DIM}">{template_fill.describe_shapes(shapes)}</span>' if n else
+                            f'<span style="color: {DIM}">No photos selected: select some in the grid to see what '
+                            "fits</span>")
         self.chosen_strip.setVisible(bool(n))
-        self.only_fit.setVisible(bool(n))
         key = tuple(paths)
         self._chosen_key = key
         self.chosen_strip.set_pictures([])
@@ -749,50 +1057,49 @@ class TemplatesPanel(QWidget):
         menu.exec(self.list.viewport().mapToGlobal(pos))
 
     def set_day(self, day: date | None, fill: day_plan.DayFill | None) -> None:
-        """December Daily's day (None: not in December Daily): its pockets above the list."""
+        """December Daily's day (None: not in December Daily); its pockets are drawn in the spread."""
         self.fill = fill if day is not None else None
-        on = self.fill is not None
-        self.pockets.setVisible(on)
-        self.only_empty.setVisible(on)
-        if on:
-            rows = []
-            for side, size, path in fill.pockets:  # type: ignore[union-attr]
-                if path:
-                    what = f'<span style="color: {FIT_COLOUR}"><b>✓ {html.escape(short(Path(path).stem))}</b></span>'
-                else:
-                    what = f'<span style="color: {SHORT_COLOUR}">empty</span>'
-                rows.append(f'<tr><td style="color: palette(placeholder-text); padding-right: 10px">{side} · '
-                            f"{size}</td><td>{what}</td></tr>")
-            extra = ""
-            if fill.extra:  # type: ignore[union-attr]
-                extra = (f'<br><span style="color: palette(placeholder-text)">Not in a pocket: '
-                         f"{len(fill.extra)}</span>")  # type: ignore[union-attr]
-            self.pockets.setToolTip("\n".join(f"{side} · {size}: {Path(path).name}"  # (the full names)
-                                               for side, size, path in fill.pockets if path))  # type: ignore[union-attr]
-            self.pockets.setText(f"<b>{day:%B} {day.day} · the pockets</b>"  # type: ignore[union-attr]
-                                 f"<table>{''.join(rows)}</table>{extra}")
+
+    def set_focus(self, target: str, empty: Counter, context: tuple) -> None:
+        """The spread shown: the album page's size (open), and its empty pockets by size. A new week or day opens
+        the album page's size only."""
+        if context != self._context:
+            self._context, self.opened = context, {target}
+        self.target, self.empty = target, Counter(empty)
         self._fill()
 
+    def open_only(self, size: str) -> int:
+        """An empty pocket was clicked: that size's templates open, the others folded. Returns the heading's row
+        (-1: no templates that size)."""
+        group = next((g for g in self.groups if same_size(g, size)), None)
+        if group is None:
+            return -1
+        self.opened = {group}
+        self._fill()
+        return next((r for r in range(self.list.count()) if self.list.item(r).data(HEADING) == group), -1)
+
+    def _empty_in(self, group: str) -> int:
+        return sum(n for size, n in self.empty.items() if size and same_size(group, size))
+
     def _fill(self) -> None:
-        top = self.list.verticalScrollBar().value()
+        current = self.list.currentItem()
+        keep = current.data(Qt.ItemDataRole.UserRole) if current is not None else None
         self.list.clear()
-        folded = set(self.media.template_folded)
-        empty = self.fill.empty_sizes() if self.fill is not None and self.only_empty.isChecked() else None
-        hidden = []
-        for group, templates in self.groups.items():
-            if empty is not None and group not in empty:  # no empty pocket that size today
-                hidden.append(f"▸  {group} · {len(templates)}")
-                continue
-            shut = group in folded
-            head = QListWidgetItem(f"{'▸' if shut else '▾'}  {group} · {len(templates)}")
-            head.setData(self.HEADING, group)
-            head.setFlags(Qt.ItemFlag.ItemIsEnabled)
-            font = head.font()
-            font.setBold(True)
-            head.setFont(font)
-            head.setForeground(QColor("#9aa0a8"))
-            self.list.addItem(head)
-            if shut:
+        n = len(self.selected)
+        # (the album page's size first, under Pages: the user's approved mock-up)
+        order = sorted(self.groups, key=lambda g: not same_size(g, self.target))
+        for group in order:
+            templates = self.groups[group]
+            opened = group in self.opened
+            empty = self._empty_in(group)
+            if empty:
+                badge: tuple[str, str] | None = (f"{empty} empty pocket{'' if empty == 1 else 's'}", SHORT_COLOUR)
+            elif same_size(group, self.target):
+                badge = ("your album page", DIM)
+            else:
+                badge = None
+            self.list.addItem(heading_item(group, len(templates), opened, badge))
+            if not opened:
                 continue
             for t in templates:
                 text = f"{t.name}\n{t.summary()}"
@@ -812,27 +1119,19 @@ class TemplatesPanel(QWidget):
                     item.setForeground(QColor(colour))
                 self.list.addItem(item)
                 self._icon(item, t.path)
-        if hidden:
-            rest = QListWidgetItem("    ".join(hidden) + "   (no empty pocket that size)")
-            rest.setFlags(Qt.ItemFlag.NoItemFlags)
-            rest.setForeground(QColor("#9aa0a8"))
-            self.list.addItem(rest)
-        self.list.verticalScrollBar().setValue(top)
+                if t.path == keep:
+                    self.list.setCurrentItem(item)
+        self.fill_btn.setText(f"Fill with the {n} selected ▸" if n else "Fill ▸")
         self.note.setText("" if self.groups else "No templates in the Digital Templates folder yet (their names "
                           "start with the size, e.g. \"3x4 - …\").")
         self.note.setVisible(not self.groups)
         self._can_fill()
 
     def _fold(self, item: QListWidgetItem) -> None:
-        group = item.data(self.HEADING)
+        group = item.data(HEADING)
         if not group:
             return
-        folded = list(self.media.template_folded)
-        if group in folded:
-            folded.remove(group)
-        else:
-            folded.append(group)
-        self.media.template_folded = folded
+        self.opened ^= {group}
         self._fill()
 
     def _icon(self, item: QListWidgetItem, path: str) -> None:
@@ -867,3 +1166,90 @@ class TemplatesPanel(QWidget):
         if not item.data(Qt.ItemDataRole.UserRole):
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(item.data(Qt.ItemDataRole.UserRole)))
+
+
+class LayoutsTab(QWidget):
+    """The one Layouts tab behind Details (the user's approved mock-up, 0.7.84): the week's (or December Daily
+    day's) heading and small buttons, the spread, Planned/Missing, the waiting prints, the week's cards, the selected
+    photos, then one list of fold-downs: Pages (the page protectors) and every template size. Fill and "Only what
+    fits" stay at the bottom. LayoutsPanel and TemplatesPanel keep the workings; this lays out their parts."""
+
+    def __init__(self, pages: LayoutsPanel, cards: TemplatesPanel, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.pages, self.cards = pages, cards
+        pages.setParent(self)
+        cards.setParent(self)
+        pages.hide()
+        cards.hide()
+        content = QWidget()
+        box = QVBoxLayout(content)
+        box.setContentsMargins(8, 8, 8, 8)
+        box.setSpacing(6)
+        top = QHBoxLayout()
+        top.addWidget(pages.heading, 1)
+        for b in pages.header_buttons:
+            top.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
+        box.addLayout(top)
+        box.addWidget(pages.spread)
+        box.addWidget(pages.spread_verdict)
+        box.addWidget(pages.waiting)
+        box.addWidget(pages.strip)
+        box.addWidget(cards.cards)
+        chosen = QFrame()
+        chosen.setObjectName("chosen")
+        chosen.setStyleSheet("QFrame#chosen { background: rgba(59, 111, 196, 40); border: 1px solid #3b6fc4;"
+                             " border-radius: 6px; }")
+        inner = QVBoxLayout(chosen)
+        inner.setContentsMargins(8, 6, 8, 6)
+        inner.addWidget(cards.chosen)
+        inner.addWidget(cards.chosen_strip)
+        box.addWidget(chosen)
+        box.addWidget(pages.list)
+        box.addWidget(cards.list)
+        box.addWidget(pages.note)
+        box.addWidget(cards.note)
+        box.addStretch(1)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll.setWidget(content)
+        self.scroll.setMinimumWidth(220)  # (Bug 38: nothing in it can lock the dock's width; it scrolls instead)
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(8, 4, 8, 6)
+        bottom.addWidget(cards.fill_btn)
+        bottom.addStretch(1)
+        only = cards.only_fit  # one box for both lists
+        pages.only_fit.deleteLater()
+        pages.only_fit = only
+        only.toggled.connect(lambda _on: pages._fill())
+        bottom.addWidget(only)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.scroll, 1)
+        layout.addLayout(bottom)
+        pages.focus_changed.connect(cards.set_focus)
+        for view in (pages.left_pic, pages.right_pic):
+            view.empty_clicked.connect(self.open_size)
+        for lst in (pages.list, cards.list):
+            lst.currentItemChanged.connect(lambda item, _old, lst=lst: self._show(lst, item))
+
+    def open_size(self, size: str) -> None:
+        """An empty pocket clicked: its size's templates open (the others fold), scrolled to."""
+        row = self.cards.open_only(size)
+        if row >= 0:
+            QTimer.singleShot(0, lambda: self._show(self.cards.list, self.cards.list.item(row), top=True))
+
+    def _show(self, lst: QListWidget, item: QListWidgetItem | None, top: bool = False) -> None:
+        """Keep the chosen row in sight (the lists don't scroll: the tab does)."""
+        if item is None:
+            return
+        lst.fit()
+        rect = lst.visualItemRect(item)
+        widget = self.scroll.widget()
+        y = lst.mapTo(widget, rect.topLeft()).y()
+        if top:
+            self.scroll.verticalScrollBar().setValue(y)
+        else:
+            self.scroll.ensureVisible(0, y + rect.height() // 2, 0, rect.height() // 2 + 4)

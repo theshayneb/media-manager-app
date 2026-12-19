@@ -452,7 +452,7 @@ def test_edit_button_window_tray_and_quiet_steam(tmp_path, monkeypatch):
     # ↻ and ⇋: shown at once (Before too), saved with Save, undone by Reset.
     dlg.rotate_btn.click()
     assert dlg.view.after.width() == 60 and dlg.view.before.width() == 60 and dlg.changed()
-    dlg.flip_btn.menu().actions()[1].trigger()  # Flip vertical
+    dlg.flip_v_btn.click()  # Flip vertical
     assert dlg.turn.mirror and dlg.view.after.height() == 80
     dlg.reset()
     assert dlg.turn.unchanged() and dlg.view.after.width() == 80 and not dlg.save_btn.isEnabled()

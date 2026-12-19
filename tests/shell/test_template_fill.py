@@ -143,9 +143,11 @@ def test_fill_from_the_templates_tab(tmp_path):
     read()
     tabs = win.templates
     tabs.set_templates({"3x4": [joy, plain]})
+    tabs.open_only("3x4")
     photos.grid.select_paths([wide, tall])
     win._chosen_photos()
-    assert tabs.chosen.text() == "2 photos selected: 1 tall, 1 wide"
+    assert "2 photos selected" in tabs.chosen.text() and "1 tall, 1 wide" in tabs.chosen.text()
+    assert tabs.fill_btn.text() == "Fill with the 2 selected ▸"
     texts = {tabs.list.item(n).data(Qt.ItemDataRole.UserRole): tabs.list.item(n).text()
              for n in range(tabs.list.count())}
     assert texts[str(template)].endswith("2 photo spots: 1 tall, 1 wide\n✓ fits your 2 photos")
@@ -200,6 +202,6 @@ def test_fill_from_the_templates_tab(tmp_path):
     read()  # (Photos may have re-read the real tags meanwhile, and the selection may have moved)
     photos.grid.select_paths([wide, tall])
     win._chosen_photos()
-    assert tabs.cards.isVisibleTo(tabs)
+    assert not tabs.cards.isHidden()
     assert "Joy" in tabs.cards.text()  # this week's cards
     win.close()

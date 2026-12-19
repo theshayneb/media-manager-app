@@ -169,7 +169,6 @@ def test_layouts_stays_behind_details_wherever_it_is(tmp_path):
     assert win.dockWidgetArea(win.details_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
     behind = win.tabifiedDockWidgets(win.details_dock)
     assert win.layouts_dock in behind  # behind it, not a panel of its own
-    assert win.templates_dock in behind  # and Photo Templates
     # Details dragged to the other side: Layouts goes with it.
     win.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, win.details_dock)
     _wait(lambda: win.layouts_dock in win.tabifiedDockWidgets(win.details_dock), 2)
@@ -377,8 +376,9 @@ def test_spread_in_the_layouts_panel(tmp_path):
 
     select("w47-0.jpg")
     assert panel.album[1] == 47
-    assert "🔒 Four 3x4" in panel.left_text.text() and not panel.left_clear.isVisible()
-    assert "from Week 46" in panel.left_text.text()
+    assert "<b>Four 3x4</b> 🔒" in panel.left_text.text() and not panel.left_clear.isVisible()
+    assert panel.left_text.text().startswith("Left: <b>Four 3x4</b> 🔒") and "Week 46" not in panel.left_text.text()
+    assert panel.left_pic.paths == [str(pl / f"w47-{n}.jpg") for n in range(4)]  # its pockets drawn filled
     # left page alone: 4 tall of the 6 tall + 1 wide (the user's approved mock-up: Planned green, Missing orange)
     assert "Planned: 6 tall, 1 wide" in panel.spread_verdict.text() and "Missing" not in panel.spread_verdict.text()
     # the week's print copies as thumbnails, in date order (the wide one is a day later)
@@ -515,6 +515,8 @@ def test_psd_photo_spots_and_the_two_tabs(tmp_path):
 def test_photo_templates_follow_the_folder(tmp_path):
     from PySide6.QtWidgets import QApplication
 
+    from media_manager.layouts_panel import OPEN
+
     QApplication.instance() or QApplication([])
     from media_manager.app import build_window
     from tests.shell.test_window import _music_folders, _wait
@@ -528,20 +530,24 @@ def test_photo_templates_follow_the_folder(tmp_path):
     win.show()
     _wait(lambda: False, 0.5)
     win.show_kind("photos")
-    assert [d.windowTitle() for d in win._behind_details()] == ["Layouts", "Photo Templates"]
+    assert [d.windowTitle() for d in win._behind_details()] == ["Layouts"]  # (one tab since 0.7.84)
     win.load_templates()
     panel = win.templates
 
     def texts():
         return [panel.list.item(i).text() for i in range(panel.list.count())]
 
-    assert _wait(lambda: texts() == ["▾  3x4 · 1", "3x4 - Card\nPNG"], 5)
+    assert _wait(lambda: texts() == ["3x4"], 5)  # folded: not the album page's size (6x8)
+    panel.list.itemClicked.emit(panel.list.item(0))  # open it
+    assert texts() == ["3x4", "3x4 - Card\nPNG"] and panel.list.item(0).data(OPEN)
     panel.bg.wait(5000)  # its thumbnail made
     _wait(lambda: False, 0.2)
     (templates / "3x4 - Card.png").rename(templates / "4x4 - Card.png")  # renamed: it moves groups by itself
-    assert _wait(lambda: texts() == ["▾  4x4 · 1", "4x4 - Card\nPNG"], 10)
-    panel.list.itemClicked.emit(panel.list.item(0))  # fold the group
-    assert texts() == ["▸  4x4 · 1"] and win.media.template_folded == ["4x4"]
+    assert _wait(lambda: texts() == ["4x4"], 10)
+    panel.list.itemClicked.emit(panel.list.item(0))
+    assert texts() == ["4x4", "4x4 - Card\nPNG"]
+    panel.list.itemClicked.emit(panel.list.item(0))  # fold it again
+    assert texts() == ["4x4"]
     win.close()
 
 

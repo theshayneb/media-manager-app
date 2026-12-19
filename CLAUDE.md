@@ -102,6 +102,14 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `apply_fixes`/`colour_check` (colours picked with the eyedropper, settings.check_colours: Shade and Strength letters).
   Not built yet, on purpose: the half-width insert,
   dragging photos into pockets, and a pocket starting Print size with its size.
+- 0.7.84 (approved mock-ups): Edit's rows via `edit_view.button_row`/`primary`/`separator`; a tool's save/undo/cancel
+  buttons go bottom right through `EditView.tool_foot(name, bar, hint, items)` (shown while its bar shows; `_sync_foot`).
+  Enter = Save and close. icons flip_h/flip_v/text/undo/cancel/save_on/save_close (`FILLED_PARTS`, `put(tint=)`).
+  One Layouts tab: `layouts_panel.LayoutsTab` lays out LayoutsPanel's and TemplatesPanel's widgets (they have no
+  layout of their own; shell `layouts_tab`, no Photo Templates dock). `PageView` draws a page's pockets
+  (`layouts.assign` = the week's prints by shape; December Daily: DayFill.pockets); `FitList` + `HeadingDelegate`
+  = fold-down lists as tall as their rows (the tab scrolls); LayoutsPanel.focus_changed → TemplatesPanel.set_focus
+  (album size open: PL_PAGE 6x8 / the day page; `same_size`; badge "N empty pockets"); empty pocket → `open_size`.
 - `faces/` (Photos › 👤 People, the user's approved mock-up): `engine.py` (OpenCV YuNet + SFace, models in vendor/faces
   from scripts/get-face-models.ps1, bundled as faces/), `store.py` (SQLite in cache_dir()/faces.db: photos, faces,
   answers; `suggestions`: learned from one-face photos with the person's keyword, cosine ≥ 0.38, one person per face),

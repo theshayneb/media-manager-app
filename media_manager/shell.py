@@ -346,19 +346,18 @@ class MediaWindow(QMainWindow):
         self.move_btn = move
         self._remember_collapsed()
         # Layouts (scrapbook pages): a tab with Details, so it slides over it and back.
-        from .layouts_panel import LayoutsPanel
-
-        self.layouts = LayoutsPanel(media, self.photos)
-        self.layouts_dock = self._dock("Layouts", "media-layouts", scrolled(self.layouts))  # the page protectors
-        # Photo Templates: the cards that go inside a pocket, grouped by size (one tab).
-        from .layouts_panel import TemplatesPanel
+        # One tab for the page protectors (Pages) and the cards that go inside a pocket (Photo Templates), grouped
+        # by size (the user's approved mock-up, 0.7.84).
+        from .layouts_panel import LayoutsPanel, LayoutsTab, TemplatesPanel
         from .print_sheet_window import open_print_sheet
 
+        self.layouts = LayoutsPanel(media, self.photos)
         self.photos.open_print_sheet = lambda: open_print_sheet(self.photos, media)  # 🖨 Print sheet (Shift+S)
         self.templates = TemplatesPanel(media)
         self.templates.photos = self.photos
         self.templates.cache_dir = getattr(self.photos.model, "cache_dir", None)  # thumbnails kept on disk
-        self.templates_dock = self._dock("Photo Templates", "media-photo-templates", scrolled(self.templates))
+        self.layouts_tab = LayoutsTab(self.layouts, self.templates)
+        self.layouts_dock = self._dock("Layouts", "media-layouts", self.layouts_tab)
         self._watch_templates()
         self.layouts_dock.visibilityChanged.connect(lambda shown: self.layouts.refresh() if shown else None)
         self._layouts_timer = QTimer(self)  # another photo selected: perhaps another week
@@ -649,8 +648,8 @@ class MediaWindow(QMainWindow):
         QTimer.singleShot(200, self._layouts_behind_details)
 
     def _behind_details(self) -> list[QDockWidget]:
-        """The tabs that live behind Details: Layouts, then Photo Templates."""
-        return [self.layouts_dock, self.templates_dock]
+        """The tab that lives behind Details: Layouts (Pages and Photo Templates together since 0.7.84)."""
+        return [self.layouts_dock]
 
     def _layouts_behind_details(self) -> None:
         if self.details_dock.isHidden() or self.details_dock.isFloating():
@@ -720,7 +719,7 @@ class MediaWindow(QMainWindow):
         self._layouts_timer.start()
 
     def _refresh_layouts(self) -> None:
-        if self.layouts_dock.isVisible() and not self.layouts.visibleRegion().isEmpty():  # its tab is in front
+        if self.layouts_dock.isVisible() and not self.layouts_tab.visibleRegion().isEmpty():  # its tab is in front
             self.layouts.refresh()
 
     # ------------------------------------------------------------ panel widths
