@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.104
+
+- Bug 48: clicking a big Library (32,000 photos) froze Media Manager for about a minute (it could only be closed in Task Manager). Laying out the grid asked for every photo's thumbnail at once; now only the photos on screen are asked for.
+
 ## 0.7.103
 
 - Bug 47: in a big Library (32,000 photos) with the years folded, some years were missing or drawn on top of each other, and opening one froze. The grid is now laid out in one pass.

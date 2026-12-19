@@ -836,7 +836,10 @@ class ThumbDelegate(QStyledItemDelegate):
         return self.name_regex is not None and not follows_pattern(item.name, self.name_regex)
 
     def sizeHint(self, option, index) -> QSize:  # type: ignore[override]
-        row = index.data(ItemRole)
+        # Media Manager (Bug 48): not index.data(ItemRole), which asks for the thumbnail: a whole layout (32,000 photos)
+        # then asked for every one at once
+        rows = self.view.photo_model().rows
+        row = rows[index.row()] if 0 <= index.row() < len(rows) else None
         if isinstance(row, GroupHeader):
             width = self.view.viewport().width() - 2 * self.view.spacing() - 2
             return QSize(max(width, 100), HEADER_HEIGHT + (YEAR_EXTRA if row.year else 0))

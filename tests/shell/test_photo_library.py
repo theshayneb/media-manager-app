@@ -149,3 +149,22 @@ def test_grid_lays_out_in_one_pass():
     QApplication.instance() or QApplication([])
     win = build_window()
     assert win.photos.grid.layoutMode() == QListView.LayoutMode.SinglePass
+
+
+def test_layout_does_not_ask_for_every_thumbnail(tmp_path):
+    """Bug 48: the tile size asked for the thumbnail, so laying out 32,000 photos asked for all of them at once."""
+    from PySide6.QtCore import QModelIndex  # noqa: F401
+    from PySide6.QtWidgets import QStyleOptionViewItem
+
+    from media_manager.app import build_window
+    from photo_manager.ui.grid import Item
+
+    QApplication.instance() or QApplication([])
+    win = build_window()
+    model, grid = win.photos.model, win.photos.grid
+    model.all_items = [Item(path=str(tmp_path / f"IMG_{n}.jpg"), kind="photo", size=1, mtime=1.0,
+                            meta=Meta(date_taken=datetime(2020, 1 + n % 12, 1))) for n in range(500)]
+    win.photos.regroup()
+    for row in range(model.rowCount()):
+        grid.itemDelegate().sizeHint(QStyleOptionViewItem(), model.index(row))
+    assert all(i.thumb_state == "none" for i in model.all_items)
