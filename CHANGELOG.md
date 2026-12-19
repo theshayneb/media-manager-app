@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.92
+
+- Print sheet (approved mock-up): the grey "Left over" list is now **Waiting**: each photo still in the basket
+  with a small picture of it. **📌 Must print** beside each: click it, or drag the photo onto the sheet, and the
+  sheet is arranged again with every must-print photo on it and the rest fitted round them (every cut still all
+  the way across). Photos on the sheet have a 📌 too (click to let one wait again). If the must-print photos
+  don't all fit on one sheet, a note says which are left out.
+
 ## 0.7.91
 
 - Print sheet: every photo opens with ☀ Brighter ticked (your printer prints dark), at the amount it had last time,

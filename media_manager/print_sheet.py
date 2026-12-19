@@ -40,6 +40,7 @@ class Piece:
     turn: bool | None = None  # None: whichever fits better; True/False: turned sideways or not (the user's)
     week: str = ""  # "Week 46": printed small beside it, to keep each week's prints together
     label: str = ""  # its label ("Mini album"): printed instead of the week when it has one (the user's request)
+    must: bool = False  # 📌 Must print: on the first sheet before anything else (the user's request, 0.7.92)
 
     @property
     def area(self) -> int:
@@ -126,7 +127,9 @@ def _fill(pieces: list[Piece], cols: tuple[int, ...], rows: tuple[int, ...]) -> 
         for piece in free:
             for turned in (False, True) if piece.turn is None else (piece.turn,):
                 pw, ph = (piece.height, piece.width) if turned else (piece.width, piece.height)
-                if (pw, ph) == (w, h) and (choice is None or (not turned and choice[1])):
+                # A must-print photo first, then one standing as it is.
+                if (pw, ph) == (w, h) and (choice is None or (piece.must, not turned) > (choice[0].must,
+                                                                                          not choice[1])):
                     choice = (piece, turned)
         if choice is not None:
             free.remove(choice[0])
@@ -135,10 +138,11 @@ def _fill(pieces: list[Piece], cols: tuple[int, ...], rows: tuple[int, ...]) -> 
 
 
 def _best_pack(pieces: list[Piece], width: int, height: int) -> list[Placed]:
-    """The grid that puts the most on the sheet; then the fewest turned sideways; then the tidiest."""
+    """The grid that puts the most must-print photos on the sheet; then the most paper; then the fewest turned
+    sideways; then the tidiest."""
     values = _sizes(pieces)
     best: list[Placed] = []
-    best_key: tuple = (0,)
+    best_key: tuple = (-1,)
     import itertools
 
     for cols in _splits(values, width):
@@ -153,7 +157,8 @@ def _best_pack(pieces: list[Piece], width: int, height: int) -> list[Placed]:
                 if len(used_cols) < len(cols_order) or len(used_rows) < len(rows):
                     continue
                 area = sum(p.w * p.h for p in placed)
-                key = (area, -sum(p.turned for p in placed), -(sum(cols_order) * sum(rows)))
+                must = sum(p.piece.must for p in placed)
+                key = (must, area, -sum(p.turned for p in placed), -(sum(cols_order) * sum(rows)))
                 if key > best_key:
                     best, best_key = placed, key
     return best
@@ -180,7 +185,8 @@ def arrange(pieces: list[Piece]) -> tuple[list[Sheet], list[Piece]]:
     usable = (PAPER[0] - 2 * MARGIN, PAPER[1] - 2 * MARGIN)
     too_big = [p for p in pieces if not ((p.width <= usable[0] and p.height <= usable[1])
                                          or (p.height <= usable[0] and p.width <= usable[1]))]
-    left = sorted((p for p in pieces if p not in too_big), key=lambda p: (-p.area, -max(p.width, p.height)))
+    left = sorted((p for p in pieces if p not in too_big),
+                  key=lambda p: (not p.must, -p.area, -max(p.width, p.height)))
     sheets: list[Sheet] = []
     while left:
         options = []
@@ -188,8 +194,9 @@ def arrange(pieces: list[Piece]) -> tuple[list[Sheet], list[Piece]]:
             w, h = (usable[1], usable[0]) if landscape else usable
             placed = _best_pack(left, w, h)
             turned = sum(p.turned for p in placed)
-            options.append((sum(p.w * p.h for p in placed), -turned, not landscape, landscape, placed))
-        *_keys, landscape, placed = max(options, key=lambda o: (o[0], o[1], o[2]))
+            must = sum(p.piece.must for p in placed)
+            options.append((must, sum(p.w * p.h for p in placed), -turned, not landscape, landscape, placed))
+        *_keys, landscape, placed = max(options, key=lambda o: (o[0], o[1], o[2], o[3]))
         if not placed:  # (can't happen: anything that fits alone was placed)
             break
         sheet = Sheet(landscape, placed)

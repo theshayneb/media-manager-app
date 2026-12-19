@@ -9,8 +9,8 @@ import os
 from datetime import date
 
 from PIL import Image
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QDrag, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -30,6 +30,10 @@ from PySide6.QtWidgets import (
 from . import print_sheet
 from .print_sheet import Piece, Placed, Sheet
 
+WAITING_MIME = "application/x-media-manager-waiting"  # a waiting photo dragged onto the sheet (its path)
+PIN_COLOUR = "#e8a33d"  # 📌 Must print (the approved mock-up)
+PIN_STYLE = ("QToolButton { padding: 1px 6px; } QToolButton:checked { background: #5a4320; color: #f2c27a; "
+             f"border: 1px solid {PIN_COLOUR}; border-radius: 3px; }}")
 SELECTED_NAME = "background: #3b6fc4; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
 BRIGHTER_KEPT = 3000  # photos whose ☀ Brighter is remembered (settings.print_brighter)
 PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
@@ -97,6 +101,33 @@ def ask_printer(printer, parent, media) -> bool:  # type: ignore[no-untyped-def]
     return True
 
 
+class _WaitingRow(QWidget):
+    """A waiting photo's row: dragged onto the sheet, it must print."""
+
+    def __init__(self, path: str):
+        super().__init__()
+        self.path = path
+        self._start: QPointF | None = None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._start = event.position()
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if self._start is None or (event.position() - self._start).manhattanLength() < 8:
+            return
+        self._start = None
+        data = QMimeData()
+        data.setData(WAITING_MIME, self.path.encode("utf-8"))
+        drag = QDrag(self)
+        drag.setMimeData(data)
+        drag.setPixmap(self.grab())
+        drag.exec(Qt.DropAction.CopyAction)
+
+    def mouseReleaseEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self._start = None
+
+
 class SheetView(QWidget):
     """One sheet as it'll print: the paper, the photos (small copies), the crop marks; click a photo to select it,
     drag it onto another the same size to swap them."""
@@ -104,9 +135,11 @@ class SheetView(QWidget):
     picked = Signal(object)    # the Piece clicked
     dropped = Signal(object, float, float)  # eyedropper: the Placed clicked, and where (fractions of it as shown)
     swapped = Signal(object, object)
+    pinned = Signal(str)  # a waiting photo dropped on the sheet: must print (its path)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        self.setAcceptDrops(True)
         self.sheet: Sheet | None = None
         self.small: dict[str, QImage] = {}
         self.selected: Piece | None = None
@@ -150,6 +183,16 @@ class SheetView(QWidget):
                 painter.setPen(QColor("white"))
                 painter.drawText(r.adjusted(4, 2, -4, -2), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight,
                                  f"☀ {p.piece.brighter}")
+            if p.piece.must:  # 📌 Must print: an orange disc with a pin, top left
+                painter.save()
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(PIN_COLOUR))
+                disc = QRectF(r.left() + 6, r.top() + 6, 22, 22)
+                painter.drawEllipse(disc)
+                painter.setPen(QColor("#1d1d1d"))
+                painter.drawText(disc, Qt.AlignmentFlag.AlignCenter, "📌")
+                painter.restore()
             if p.piece is self.selected:
                 painter.setPen(QPen(QColor("#4c8dff"), 3))
                 painter.drawRect(r.adjusted(1, 1, -1, -1))
@@ -187,6 +230,19 @@ class SheetView(QWidget):
             return
         self._drag = hit
         self.picked.emit(hit.piece if hit else None)
+
+    def dragEnterEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if event.mimeData().hasFormat(WAITING_MIME):
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if event.mimeData().hasFormat(WAITING_MIME):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if event.mimeData().hasFormat(WAITING_MIME):
+            event.acceptProposedAction()
+            self.pinned.emit(bytes(event.mimeData().data(WAITING_MIME)).decode("utf-8"))
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         target = self._at(event.position())
@@ -271,6 +327,7 @@ class PrintSheetWindow(QDialog):
         self.view = SheetView()
         self.view.picked.connect(self.select)
         self.view.swapped.connect(self.swap)
+        self.view.pinned.connect(self.pin_path)
 
         self.side = QWidget()
         outer = QVBoxLayout(self.side)
@@ -346,6 +403,12 @@ class PrintSheetWindow(QDialog):
         self.leftover = [p.piece for sheet in sheets[1:] for p in sheet.placed]
         if too_big:
             self.note.setText("Too big for 8.5 × 11 paper: " + ", ".join(os.path.basename(p.path) for p in too_big))
+        out = [p for p in self.leftover if p.must]
+        if out:
+            self.note.setText("📌 These must-print photos don't all fit on one sheet; left out: " +
+                              ", ".join(os.path.basename(p.path) for p in out))
+        elif self.note.text().startswith("📌"):
+            self.note.setText("")
         self.current = 0
         self._previews()
         self._show()
@@ -366,7 +429,7 @@ class PrintSheetWindow(QDialog):
         self.view.show_sheet(sheet)
         n = len(self.sheets)
         left = len(self.leftover)
-        self.page_label.setText(("One sheet" + (f" · {left} left over for the next one" if left else ""))
+        self.page_label.setText(("One sheet" + (f" · {left} waiting for the next one" if left else ""))
                                 if n else "Nothing to print")
         self.prev_btn.hide()
         self.next_btn.hide()
@@ -421,16 +484,16 @@ class PrintSheetWindow(QDialog):
             for p in sheet.placed:
                 self.side_layout.addWidget(self._row(p.piece))
         if self.leftover:
-            title = QLabel(f"<b>Left over</b> ({len(self.leftover)}): not printed, for the next sheet")
+            title = QLabel(f"<b>Waiting</b> ({len(self.leftover)}): not on this sheet, still in the basket")
             title.setWordWrap(True)
             self.side_layout.addWidget(title)
             for piece in self.leftover:
-                name = QLabel()
-                name.setText(name.fontMetrics().elidedText(os.path.basename(piece.path),
-                                                           Qt.TextElideMode.ElideMiddle, 330))
-                name.setToolTip(piece.path)
-                name.setStyleSheet("color: palette(placeholder-text);")
-                self.side_layout.addWidget(name)
+                self.side_layout.addWidget(self._waiting_row(piece))
+            how = QLabel("Drag a waiting photo onto the sheet, or click 📌, and it's arranged again around the "
+                         "must-print photos.")
+            how.setWordWrap(True)
+            how.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
+            self.side_layout.addWidget(how)
         self.select(self.view.selected)
         hint = QLabel("☀ Brighter: on the sheet only (the print copy isn't changed), each photo its own amount "
                       f"(Edit's Brightness; {print_sheet.BRIGHTER} is your External Editor's brightness layer).")
@@ -451,6 +514,8 @@ class PrintSheetWindow(QDialog):
         name.setCursor(Qt.CursorShape.PointingHandCursor)
         name.mousePressEvent = lambda _e: self.select(piece)  # type: ignore[method-assign]
         self.names[id(piece)] = name
+        h.addWidget(self._pin_button(piece, "📌"))
+        h.addWidget(self._thumb(piece))
         check = QCheckBox("☀")
         check.setToolTip("Brighter on the sheet")
         check.setChecked(bool(piece.brighter))
@@ -473,6 +538,53 @@ class PrintSheetWindow(QDialog):
         h.addWidget(check)
         h.addWidget(amount)
         return row
+
+    # ---------------------------------------------------------------- 📌 Must print (the user's request, 0.7.92)
+    def _pin_button(self, piece: Piece, text: str) -> QToolButton:
+        pin = QToolButton()
+        pin.setText(text)
+        pin.setCheckable(True)
+        pin.setChecked(piece.must)
+        pin.setStyleSheet(PIN_STYLE)
+        pin.setToolTip("Must print: on this sheet whatever else fits (click again to let it wait)")
+        pin.toggled.connect(lambda on: self.pin(piece, on))
+        return pin
+
+    def _thumb(self, piece: Piece) -> QLabel:
+        box = QLabel()
+        box.setFixedSize(30, 22)
+        box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        image = self.thumbs.get(piece.path)
+        if image is not None:
+            box.setPixmap(QPixmap.fromImage(_qimage(image)).scaled(
+                30, 22, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        return box
+
+    def _waiting_row(self, piece: Piece) -> QWidget:
+        row = _WaitingRow(piece.path)
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addWidget(self._pin_button(piece, "📌 Must print"))
+        h.addWidget(self._thumb(piece))
+        name = QLabel()
+        name.setText(name.fontMetrics().elidedText(os.path.basename(piece.path), Qt.TextElideMode.ElideMiddle, 230))
+        name.setToolTip(piece.path + "\n(drag it onto the sheet to print it)")
+        name.setMinimumWidth(40)
+        h.addWidget(name, 1)
+        return row
+
+    def pin(self, piece: Piece, on: bool) -> None:
+        """📌 on or off: the sheet arranged again, the must-print photos first."""
+        if piece.must == on:
+            return
+        piece.must = on
+        self.arrange()
+
+    def pin_path(self, path: str) -> None:
+        piece = next((p for p in self.leftover if p.path == path), None) or \
+            next((p for p in self.pieces if p.path == path), None)
+        if piece is not None:
+            self.pin(piece, True)
 
     # ---------------------------------------------------------------- ☀ remembered (the user's request)
     def _brighter_of(self, path: str) -> int:

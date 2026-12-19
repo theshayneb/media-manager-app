@@ -182,7 +182,7 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     assert by_path[paths[0]].label == "Mini album" and by_path[paths[1]].label == "Blue"
     assert by_path[paths[2]].label == "" and by_path[paths[2]].week.startswith("Week ")
     assert len(sheet.sheets) == 1 and len(sheet.sheets[0].placed) == 6  # one full sheet only
-    assert len(sheet.leftover) == 2 and "2 left over" in sheet.page_label.text()
+    assert len(sheet.leftover) == 2 and "2 waiting" in sheet.page_label.text()
     on_sheet = [p.piece.path for p in sheet.sheets[0].placed]
     left = [p.path for p in sheet.leftover]
     # Picking a photo on the sheet colours its name in the list (and a name picks the photo).
@@ -539,4 +539,62 @@ def test_brighter_remembered(tmp_path):
     third = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a)])
     assert third.pieces[0].brighter == 30 and third.list_area.findChildren(QCheckBox)[0].isChecked()  # …ticked again
     third.close()
+    win.close()
+
+
+def test_must_print_photos_go_on_the_sheet_first():
+    """📌 Must print (the user's request): a photo left over goes on the sheet when pinned, the rest fitted round it."""
+    many = pieces("3x4", "3x4", "3x4", "3x4", "3x4", "3x4", "6x4", "3x8", "6x8")
+    sheets, _ = arrange(many)
+    on = {p.piece.path for p in sheets[0].placed}
+    waiting = [p for p in many if p.path not in on]
+    assert waiting  # some don't fit with the six 3x4s
+    waiting[0].must = True
+    sheets, _ = arrange(many)
+    on = [p.piece for p in sheets[0].placed]
+    assert waiting[0] in on and len(on) > 1  # on, with others round it
+    assert not print_sheet.cuts_cross_a_photo(sheets[0])
+
+
+def test_print_sheet_window_waiting_and_must_print(tmp_path):
+    from PIL import Image
+    from PySide6.QtCore import QMimeData
+    from PySide6.QtWidgets import QApplication, QToolButton
+
+    from media_manager.print_sheet_window import WAITING_MIME, PrintSheetWindow
+
+    QApplication.instance() or QApplication([])
+    paths = []
+    for i, size in enumerate(["3x4"] * 6 + ["6x4", "3x8", "6x8"]):
+        p = tmp_path / f"P{i} - {size} No.jpg"
+        Image.new("RGB", SIZES[size], (200, 180, 150)).save(p)
+        paths.append(str(p))
+    from media_manager.app import build_window
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    win = build_window()
+    sheet = PrintSheetWindow(win.photos, win.media, paths)
+    assert sheet.leftover and "waiting for the next one" in sheet.page_label.text()
+    pins = [b for b in sheet.list_area.findChildren(QToolButton) if b.text() == "📌 Must print"]
+    assert len(pins) == len(sheet.leftover)  # one per waiting photo
+    first = sheet.leftover[0]
+    pins[0].click()  # pinned: on the sheet now
+    assert first.must and first in [p.piece for p in sheet.sheets[0].placed]
+    # Dragging a waiting photo onto the sheet pins it too.
+    other = sheet.leftover[0]
+    data = QMimeData()
+    data.setData(WAITING_MIME, other.path.encode("utf-8"))
+    sheet.view.pinned.emit(bytes(data.data(WAITING_MIME)).decode("utf-8"))
+    assert other.must
+    # More must-print photos than one sheet holds: the note says which are left out.
+    for piece in sheet.pieces:
+        piece.must = True
+    sheet.arrange()
+    assert sheet.note.text().startswith("📌") and sheet.leftover
+    for piece in sheet.pieces:
+        piece.must = False
+    sheet.arrange()
+    assert not sheet.note.text().startswith("📌")
+    sheet.close()
     win.close()
