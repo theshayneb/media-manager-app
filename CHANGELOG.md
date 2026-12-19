@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.106
+
+- Bug 49: clicking a keyword did nothing while a big folder (the Library) was still reading its tags: the click waited behind all of that reading. Saving now goes first.
+- The tags read so far are kept every minute, so closing Media Manager half way through reading a big folder no longer loses that work.
+
 ## 0.7.105
 
 - Photos' search box ("Search…") finds keywords too: every word you type is in the photo's name or one of its keywords.

@@ -47,7 +47,10 @@ class Background:
         self._relay = _Relay()
         self.pending = 0  # jobs started whose results haven't been delivered yet
 
-    def run(self, fn: Callable[[], Any], callback: Callable[[Any, str | None], None] | None = None) -> None:
+    def run(self, fn: Callable[[], Any], callback: Callable[[Any, str | None], None] | None = None,
+            priority: int = 0) -> None:
+        """Jobs run in order; a lower priority waits behind every other queued job (Media Manager, Bug 49: reading a
+        big folder's tags no longer holds up a keyword the user just clicked)."""
         self.pending += 1
 
         def done(result: Any, error: str | None) -> None:
@@ -55,7 +58,7 @@ class Background:
             if callback:
                 callback(result, error)
 
-        self.pool.start(_Task(self._relay, fn, done))
+        self.pool.start(_Task(self._relay, fn, done), priority)
 
     def wait(self, msecs: int = -1) -> bool:
         return self.pool.waitForDone(msecs)

@@ -10,6 +10,8 @@ from PySide6.QtCore import QTimer
 MIN_WAIT_MS = 1500
 WAIT_PER_PHOTO_MS = 0.1  # (40,000 photos: about 5.5 s between rebuilds)
 MAX_WAIT_MS = 8000
+SAVE_EVERY_MS = 60_000  # Bug 49: the tags read so far are kept every minute (Photo Manager saved them only 5 s after
+#                        the last chunk, so a long first read closed half way kept nothing)
 
 
 def wait_ms(count: int) -> int:
@@ -23,6 +25,9 @@ class MetaBatch:
         self.timer = QTimer(photos)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.flush)
+        self.saver = QTimer(photos)
+        self.saver.timeout.connect(photos.model.meta_cache.save)  # (does nothing when nothing new was read)
+        self.saver.start(SAVE_EVERY_MS)
         self._original = photos._meta_loaded
         photos._meta_loaded = self._meta_loaded
 

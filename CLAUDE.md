@@ -269,6 +269,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (32k photos, years folded): the shell sets photos.grid to SinglePass (~1.5 s for 32k unfolded, under 1 s folded).
   Bug 48 (0.7.104): the delegate's sizeHint read index.data(ItemRole), which requests the thumbnail, so a single-pass
   layout queued all 32k (the Library click took ~50 s); sizeHint reads model.rows directly (changed in photo_manager).
+  Bug 49 (0.7.106): writes waited behind ~320 queued tag-read chunks on photos.bg (one thread): workers.Background.run(priority=)
+  and _load_meta's chunks at -1 (changed in photo_manager); meta_batch.saver saves the meta cache every 60 s.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

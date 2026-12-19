@@ -976,7 +976,8 @@ class MainWindow(QMainWindow):
         generation = self.model.generation
         for start in range(0, len(paths), META_CHUNK):
             chunk = paths[start : start + META_CHUNK]
-            self.bg.run(lambda c=chunk: self._read_meta(c, generation), self._meta_loaded)
+            # Media Manager (Bug 49): behind any write or file job asked for meanwhile
+            self.bg.run(lambda c=chunk: self._read_meta(c, generation), self._meta_loaded, priority=-1)
 
     def _meta_loaded(self, metas: dict[str, Meta] | None, error: str | None) -> None:
         if error:
