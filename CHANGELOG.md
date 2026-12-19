@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.85
+
+- **Bug 40:** a print copy made from another print copy ("… - 3x4 Border - 4x4 Border.jpg") went into a pocket of
+  its old size (3x4) instead of its new one (4x4). The last "<size> Border/No" in the name counts now.
+
 ## 0.7.84
 
 - Edit: the top row is Crop, Flip ↔, Flip ↕ (two buttons now, their icons show the direction), Rotate, Blur |

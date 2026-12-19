@@ -75,9 +75,17 @@ def by_name(page: str, name: str | None) -> Layout | None:
 _SIZE = re.compile(r"(?<![\d.])(\d{1,2})\s*[x×]\s*(\d{1,2})(?![\d.])", re.IGNORECASE)
 
 
+_PRINTED = re.compile(r"\s+(?:Border|No)\b", re.IGNORECASE)
+
+
 def size_in_name(path: str) -> str | None:
-    """The print size in a file's name: "12-06-2026 - 3x4 Border.jpg" → "3x4"; None when there's none."""
-    m = _SIZE.search(os.path.basename(path))
+    """The print size in a file's name: "12-06-2026 - 3x4 Border.jpg" → "3x4"; None when there's none.
+    A print copy made from another one ("… - 3x4 Border - 4x4 Border.jpg") is the LAST "<size> Border/No" (Print
+    size adds its own at the end; Bug 40); else the first size (a card: "3x4 - Joy - 12-06-2026.jpg")."""
+    name = os.path.basename(path)
+    found = list(_SIZE.finditer(name))
+    printed = [m for m in found if _PRINTED.match(name, m.end())]
+    m = (printed or found or [None])[-1 if printed else 0]
     return f"{int(m.group(1))}x{int(m.group(2))}" if m else None
 
 

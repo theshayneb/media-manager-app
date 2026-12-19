@@ -192,6 +192,9 @@ def test_december_daily_shows_every_day(tmp_path):
     win.layouts_tab.open_size("2x2")
     texts = [cards.list.item(n).text() for n in range(cards.list.count())]
     assert any(t.startswith("2x2 - Joy") for t in texts) and not any(t.startswith("3x4 - Merry") for t in texts)
+    strip.jump(7)
+    layouts_tab.refresh()
+    assert cards.opened == {"6x4"} and cards.list.count() == 2  # another day: 2x2 folded again
 
     pic = strip.grab()  # draws without trouble (full, started and empty days)
     assert not pic.isNull()

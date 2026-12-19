@@ -27,6 +27,8 @@ def test_size_in_the_name():
     assert day_plan.size_in_name(r"C:\\P\\12-06-2026 01-12-28 AM - 6x4 Border.jpg") == "6x4"
     assert day_plan.size_in_name("3x4 - December Daily 2 photos - 12-06-2026.jpg") == "3x4"
     assert day_plan.size_in_name("2026-12-08 - 2×2 No.jpg") == "2x2"
+    assert day_plan.size_in_name("PXL_20261216_225931123 - 3x4 Border - 4x4 Border.jpg") == "4x4"  # Bug 40
+    assert day_plan.size_in_name("3x4 - 4x4 Joy - 12-06-2026.jpg") == "3x4"  # a card: its size first
     assert day_plan.size_in_name("IMG_2210.jpg") is None
     assert day_plan.size_in_name("1920x1080 wallpaper.jpg") is None
 
