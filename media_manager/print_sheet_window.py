@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QToolButton,
     QVBoxLayout,
@@ -607,6 +608,7 @@ class PrintSheetWindow(QDialog):
     def _colour_box(self) -> QFrame:
         """Under "On this sheet": the selected photo's brightness, warmth, tint and contrast, for the sheet only."""
         box = QFrame()
+        box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # (never wider than the panel)
         box.setObjectName("colourBox")
         box.setStyleSheet("#colourBox { border: 1px solid palette(mid); border-radius: 5px; }")
         v = QVBoxLayout(box)
@@ -616,6 +618,7 @@ class PrintSheetWindow(QDialog):
         title = QLabel("<b>Colour for printing</b>")
         self.colour_name = QLabel("")
         self.colour_name.setStyleSheet(DIM_STYLE)
+        self.colour_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.colour_reset = QPushButton("Reset")
         self.colour_reset.setStyleSheet(RESET_STYLE)
         self.colour_reset.setToolTip("Back to the photo as it is (no change on the sheet)")
@@ -679,7 +682,8 @@ class PrintSheetWindow(QDialog):
         self._quiet = False
         name = os.path.splitext(os.path.basename(piece.path))[0] if piece else ""
         self.colour_name.setText(("· " + self.colour_name.fontMetrics().elidedText(
-            name, Qt.TextElideMode.ElideMiddle, 150)) if piece else "· click a photo to change it")
+            name, Qt.TextElideMode.ElideMiddle, 120)) if piece else "· click a photo")
+        self.colour_name.setToolTip(piece.path if piece else "Click a photo on the sheet or in the list to change it")
         self.colour_reset.setEnabled(piece is not None)
         self.colour_all.setEnabled(piece is not None)
 
