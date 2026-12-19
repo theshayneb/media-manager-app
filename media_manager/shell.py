@@ -41,7 +41,7 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, icons, photo_library, photo_views, scrub, trim
+from . import __version__, bars, icons, meta_batch, photo_library, photo_views, scrub, trim
 from .books.window import BooksWindow
 from .movies import watch
 from .movies.window import KINDS, MoviesWindow
@@ -309,6 +309,7 @@ class MediaWindow(QMainWindow):
             tools.addSeparator()
             tools.addAction("Library folder…", self.choose_library_folder)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
+        self.meta_batch = meta_batch.MetaBatch(self.photos)  # Bug 46: fewer grid rebuilds while tags are read
         self.reverse_sort.views = self.photo_views
         from .basket import Basket
 

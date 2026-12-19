@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.101
+
+- Bug 46: a big Photos folder (the Library with 40,000 photos) no longer flashes for minutes while its tags are read: the grid is rebuilt every few seconds and once at the end, not after every 100 photos.
+
 ## 0.7.100
 
 - Folders list: more space above Music, Movies & TV and Books, so the kinds of media stand apart.
