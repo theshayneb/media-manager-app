@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.94
+
+- Edit's Text tool: clicking a text once picks its box (not typing yet): the arrow keys nudge it 1 pixel, Shift+arrow
+  10. Click inside the box, double-click it or type a letter to edit the words. Esc puts it back as it is. A new box
+  you draw is typed in straight away, as before.
+
 ## 0.7.93
 
 - Layouts tab (approved mock-up): drag a print from one pocket of the week's spread to another the same shape (either

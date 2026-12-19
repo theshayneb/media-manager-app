@@ -258,8 +258,60 @@ class TextBox(QFrame):
         self.edit.installEventFilter(self)
         self._drag: tuple[str, QPointF, tuple] | None = None
         self.base = (False, False)  # the bold/italic the whole text is shown in (words can differ: spans)
+        # Picked (0.7.94, the user's choice): a text clicked once has its box picked, not typed in: the arrows
+        # nudge it (Shift: 10 times as far); a click in it, a double-click or typing a letter starts typing.
+        self.picked = False
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setMouseTracking(True)
         self.hide()
+
+    def pick(self) -> None:
+        self.picked = True
+        self.setFocus()
+
+    def type_in(self) -> None:
+        self.picked = False
+        self.edit.setFocus()
+
+    def nudge(self, dx: int, dy: int) -> None:
+        """The box moved dx, dy screen pixels (kept on the card)."""
+        rect = self.tools.view.view.picture_rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        x0, y0, x1, y1 = self.box
+        fx = max(-x0, min(1 - x1, dx / rect.width()))
+        fy = max(-y0, min(1 - y1, dy / rect.height()))
+        self.box = (x0 + fx, y0 + fy, x1 + fx, y1 + fy)
+        self.place()
+        self.tools.view.view.update()
+
+    def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        from .edit_view import ARROWS
+
+        key, mods = event.key(), event.modifiers()
+        if self.picked and key in ARROWS and not mods & (Qt.KeyboardModifier.ControlModifier |
+                                                         Qt.KeyboardModifier.AltModifier):
+            step = 10 if mods & Qt.KeyboardModifier.ShiftModifier else 1
+            dx, dy = ARROWS[key]
+            self.nudge(dx * step, dy * step)
+            return
+        if self.picked and key == Qt.Key.Key_Escape:  # done with it (as it is)
+            self.tools.add_text()
+            return
+        text = event.text()
+        if self.picked and text and text.isprintable() and not mods & (Qt.KeyboardModifier.ControlModifier |
+                                                                       Qt.KeyboardModifier.AltModifier):
+            self.type_in()  # a letter typed: typing, at the end of the text
+            self.edit.moveCursor(QTextCursor.MoveOperation.End)
+            self.edit.insertPlainText(text)
+            return
+        if self.picked and mods & Qt.KeyboardModifier.ControlModifier and key in (Qt.Key.Key_C, Qt.Key.Key_V):
+            self.tools.copy_box() if key == Qt.Key.Key_C else self.tools.paste_box()
+            return
+        super().keyPressEvent(event)
+
+    def mouseDoubleClickEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        self.type_in()
 
     def spans(self) -> tuple:
         """The words shown bold/italic unlike the rest."""
@@ -407,11 +459,13 @@ class TextBox(QFrame):
         self._drag = None
         self.tools.centred = (False, False)
         self.tools.view.view.update()
-        self.edit.setFocus()
+        self.setFocus() if self.picked else self.edit.setFocus()
 
     def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
         from PySide6.QtCore import QEvent
 
+        if obj is self.edit and event.type() == QEvent.Type.FocusIn:
+            self.picked = False  # (clicked into: typing)
         if obj is self.edit and event.type() == QEvent.Type.KeyPress:
             key, mods = event.key(), event.modifiers()
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and mods & Qt.KeyboardModifier.ControlModifier:
@@ -1127,7 +1181,7 @@ class CardTools:
         rect = self.view.view.picture_rect()
         return step.size * self.dpi / 72 * rect.width() / max(1, self.full_width)
 
-    def _start_text(self, step: TextStep, index: int) -> None:
+    def _start_text(self, step: TextStep, index: int, picked: bool = False) -> None:
         self.editing, self._edit_at = step, index
         self.box.box = step.box
         self.box.edit.setPlainText(step.text)
@@ -1135,8 +1189,8 @@ class CardTools:
         self.box.style(step, self.screen_pixels(step))  # (its words' bold/italic too)
         self.box.show()
         self.box.raise_()
-        self.box.edit.setFocus()
         self.box.edit.moveCursor(QTextCursor.MoveOperation.End)
+        self.box.pick() if picked else self.box.type_in()
 
     def _open_text(self, index: int) -> None:
         """A text added before: back into the box (its style into the bar), out of the picture until added again."""
@@ -1152,7 +1206,7 @@ class CardTools:
         self.text_colour.show_colour(step.colour)
         self._loading = False
         self._changed()
-        self._start_text(step, index)
+        self._start_text(step, index, picked=True)  # (picked: the arrows nudge it; typing edits it)
 
     def _restyle(self) -> None:
         if self.editing is not None:

@@ -148,6 +148,19 @@ def test_edit_view_fill_text_and_save_a_copy(tmp_path, monkeypatch):
     fx, fy = (text.box[0] + text.box[2]) / 2, (text.box[1] + text.box[3]) / 2
     _click(view.view, QPointF(rect.left() + rect.width() * fx, rect.top() + rect.height() * fy))
     assert card.editing is not None and card.box.edit.toPlainText() == "Snow day ❄" and len(card.steps) == 1
+    # Picked, not typed in (0.7.94): the arrows nudge the box (Shift: 10 px); a letter typed starts typing.
+    from PySide6.QtTest import QTest
+
+    assert card.box.picked
+    x0, y0 = card.box.box[0], card.box.box[1]
+    QTest.keyClick(card.box, Qt.Key.Key_Right)
+    QTest.keyClick(card.box, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
+    assert abs((card.box.box[0] - x0) * rect.width() - 1) < 0.01
+    assert abs((card.box.box[1] - y0) * rect.height() - 10) < 0.01
+    assert card.box.edit.toPlainText() == "Snow day ❄"  # (the arrows didn't move a typing cursor)
+    QTest.keyClick(card.box, Qt.Key.Key_Exclam, Qt.KeyboardModifier.NoModifier)
+    assert not card.box.picked and card.box.edit.toPlainText() == "Snow day ❄!"
+    card.box.edit.setPlainText("Snow day ❄")
     assert view.foot_shown() == "text"
     card.done_text.click()  # Done: adds it back and closes Text, so Save shows again
     assert len(card.steps) == 2 and card.tool == "" and view.foot_shown() == "main"
