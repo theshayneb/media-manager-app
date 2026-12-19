@@ -4,7 +4,7 @@
 
 - Edit: Print size (and Crop) closing by itself couldn't be made to happen here, so every time one closes, what
   closed it (a key, a button, the photo reloading…) is noted in edit.log in the app's cache folder
-  (%LOCALAPPDATA%\\MediaManager). Nothing changes on screen.
+  (%LOCALAPPDATA%\MediaManager). Nothing changes on screen.
 
 ## 0.7.94
 
