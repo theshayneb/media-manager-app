@@ -434,6 +434,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     search.setMaximumWidth(170)
     search.setMinimumWidth(120)
     _add_photo_search(photos, search)
+    photos.search_box = search  # (saved filters keep its words: photo_views)
 
     icons.search_box(search)
     shared_icons(rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), refresh)

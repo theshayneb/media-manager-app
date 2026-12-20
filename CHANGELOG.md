@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.117
+
+- Photos: Filter › Save as a folder… (and the Folders list's right-click › Save the current filter as a folder…)
+  saves what's shown — the folder (or the Library), its Filter and the search words — as its own entry in the
+  Folders list, like Music's saved searches. Right-click it: Rename…, Use the current filter (while it's shown),
+  Remove from the list. The folder it came from goes back to showing everything.
+
 ## 0.7.116
 
 One look in every section (your approved mock-ups A–L):

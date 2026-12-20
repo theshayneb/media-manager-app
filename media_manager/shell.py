@@ -370,6 +370,9 @@ class MediaWindow(QMainWindow):
             tools.addSeparator()
             tools.addAction("Library folder…", self.choose_library_folder)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
+        # Filter › Save as a folder… (0.7.117, the user's request: like Music's saved searches); after Photo
+        # Manager's own items (its menu is built each time it opens)
+        self.photos.filter_menu.aboutToShow.connect(self._filter_menu_save)
         self.meta_batch = meta_batch.MetaBatch(self.photos)  # Bug 46: fewer grid rebuilds while tags are read
         from .reading_status import ReadingStatus
 
@@ -588,6 +591,11 @@ class MediaWindow(QMainWindow):
             entries.sort(key=lambda e: order.index(e[0]) if e[0] in order else len(order))
         return out
 
+    def _filter_menu_save(self) -> None:
+        menu = self.photos.filter_menu
+        menu.addSeparator()
+        menu.addAction("Save as a folder…", self.photo_views.save_filter)
+
     def display_name(self, key: str, default: str) -> str:
         """The name a folder shows in the Folders list: the one you gave it (right-click › Rename…), else its own."""
         return self.media.folder_names.get(key) or default
@@ -704,7 +712,7 @@ class MediaWindow(QMainWindow):
                 if key.startswith(photo_views.KEY) and (view := self.photo_views.find(key)):
                     from photo_manager.ui.grid import LABEL_COLORS
 
-                    colour = LABEL_COLORS.get(view["label"])
+                    colour = LABEL_COLORS.get(view.get("label", ""))
                     item.setData(BAR_ROLE, colour.name() if colour else None)
                 counts = getattr(self, "folder_counts", None)
                 if counts is not None and key in counts.counts:
@@ -759,7 +767,8 @@ class MediaWindow(QMainWindow):
     def _show_counts(self) -> None:
         counts = dict(self.folder_counts.counts)
         for v in self.media.photo_views if self.photo_views.index.entries else ():  # label views: in every folder
-            counts[photo_views.KEY + v["id"]] = self.photo_views.index.count(v["label"])
+            if not photo_views.is_filter(v):  # (a saved filter: not counted)
+                counts[photo_views.KEY + v["id"]] = self.photo_views.index.count(v["label"])
         for row in range(self.list.count()):
             item = self.list.item(row)
             key = item.data(KEY_ROLE)
@@ -1043,10 +1052,14 @@ class MediaWindow(QMainWindow):
                 menu.addAction("Remove from Favorites", lambda: self.photos.toggle_favorite(key[4:]))
                 menu.addSeparator()
             if key.startswith(photo_views.KEY):
-                menu.addAction("Rename or change…", lambda: self.photo_views.change(key))
+                saved = photo_views.is_filter(self.photo_views.find(key))
+                menu.addAction("Rename…" if saved else "Rename or change…", lambda: self.photo_views.change(key))
+                if saved and self.photo_views.active is self.photo_views.find(key):
+                    menu.addAction("Use the current filter", lambda: self.photo_views.update_filter(key))
                 menu.addAction("Remove from the list", lambda: self.photo_views.remove(key))
                 menu.addSeparator()
             menu.addAction("Open a folder…", lambda: bars._open_photo_folder(self.photos))
+            menu.addAction("Save the current filter as a folder…", self.photo_views.save_filter)
         elif kind == "movies":
             if key.startswith("movie:"):
                 menu.addAction("Remove from the list", lambda: self.movies.remove_folder(key[6:]))

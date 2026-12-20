@@ -319,6 +319,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   spacing 10. I/J: Movies prev/next (step) at Music's sizes; Movies/Books `summary` (left) + `status` (right).
   Folder display names (the user's request): media.folder_names, `display_name`/`rename_entry` (right-click
   Rename… for any entry without its own: Music folders/searches and label views keep theirs).
+- 0.7.117 (the user's request: like Music's saved searches): saved Photos filters = media.photo_views entries with
+  "kind": "filter" (folder or "library", filters (sets as lists: `filters_to`/`filters_from`), search, group, sort,
+  reverse). `PhotoViews.show_filter`/`save_filter`/`update_filter`; `photos.search_box` (set by bars); Filter menu's
+  "Save as a folder…" added on aboutToShow (shell `_filter_menu_save`); no count and no colour bar for them.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

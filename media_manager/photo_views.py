@@ -6,6 +6,9 @@ Camera Roll and the print folder (Project Life) only (label_index: looked throug
 shown and every 30 minutes).
 
 A view: {"id", "name", "folder", "label", "group", "sort"} in MediaSettings.photo_views.
+A saved filter (0.7.117, the user's request: like Music's saved searches) is a view too: {"id", "name", "kind":
+"filter", "folder" (or "library": True), "filters", "search", "group", "sort", "reverse"} = that folder with that
+Filter and those search words, shown with its own grouping and sort.
 """
 
 from __future__ import annotations
@@ -123,7 +126,9 @@ class PhotoViews:
 
     # -------------------------------------------------------------- the Folders list
     def entries(self) -> list[tuple[str, str, str]]:
-        return [(KEY + v["id"], v["name"], f"The {v['label']} photos in every folder") for v in self.media.photo_views]
+        return [(KEY + v["id"], v["name"],
+                 filter_tip(v) if is_filter(v) else f"The {v['label']} photos in every folder")
+                for v in self.media.photo_views]
 
     def find(self, key: str) -> dict | None:
         return next((v for v in self.media.photo_views if KEY + v["id"] == key), None)
@@ -260,6 +265,9 @@ class PhotoViews:
                           "printed": False, "not_printed": False, "missing": False}  # its own Filter
 
     def show(self, view: dict) -> None:
+        if is_filter(view):
+            self.show_filter(view)
+            return
         photos = self.photos
         roots = self.roots()
         if not roots:
@@ -297,6 +305,94 @@ class PhotoViews:
         photos.apply_filter()
         self.look()  # (anything labelled since comes in when it's done)
 
+    def show_filter(self, view: dict) -> None:
+        """A saved filter: its folder (or the Library) with its Filter and search words."""
+        photos = self.photos
+        if view.get("library"):
+            folder = photo_library.root(self.media)
+        else:
+            folder = view.get("folder", "")
+        if not folder or not os.path.isdir(folder):
+            photos.status.setText(f"Can't open {folder or 'the Library folder'} (is the drive connected?)")
+            return
+        self._start(view)
+        photos.model.every_day = None
+        photos.view_passes = None
+        photos.hide_labelled = None
+        if view.get("library"):
+            online = self.online
+            photos.model.listing = lambda: photo_library.listing(folder, online)
+            photos.model.skip_reading = lambda path: os.path.normcase(path) in online
+        else:
+            photos.model.listing = None
+            photos.model.skip_reading = None
+        photos.filters = filters_from(view.get("filters"))
+        self._show_sort(view.get("sort") or self._main["sort"])
+        self._show_reverse(view.get("reverse", self._main["reverse"]))
+        self.where = folder
+        search = getattr(photos, "search_box", None)
+        if search is not None:
+            search.blockSignals(True)
+            search.setText(view.get("search", ""))
+            search.blockSignals(False)
+        photos.open_folder(folder)
+        photos.apply_filter()
+
+    def save_filter(self) -> None:
+        """Photos' Filter › Save as a folder… / the Folders list's right-click: what's shown now (the folder, its
+        Filter and the search words) as its own Folders-list entry (like Music's Save the current music search)."""
+        from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+        photos = self.photos
+        search = getattr(photos, "search_box", None)
+        words = search.text().strip() if search is not None else ""
+        active = self.active
+        if active is not None and not active.get("library") and not is_filter(active):
+            QMessageBox.information(photos, "Save as a folder", "Open a folder or the Library first (a label view "
+                                    "can't be saved with a filter).")
+            return
+        if not has_filter(photos.filters) and not words:
+            QMessageBox.information(photos, "Save as a folder", "Choose something in Filter, or type in the search "
+                                    "box, then save it here.")
+            return
+        library = bool(active and (active.get("library") or (is_filter(active) and active.get("library"))))
+        folder = "" if library else (self.where if active else photos.model.folder)
+        if not library and not folder:
+            return
+        name, ok = QInputDialog.getText(photos, "Save as a folder", "Name in the Folders list:",
+                                        text=describe(photos.filters, words))
+        if not ok or not name.strip():
+            return
+        view = {"id": uuid.uuid4().hex[:8], "name": name.strip(), "kind": "filter", "folder": folder,
+                "library": library, "filters": filters_to(photos.filters), "search": words,
+                "group": photos.model.group_by, "sort": photos.sort_combo.currentData() or photos.settings.sort_by,
+                "reverse": bool(getattr(photos.model, "reverse", False))}
+        # The filter now lives in its own entry: where it came from goes back to showing everything (as Music).
+        if active is None:
+            photos.filters = filters_from(None)
+        if search is not None:
+            search.blockSignals(True)
+            search.clear()
+            search.blockSignals(False)
+        self.media.photo_views.append(view)
+        self.media.save()
+        self.shell.fill()
+        item = self.shell._item("photos", KEY + view["id"])
+        if item is not None:
+            self.shell.list.setCurrentItem(item)
+            self.shell._clicked(item)
+
+    def update_filter(self, key: str) -> None:
+        """Right-click › Use the current filter: the saved filter becomes what Filter and the search box say now."""
+        view = self.find(key)
+        if view is None or not is_filter(view):
+            return
+        search = getattr(self.photos, "search_box", None)
+        view["filters"] = filters_to(self.photos.filters)
+        view["search"] = search.text().strip() if search is not None else ""
+        self.media.save()
+        self.shell.fill()
+
     def _plain(self, folder: str) -> bool:
         """The user's rule: a labelled photo is for its label's album, not regular Project Life, so the Project Life
         folder (and its folders) doesn't show them (0.7.69); their label views do. Returns whether it hides any."""
@@ -310,7 +406,13 @@ class PhotoViews:
         if self.active is None:
             return
         photos = self.photos
+        was = self.active
         self.active = None
+        search = getattr(photos, "search_box", None)
+        if is_filter(was) and search is not None:  # (its search words were its own)
+            search.blockSignals(True)
+            search.clear()
+            search.blockSignals(False)
         photos.model.listing = None
         photos.model.skip_reading = None
         photos.model.every_day = None
@@ -429,6 +531,15 @@ class PhotoViews:
 
     def change(self, key: str) -> None:
         view = self.find(key)
+        if view and is_filter(view):
+            from PySide6.QtWidgets import QInputDialog
+
+            name, ok = QInputDialog.getText(self.photos, "Rename", "Name in the Folders list:", text=view["name"])
+            if ok and name.strip():
+                view["name"] = name.strip()
+                self.media.save()
+                self.shell.fill()
+            return
         if view and self.edit(view):
             self.media.save()
             self.shell.fill()
@@ -444,3 +555,48 @@ class PhotoViews:
         self.media.photo_views.remove(view)
         self.media.save()
         self.shell.fill()
+
+
+# ------------------------------------------------------------------ saved filters (0.7.117)
+SET_KEYS = ("types", "labels")
+FILTER_WORDS = {"needs_rename": "needs rename", "no_keywords": "no keywords", "missing": "missing data",
+                "printed": "printed", "not_printed": "not printed"}
+
+
+def is_filter(view: dict | None) -> bool:
+    return bool(view) and view.get("kind") == "filter"
+
+
+def filters_from(saved: dict | None) -> dict:
+    """Photos' Filter settings from a saved filter (lists → sets); nothing chosen when there's none."""
+    out = {"types": set(), "labels": set(), "needs_rename": False, "no_keywords": False,
+           "printed": False, "not_printed": False, "missing": False}
+    for key, value in (saved or {}).items():
+        if key in SET_KEYS:
+            out[key] = set(value or [])
+        elif key in out:
+            out[key] = bool(value)
+    return out
+
+
+def filters_to(filters: dict) -> dict:
+    return {k: (sorted(v) if isinstance(v, set) else bool(v)) for k, v in filters.items()}
+
+
+def has_filter(filters: dict) -> bool:
+    return any(bool(v) for v in filters.values())
+
+
+def describe(filters: dict, words: str = "") -> str:
+    """A name for a saved filter, from what it shows (e.g. "Red, JPG", "no keywords", "beach")."""
+    labels = {"Star": "Starred", "Bookmark": "Bookmarked", "None": "No label"}
+    parts = [labels.get(x, x) for x in sorted(filters.get("labels") or [])] + sorted(filters.get("types") or [])
+    parts += [text for key, text in FILTER_WORDS.items() if filters.get(key)]
+    if words:
+        parts.insert(0, words)
+    return ", ".join(parts) or "Filter"
+
+
+def filter_tip(view: dict) -> str:
+    where = "the Library" if view.get("library") else view.get("folder", "")
+    return f"{describe(filters_from(view.get('filters')), view.get('search', ''))} in {where}"
