@@ -644,6 +644,8 @@ class KeywordPanel(QWidget):
         layout.addWidget(self.chips_host)
 
         self.buttons: dict[str, QPushButton] = {}
+        # Media Manager (0.7.108): set by the shell; right-click a keyword › "Rename “X” everywhere…"
+        self.rename_keyword = None
         self._reload_sets()
 
     # -- sets --
@@ -744,8 +746,15 @@ class KeywordPanel(QWidget):
 
     def _button_menu(self, keyword: str, button: QPushButton) -> None:
         menu = QMenu(self)
+        if self.rename_keyword is not None:
+            menu.addAction(f"Rename “{keyword}” everywhere…", lambda: self.rename_keyword(keyword))
         menu.addAction(f"Remove “{keyword}” from this set", lambda: self._forget(keyword))
         menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def _chip_menu(self, keyword: str, chip: QPushButton) -> None:
+        menu = QMenu(self)
+        menu.addAction(f"Rename “{keyword}” everywhere…", lambda: self.rename_keyword(keyword))
+        menu.exec(chip.mapToGlobal(chip.rect().bottomLeft()))
 
     def _selection_counts(self) -> dict[str, int]:
         counts: dict[str, int] = {}
@@ -780,6 +789,9 @@ class KeywordPanel(QWidget):
             chip.setProperty("chip", True)
             chip.setToolTip(f"Remove “{kw}” from the selected files")
             chip.clicked.connect(lambda _=False, k=kw: self._write(remove=[k]))
+            if self.rename_keyword is not None:  # Media Manager (0.7.108)
+                chip.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                chip.customContextMenuRequested.connect(lambda _pos, k=kw, c=chip: self._chip_menu(k, c))
             self.chips.addWidget(chip)
         self.other_title.setVisible(bool(others))
         self.chips_host.setVisible(bool(others))

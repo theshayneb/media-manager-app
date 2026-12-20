@@ -89,6 +89,15 @@ class Store:
             self.db.execute("DELETE FROM shown WHERE person = ? AND path = ?", (person.lower(), path))
             self.db.execute("INSERT INTO shown VALUES (?, ?, ?, ?, ?, ?, ?)", (person.lower(), path, *box, embedding))
 
+    def rename(self, old: str, new: str) -> None:
+        """A person's keyword renamed (0.7.108): their answers and shown faces follow (merged if new had some)."""
+        if old.lower() == new.lower():
+            return
+        with self.lock, self.db:
+            self.db.execute("UPDATE OR IGNORE answers SET person = ? WHERE person = ?", (new.lower(), old.lower()))
+            self.db.execute("DELETE FROM answers WHERE person = ?", (old.lower(),))
+            self.db.execute("UPDATE shown SET person = ? WHERE person = ?", (new.lower(), old.lower()))
+
     def forget_shown(self, person: str) -> None:
         """"Choose their face again…" (0.7.105): the faces the user showed for them are forgotten (answers kept)."""
         with self.lock, self.db:

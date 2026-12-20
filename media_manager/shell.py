@@ -403,6 +403,8 @@ class MediaWindow(QMainWindow):
         clear.setText("")
         icons.put(clear, "eraser", 15)
         clear.setToolTip(clear.toolTip() or "None: remove all labels (color, star and bookmark)")
+        # Right-click a keyword › "Rename “X” everywhere…" (0.7.108, the user's approved mock-up)
+        self.photos.sidebar.keywords.rename_keyword = self.rename_keyword
         self.photos.sidebar.rename.foot.insertWidget(0, move)
         self.move_btn = move
         self._remember_collapsed()
@@ -874,6 +876,12 @@ class MediaWindow(QMainWindow):
         self._fit_details()
 
     # ------------------------------------------------------------ photo groups
+    def rename_keyword(self, keyword: str) -> None:
+        """Details › Keywords, right-click › Rename “X” everywhere…: every photo with it, the sets and People."""
+        from .keyword_rename_window import open_rename
+
+        self.keyword_rename = open_rename(self.photos, self.media, keyword, getattr(self, "people", None))
+
     def _remember_collapsed(self) -> None:
         """Collapsed photo groups are remembered for each folder and grouping (also after a restart); a label view
         (December Daily…) keeps its own: views all open the same folder underneath, and shared one list (0.7.75)."""

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.108
+
+- Rename a keyword everywhere: right-click a keyword in Details › Keywords (a button or an "Other keywords" chip) › "Rename “…” everywhere…". It finds every photo with it that Media Manager has read, in any folder, and saves the new name into them in the background (Stop stops it). It says how many photos haven't been read yet, which won't change.
+- Renaming to a keyword that already exists merges the two.
+- Your keyword sets (and the phone's, at its next sync) and People follow the new name: the person keeps what People learned about them.
+
 ## 0.7.107
 
 - Details: every section is a card, with its title on the left and a short summary on the right ("none", "2 on this photo", "not set", "1 file"). The cards no longer fold up.

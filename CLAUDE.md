@@ -278,6 +278,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (`_use_place`/`_add_place` put it first). Rename.foot = [Move to… (shell move_btn)] … [blue primary Rename]. Styles in
   main_window STYLE (card, cardTitle, primary, chip). Folders: FolderList.cards (one rounded card per section, CARD_* and
   ITEM_MARGIN in shell; an "end" item gives the last card room).
+  0.7.108 (approved mock-up): keyword rename = `keyword_rename.py` (no Qt: `find` in Photos' meta cache entries, trusted
+  only while size+mtime match; `unread` counts photos under `roots_for` (Library + favourites) not in the cache;
+  `renamed_list`/`rename_in_sets` merge) + `keyword_rename_window.py` (RenameKeywordDialog: chunks of CHUNK on photos.bg,
+  meta cache + model updated (`_saved`), Stop; sets/People (face_people + `Store.rename`) only when every photo is done).
+  Hook inside photo_manager: KeywordPanel.rename_keyword (set by the shell = MediaWindow.rename_keyword) adds the
+  right-click item on keyword buttons and "Other keywords" chips (`_chip_menu`).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
