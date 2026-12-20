@@ -76,3 +76,10 @@ def test_layouts_cards_follow_their_parts(tmp_path):
     win.templates.cards.setText('<b>Week 47\'s cards</b><br><span style="color: x">None yet</span>')
     assert tab.cards_card.summary.text() == "None yet" and tab.cards_lines.isHidden()
     win.close()
+
+
+def test_spread_planned_line_is_one_line(tmp_path):
+    win = _window(tmp_path)
+    verdict = win.layouts_tab.spread_card.summary
+    assert not verdict.wordWrap() and verdict.minimumWidth() <= 1
+    win.close()

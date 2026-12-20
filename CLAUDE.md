@@ -323,6 +323,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   "kind": "filter" (folder or "library", filters (sets as lists: `filters_to`/`filters_from`), search, group, sort,
   reverse). `PhotoViews.show_filter`/`save_filter`/`update_filter`; `photos.search_box` (set by bars); Filter menu's
   "Save as a folder…" added on aboutToShow (shell `_filter_menu_save`); no count and no colour bar for them.
+  0.7.118 (the user's request): the Spread card's verdict is one line (no word wrap, min width 1: cut off, never wider).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

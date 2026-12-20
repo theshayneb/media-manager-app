@@ -1428,6 +1428,8 @@ class LayoutsTab(QWidget):
         self.week_card.header.setWordWrap(True)
         box.addWidget(self.week_card)
         self.spread_card = Card("Spread", pages.spread_verdict)
+        pages.spread_verdict.setWordWrap(False)  # always one line (the user's request, 0.7.118)
+        pages.spread_verdict.setMinimumWidth(1)  # (a long one is cut off rather than widening the panel)
         self.spread_card.add(pages.spread)
         pages.spread.setFrameShape(QFrame.Shape.NoFrame)  # (the card is its frame)
         pages.spread.layout().setContentsMargins(0, 0, 0, 0)

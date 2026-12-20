@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.118
+
+- Layouts: the Spread card's Planned/Missing line always stays on one line.
+
 ## 0.7.117
 
 - Photos: Filter › Save as a folder… (and the Folders list's right-click › Save the current filter as a folder…)
