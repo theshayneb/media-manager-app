@@ -333,6 +333,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   {OneDrive/} (`to_shared`/`from_shared`). Shell `start_settings_sync`: every minute saves the parts' settings and
   `send`s; `pending` → tray note "Settings changed on X" → click = restart (app property "restart", app.main Popen).
   Same release: no tray notes for new videos/books (the user's request: the Folders list's highlight is enough).
+  0.7.120: updater.check falls back to …/releases/latest's redirect (`from_page`: tag → the zip's address) when the API
+  fails (403 rate limit); `reason(error)` is shown in "Couldn't reach GitHub…" (the user saw it, cause unknown).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

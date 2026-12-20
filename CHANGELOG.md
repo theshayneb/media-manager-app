@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.120
+
+- Check for updates: when GitHub's API turns the check away (it limits how often one network may ask) or fails,
+  the ordinary release page is asked instead; when both fail, the message says why.
+
 ## 0.7.119
 
 - Settings are shared by every PC through OneDrive: folders, keyword sets, rename patterns and the rest are set up

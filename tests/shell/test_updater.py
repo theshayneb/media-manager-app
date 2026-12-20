@@ -83,3 +83,24 @@ def test_tray_menu_and_note(tmp_path):
     assert len(asked) == 1
     _wait(lambda: False, 0.5)
     win.close()
+
+
+def test_the_release_page_when_the_api_says_no(monkeypatch):
+    import io
+    import urllib.error
+
+    class Page(io.BytesIO):
+        def geturl(self):  # type: ignore[no-untyped-def]
+            return "https://github.com/theshayneb/media-manager-app/releases/tag/99.0.0"
+
+    def get(url, timeout=30):  # type: ignore[no-untyped-def]
+        if url == updater.API:
+            raise urllib.error.HTTPError(url, 403, "rate limit exceeded", {}, None)
+        return Page(b"")
+
+    monkeypatch.setattr(updater, "_get", get)
+    release = updater.check()
+    assert release.version == "99.0.0" and release.url.endswith("/99.0.0/MediaManager-windows.zip")
+    assert updater.from_page("https://github.com/x/releases/tag/0.0.1") is None  # (not newer)
+    assert "wait" in updater.reason(urllib.error.HTTPError("u", 403, "x", {}, None))
+    assert "No connection" in updater.reason(urllib.error.URLError("getaddrinfo failed"))

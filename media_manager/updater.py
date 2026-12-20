@@ -58,10 +58,51 @@ def _get(url: str, timeout: float = 30):  # type: ignore[no-untyped-def]
     return urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 (a fixed https address)
 
 
+PAGE = f"https://github.com/{REPO}/releases/latest"
+
+
 def check() -> Release | None:
-    """The newest release if it's newer than this copy. Raises OSError when GitHub can't be reached."""
-    with _get(API) as answer:
-        return parse(json.load(answer))
+    """The newest release if it's newer than this copy. Raises OSError when GitHub can't be reached.
+    GitHub's API first; when it turns us away (it limits how often one address may ask) or fails, the
+    ordinary release page, which leads to the newest release's own address (…/releases/tag/<version>)."""
+    try:
+        with _get(API) as answer:
+            return parse(json.load(answer))
+    except (OSError, ValueError) as error:
+        try:
+            with _get(PAGE) as answer:
+                return from_page(answer.geturl())
+        except OSError:
+            raise error from None
+
+
+def from_page(final_url: str, current: str = __version__) -> Release | None:
+    """The release from where …/releases/latest led (its tag at the end); None when it's not newer."""
+    match = re.search(r"/releases/tag/([^/?#]+)", final_url)
+    if not match:
+        raise ValueError(f"No release at {final_url}")
+    tag = urllib.request.unquote(match.group(1))
+    url = f"https://github.com/{REPO}/releases/download/{tag}/{ASSET}"
+    return parse({"tag_name": tag, "assets": [{"name": ASSET, "browser_download_url": url}],
+                  "html_url": final_url}, current)
+
+
+def reason(error: BaseException) -> str:
+    """Why a check failed, in words."""
+    import urllib.error
+
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code in (403, 429):
+            return "GitHub said to wait a while (too many checks from this network). Try again in an hour."
+        return f"GitHub answered {error.code} {error.reason}."
+    if isinstance(error, urllib.error.URLError):
+        text = str(error.reason)
+        if "CERTIFICATE" in text.upper():
+            return f"This PC didn't trust GitHub's certificate ({text})."
+        return f"No connection to GitHub ({text})."
+    if isinstance(error, TimeoutError):
+        return "GitHub didn't answer in time."
+    return str(error)
 
 
 def install_dir() -> Path:
@@ -96,6 +137,7 @@ class Updater(QObject):
         super().__init__(shell)
         self.shell = shell
         self.release: Release | None = None
+        self.reason = ""  # why the last check failed (shown when you asked)
         self.busy = False
         self.enabled = bool(getattr(sys, "frozen", False))
         menu = shell.tray.contextMenu()
@@ -122,7 +164,8 @@ class Updater(QObject):
         def work() -> None:
             try:
                 self.found.emit(check(), quiet)
-            except (OSError, ValueError):
+            except (OSError, ValueError) as error:
+                self.reason = reason(error)
                 self.failed.emit(quiet)
 
         threading.Thread(target=work, daemon=True).start()
@@ -141,7 +184,9 @@ class Updater(QObject):
 
     def _failed(self, quiet: bool) -> None:
         if not quiet:
-            QMessageBox.information(self.shell, "Media Manager", "Couldn't reach GitHub to check for updates.")
+            QMessageBox.information(self.shell, "Media Manager", "Couldn't reach GitHub to check for updates."
+                                    + (f"\n\n{self.reason}" if self.reason else "")
+                                    + f"\n\nThe newest version is always at {PAGE}")
 
     def from_menu(self) -> None:
         if self.release is None:
