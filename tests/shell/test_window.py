@@ -423,6 +423,12 @@ def test_steam_import_kept_this_week_and_flat_bars(tmp_path):
     assert photos.index("Convert") < photos.index("Open") < photos.index("Steam")
     texts = [w.text() for w in win.music.checkup.findChildren(QLabel)]
     assert not any("KEPT THIS WEEK" in t or "Songs kept" in t for t in texts)
+    win.show()
+    win.show_kind("music")
+    QApplication.processEvents()
+    assert win.music.now_card.isVisible() and not win.music.checkup.isVisible()  # no Library check-up (0.7.115)
+    win.music._folders_moved(Qt.DockWidgetArea.LeftDockWidgetArea)
+    assert not win.music.checkup.isVisible()
     for part in (win.music, win.photos, win.movies):
         bar = next(b for b in part.findChildren(QToolBar) if not b.isHidden())
         assert "border: none" in bar.styleSheet()  # no line along the top edge

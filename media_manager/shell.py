@@ -376,7 +376,10 @@ class MediaWindow(QMainWindow):
         mv.setContentsMargins(0, 0, 0, 0)
         self.music.now_card.heading.hide()  # the panel's title says it
         mv.addWidget(self.music.now_card)
-        mv.addWidget(self.music.checkup)
+        # No Library check-up (the user's request, 0.7.115): kept out of sight, and Music can't show it again
+        self.music.checkup.setParent(self.music_extras)
+        self.music.checkup.hide()
+        self.music.checkup.show = lambda: None  # type: ignore[method-assign]
         mv.addStretch(1)
         self.selected_dock = self._dock("Selected", "media-selected", self.music_extras)
         card, show_track = self.music.now_card, self.music.now_card.show_track

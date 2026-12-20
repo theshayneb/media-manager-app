@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.115
+
+- Music: the Library check-up (and Review counts) are gone from the Selected panel; the album art and its buttons stay.
+
 ## 0.7.114
 
 - Top bars: the divider lines between groups show again in every section (they were there, but drawn blank).
