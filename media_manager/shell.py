@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPushButton,
     QStackedWidget,
     QSystemTrayIcon,
     QToolButton,
@@ -396,11 +395,7 @@ class MediaWindow(QMainWindow):
         # Photo Manager styles its chips and label buttons on its window; the panel keeps those styles here.
         # The cards' titles (Labels, Keywords, Date taken, Rename…) are 10pt (the user's request, was 11pt).
         self.details_dock.setStyleSheet(self.photos.styleSheet())
-        # "Move to…" on Rename's last row, on the left (cards, the user's approved mock-up): the same as
-        # right-click → Move to….
-        move = QPushButton("Move to…")
-        move.setToolTip("Move the selected photos to another folder (Ctrl+M)")
-        move.clicked.connect(lambda: self.photos.move_selected())
+        # (No "Move to…" in Details since 0.7.111: the top bar's Move does the same, the user's request.)
         # Labels' "None" (remove all labels): a line eraser instead of the tiny ⊘ (the user's request)
         clear = self.photos.sidebar.labels.clear
         clear.setText("")
@@ -408,8 +403,6 @@ class MediaWindow(QMainWindow):
         clear.setToolTip(clear.toolTip() or "None: remove all labels (color, star and bookmark)")
         # Right-click a keyword › "Rename “X” everywhere…" (0.7.108, the user's approved mock-up)
         self.photos.sidebar.keywords.rename_keyword = self.rename_keyword
-        self.photos.sidebar.rename.foot.insertWidget(0, move)
-        self.move_btn = move
         self._remember_collapsed()
         # Layouts (scrapbook pages): a tab with Details, so it slides over it and back.
         # One tab for the page protectors (Pages) and the cards that go inside a pocket (Photo Templates), grouped

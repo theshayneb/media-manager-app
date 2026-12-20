@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.111
+
+- Details: every button has the same rounded shape and size, grey or blue (on Windows, the grey ones looked different from the blue ones).
+- Details: no "Move to…" button (the top bar's Move does the same).
+
 ## 0.7.110
 
 - Top bars in your order. Photos: View, Edit, Convert, Open | Combine, QR code, Steam | People | Print. Music: Convert, Volume, Trim | Keep. Movies & TV: Rename for Plex | Play. Books: Rename by pattern (Open is off the bar; Enter or a double-click still opens a book).

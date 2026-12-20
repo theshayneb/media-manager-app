@@ -761,10 +761,8 @@ def test_no_big_preview_for_photos_crop_delete_and_move_in_edit(tmp_path, monkey
     _wait(lambda: False, 0.3)
     assert edit.active and edit.view.path != a and Path(edit.view.path).exists()
 
-    # Move to… on Rename's last row, left of the blue Rename button (cards, 0.7.107).
-    assert win.move_btn.text() == "Move to…"
-    foot = photos.sidebar.rename.foot
-    assert foot.indexOf(win.move_btn) == 0 and foot.indexOf(photos.sidebar.rename.button) > 0
+    # No Move to… in Details (0.7.111: the top bar's Move does it); the blue Rename on Rename's last row.
+    assert not [b for b in photos.sidebar.findChildren(QPushButton) if b.text() == "Move to…"]
     assert photos.sidebar.rename.button.property("primary")
     assert 'card="true"' in win.details_dock.styleSheet() and "10pt" in win.details_dock.styleSheet()
     win.close()

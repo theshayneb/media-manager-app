@@ -180,6 +180,7 @@ class LabelPanel(QWidget):
         for label in LABELS:
             btn = QPushButton()
             btn.setFixedSize(20, 18)
+            btn.setProperty("swatch", True)  # Media Manager: not given the panel's button padding
             btn.setCheckable(True)
             color = LABEL_COLORS[label].name()
             btn.setStyleSheet(

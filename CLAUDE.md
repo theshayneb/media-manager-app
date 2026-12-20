@@ -275,7 +275,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   header = title QLabel, summary on the right from `_summaries` / DatePanel.summary / RenamePanel.summary; never collapses,
   collapsed_panels unused). Date/Location/Rename: labels on the left (`_form`, `_muted`, `_row`), result lines (`_few`)
   instead of the preview tables (rows kept in .rows; preview_rows reads them). Location: chips, the last-used place first
-  (`_use_place`/`_add_place` put it first). Rename.foot = [Move to… (shell move_btn)] … [blue primary Rename]. Styles in
+  (`_use_place`/`_add_place` put it first). Rename.foot = … [blue primary Rename]. Styles in
   main_window STYLE (card, cardTitle, primary, chip). Folders: FolderList.cards (one rounded card per section, CARD_* and
   ITEM_MARGIN in shell; an "end" item gives the last card room).
   0.7.108 (approved mock-up): keyword rename = `keyword_rename.py` (no Qt: `find` in Photos' meta cache entries, trusted
@@ -290,6 +290,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.110 (the user's order): top bars — Photos View, Edit, Convert, Open | Combine, QR code, Steam | People | Print;
   Music Convert, Volume, Trim | Keep; Movies Rename for Plex | Play; Books Rename by pattern (Open off the bar, its
   Return shortcut kept). In each, the spacer now comes right after these, so the shared icons and the rest sit right.
+  0.7.111 (the user's request): main_window STYLE `Sidebar QPushButton, Sidebar QToolButton` = one rounded shape (grey;
+  primary blue); colour swatches (property swatch) and autoRaise ⌨ kept as they were. No Move to… in Details (shell
+  move_btn gone; the top bar's Move = move_selected).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
