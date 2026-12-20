@@ -301,6 +301,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   pictures, `frame_for` = ffmpeg frame in cache_dir()/movie-frames, online-only skipped). media.movie_views (folder →
   "posters"). MoviesWindow.stack = split | poster_view | page; Shift+P = `toggle_page` (the player widget `right` moved
   into the page and back), Esc/←/→ (`step`) on the page; in Posters, Play opens the page.
+  0.7.114 (the user's request): bars.FLAT_BAR styles QToolBar::separator (a stylesheet on the bar left separators blank).
+  Movies' View drop-down `view_btn` (far right, like Music's layout_btn): Show List/Posters + Sort by + Reverse order;
+  media.movie_views[folder] = {"mode", "sort", "desc"} (`_view` reads 0.7.113's plain "posters"; `_keep`; header
+  sortIndicatorChanged → `_sorted`, saved only when it changed).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

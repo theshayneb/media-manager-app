@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.114
+
+- Top bars: the divider lines between groups show again in every section (they were there, but drawn blank).
+- Movies & TV: List / Posters moved into a View drop-down on the far right (like Music's), which also has
+  Sort by (Name, Folder, Size, Plex name) and Reverse order. Each folder keeps its own view and sort.
+  Folders start sorted by Name, A–Z.
+
 ## 0.7.113
 
 - Movies & TV: a Posters view (List / Posters in the top bar; List stays the default, each folder remembers its

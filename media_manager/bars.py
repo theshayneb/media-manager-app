@@ -132,7 +132,9 @@ def spacer() -> QWidget:
 # Qt's style draws a light line along a toolbar's top edge, which the panel titles beside it don't have.
 FLAT_BAR = ("QToolBar { border: none; border-bottom: 1px solid #737476; spacing: 1px; }"
             # small icons, close together (the user's request)
-            " QToolBar QToolButton { padding: 2px 3px; margin: 0px; }")
+            " QToolBar QToolButton { padding: 2px 3px; margin: 0px; }"
+            # the dividers between groups (a stylesheet on the bar left them blank; the user's request)
+            " QToolBar::separator { background: #737476; width: 1px; margin: 7px 6px; }")
 
 
 def flatten(bar: QToolBar) -> None:

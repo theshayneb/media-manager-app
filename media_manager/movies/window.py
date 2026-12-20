@@ -161,6 +161,8 @@ class MoviesWindow(QMainWindow):
         header.resizeSection(1, 160)
         header.resizeSection(2, 80)
         header.resizeSection(3, 260)
+        header.setSortIndicator(0, Qt.SortOrder.AscendingOrder)  # A–Z to start with
+        header.sortIndicatorChanged.connect(lambda col, order: self._sorted(col, order))
         self.columns = Columns(self.table, COLUMNS, lambda: self.settings.movie_hidden, self._save_hidden)
         self.table.verticalHeader().setDefaultSectionSize(24)
         self.table.doubleClicked.connect(lambda _i: self.play_selected())
@@ -286,16 +288,40 @@ class MoviesWindow(QMainWindow):
             "“Title (Year)” for movies, “Show - S01E02 - Title” for episodes")
         bar.addSeparator()
         play = act("Play", self.play_selected, "Return")
-        bar.addSeparator()
+        # The view menu (the user's request: on the far right, like Music's): List / Posters and the sort,
+        # remembered for each folder
+        self.view_menu = QMenu(self)
+        self.view_menu.addSection("Show")
         views = QActionGroup(self)
-        self.list_act = QAction("List", self, checkable=True, checked=True)
-        self.posters_act = QAction("Posters", self, checkable=True)
+        self.list_act = QAction("List (columns, the player on the right)", self, checkable=True, checked=True)
+        self.posters_act = QAction("Posters (Shift+P opens the player)", self, checkable=True)
         for a, mode in ((self.list_act, "list"), (self.posters_act, "posters")):
             views.addAction(a)
             a.triggered.connect(lambda _=False, m=mode: self.show_mode(m))
-            bar.addAction(a)
-        self.list_act.setToolTip("List: the videos in columns, the player on the right")
-        self.posters_act.setToolTip("Posters: the videos as posters (Shift+P opens the player)")
+            self.view_menu.addAction(a)
+        self.view_menu.addSection("Sort by")
+        sorts = QActionGroup(self)
+        self.sort_acts: list[QAction] = []
+        for col, name in enumerate(COLUMNS):
+            a = QAction(name, self, checkable=True)
+            sorts.addAction(a)
+            a.triggered.connect(lambda _=False, c=col: self.sort_by(c, self._sort_desc()))
+            self.view_menu.addAction(a)
+            self.sort_acts.append(a)
+        self.view_menu.addSeparator()
+        self.desc_act = QAction("Reverse order (Z–A, biggest first)", self, checkable=True)
+        self.desc_act.triggered.connect(lambda on: self.sort_by(self.table.horizontalHeader().sortIndicatorSection(),
+                                                                on))
+        self.view_menu.addAction(self.desc_act)
+        self.view_menu.aboutToShow.connect(self._tick_sort)
+        self.view_btn = QToolButton()
+        self.view_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.view_btn.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
+        self.view_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.view_btn.setToolTip("View: List or Posters, and the sort (kept for each folder)")
+        self.view_btn.setMenu(self.view_menu)
+        self.view_btn.setText("List ▾")
+        icons.put(self.view_btn, "list")
         player = QAction("Player", self)
         player.setShortcut(QKeySequence("Shift+P"))
         player.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -322,12 +348,11 @@ class MoviesWindow(QMainWindow):
         menu.addAction("Show this folder in Explorer", self.show_folder_in_explorer)
         self.where = FolderButton(menu)
         bar.addWidget(self.where)
+        bar.addWidget(self.view_btn)
         refresh = act("Refresh", self.reload, "F5")
         shared_icons(rename, move, delete, explorer, refresh)
         label_as(play, "Play", "play")
         label_as(plex, "Rename for Plex", "plex")
-        label_as(self.list_act, "List", "list")
-        label_as(self.posters_act, "Posters", "posters")
         icons.search_box(self.search)
         gear_menu = QMenu(self)
         self.columns.add_to(gear_menu)
@@ -362,23 +387,60 @@ class MoviesWindow(QMainWindow):
     def open_entry(self, entry: dict) -> None:
         self.entry = entry
         self.where.set_path(entry.get("path", ""))
-        self.show_mode(self.settings.movie_views.get(entry.get("path", ""), "list"), save=False)
+        view = self._view()
+        self.show_mode(view.get("mode", "list"), save=False)
+        self._restoring = True
+        self.table.horizontalHeader().setSortIndicator(
+            int(view.get("sort", 0)) if 0 <= int(view.get("sort", 0)) < len(COLUMNS) else 0,
+            Qt.SortOrder.DescendingOrder if view.get("desc") else Qt.SortOrder.AscendingOrder)
+        self._restoring = False
         self.reload()
 
     # ------------------------------------------------------------ views
+    def _view(self) -> dict:
+        """This folder's view settings: {"mode": "list" | "posters", "sort": column, "desc": bool}."""
+        kept = self.settings.movie_views.get(self.entry.get("path", ""), {})
+        return {"mode": kept} if isinstance(kept, str) else dict(kept)  # 0.7.113 kept only "posters"
+
+    def _keep(self, **changes) -> None:  # type: ignore[no-untyped-def]
+        folder = self.entry.get("path", "")
+        if not folder or getattr(self, "_restoring", False):
+            return
+        view = self._view()
+        view.update(changes)
+        self.settings.movie_views[folder] = view
+        self.settings.save()
+
     def show_mode(self, mode: str, save: bool = True) -> None:
         """List (the default) or Posters, remembered for each folder."""
         self.close_page()
         self.mode = "posters" if mode == "posters" else "list"
         (self.posters_act if self.mode == "posters" else self.list_act).setChecked(True)
         self.stack.setCurrentWidget(self.poster_view if self.mode == "posters" else self.split)
-        folder = self.entry.get("path", "")
-        if save and folder:
-            if self.mode == "posters":
-                self.settings.movie_views[folder] = "posters"
-            else:
-                self.settings.movie_views.pop(folder, None)
-            self.settings.save()
+        self.view_btn.setText(("Posters" if self.mode == "posters" else "List") + " ▾")
+        from .. import icons
+
+        icons.put(self.view_btn, "posters" if self.mode == "posters" else "list")
+        if save:
+            self._keep(mode=self.mode)
+
+    def _sort_desc(self) -> bool:
+        return self.table.horizontalHeader().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
+
+    def sort_by(self, col: int, desc: bool) -> None:
+        self.table.sortItems(col, Qt.SortOrder.DescendingOrder if desc else Qt.SortOrder.AscendingOrder)
+
+    def _sorted(self, col: int, order) -> None:  # type: ignore[no-untyped-def]
+        desc = order == Qt.SortOrder.DescendingOrder
+        view = self._view()
+        if int(view.get("sort", 0)) != col or bool(view.get("desc")) != desc:  # (a reload sorts again: no change)
+            self._keep(sort=col, desc=desc)
+
+    def _tick_sort(self) -> None:
+        header = self.table.horizontalHeader()
+        for col, a in enumerate(self.sort_acts):
+            a.setChecked(col == header.sortIndicatorSection())
+        self.desc_act.setChecked(self._sort_desc())
 
     def toggle_page(self) -> None:
         if self.on_page:
