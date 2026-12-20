@@ -29,6 +29,7 @@ class MediaSettings:
     movie_volume: int = 70
     movie_hidden: list[str] = field(default_factory=list)  # Movies & TV's columns hidden (by name; Name always shows)
     movie_seen: dict = field(default_factory=dict)  # Movies & TV folder -> the videos seen there (new ones alert)
+    movie_views: dict = field(default_factory=dict)  # Movies & TV folder -> "posters" (List is the default)
     # The scrapbook: where Print size saves its copies, and the page layouts (pictures of pockets).
     print_folder: str = r"C:\Users\talkt\Documents\Dashboard\Hobbies\Digital Craft Supplies\Project Life"
     pl_page: str = "6x8"  # Project Life's album page size (the Layouts tab's Album page box; it changes yearly)

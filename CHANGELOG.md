@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.113
+
+- Movies & TV: a Posters view (List / Posters in the top bar; List stays the default, each folder remembers its
+  choice). Posters are the picture files Plex reads beside a video ("<name>-poster.jpg", "<name>.jpg", or the
+  folder's poster.jpg / folder.jpg when the movie has a folder of its own; TV: the season's or show's poster),
+  else a frame from the video. "Title (Year)" under each.
+- Shift+P opens the player as its own page, like Photos' Preview: ← → previous / next, Shift+P or Esc goes back.
+  Double-click (or Enter) on a poster opens it there and plays.
+
 ## 0.7.112
 
 - Movies & TV: the Name column drag-resizes now (every column does; the last one fills the rest).

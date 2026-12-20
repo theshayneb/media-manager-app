@@ -295,6 +295,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   move_btn gone; the top bar's Move = move_selected).
   0.7.112: Details buttons padding 3px 8px (tool buttons 6px) and DatePanel's template combo min 3 characters, so the
   panel fits on Windows (test_details_width). Movies' columns all Interactive, the last stretches (Name was Stretch).
+  0.7.113 (approved mock-up): Movies' Posters view = `movies/poster_view.py` (PosterView = a QListView in IconMode on the
+  table's own model + selection model, so sort/search/actions are shared; PosterDelegate 150×225 + "Title (Year)" =
+  LABEL_ROLE; PosterLoader: lazy, Background(1), gen per folder) + `movies/posters.py` (no Qt: `poster_for` = Plex's local
+  pictures, `frame_for` = ffmpeg frame in cache_dir()/movie-frames, online-only skipped). media.movie_views (folder →
+  "posters"). MoviesWindow.stack = split | poster_view | page; Shift+P = `toggle_page` (the player widget `right` moved
+  into the page and back), Esc/←/→ (`step`) on the page; in Posters, Play opens the page.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

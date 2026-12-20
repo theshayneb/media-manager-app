@@ -8,7 +8,17 @@ import subprocess
 import sys
 
 from PySide6.QtCore import QRect, Qt, QUrl, Signal
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QGuiApplication, QImage, QKeySequence, QPainter
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QColor,
+    QDesktopServices,
+    QGuiApplication,
+    QImage,
+    QKeySequence,
+    QPainter,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -24,6 +34,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
@@ -39,6 +50,7 @@ from ..columns import Columns
 from ..settings import MediaSettings
 from . import files
 from .naming import plex_name
+from .poster_view import LABEL_ROLE, PosterLoader, PosterView
 
 try:
     from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoSink
@@ -153,9 +165,19 @@ class MoviesWindow(QMainWindow):
         self.table.verticalHeader().setDefaultSectionSize(24)
         self.table.doubleClicked.connect(lambda _i: self.play_selected())
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.table.customContextMenuRequested.connect(self._menu)
+        self.table.customContextMenuRequested.connect(lambda pos: self._menu(pos, self.table))
 
-        right = QWidget()
+        # Posters (the user's approved mock-up): the same model and selection as the table
+        self.loader = PosterLoader(self)
+        self.poster_view = PosterView(self.loader)
+        self.poster_view.setModel(self.table.model())
+        self.poster_view.setSelectionModel(self.table.selectionModel())
+        self.poster_view.doubleClicked.connect(lambda _i: self.play_selected())
+        self.poster_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.poster_view.customContextMenuRequested.connect(lambda pos: self._menu(pos, self.poster_view))
+        self.mode = "list"
+
+        self.right = right = QWidget()
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         self.screen = VideoScreen() if HAVE_VIDEO else QLabel("Video playback isn't available")
@@ -188,12 +210,37 @@ class MoviesWindow(QMainWindow):
         self.now.setStyleSheet("color: palette(placeholder-text);")
         rv.addWidget(self.now)
 
-        split = QSplitter()
+        self.split = split = QSplitter()
         split.addWidget(self.table)
         split.addWidget(right)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
-        self.setCentralWidget(split)
+
+        # Shift+P: the player as a page of its own, like Photos' Preview (the user's request)
+        self.page = QWidget()
+        self.page.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        pv = QVBoxLayout(self.page)
+        top = QHBoxLayout()
+        self.page_title = QLabel("")
+        title_font = self.page_title.font()
+        title_font.setBold(True)
+        title_font.setPointSizeF(title_font.pointSizeF() * 1.3)
+        self.page_title.setFont(title_font)
+        hint = QLabel("← → previous / next    Shift+P or Esc: back")
+        hint.setStyleSheet("color: palette(placeholder-text);")
+        top.addWidget(self.page_title, 1)
+        top.addWidget(hint)
+        pv.addLayout(top)
+        self.page_layout = pv
+        self.on_page = False
+        self._back_to = "list"
+        for keys, slot in (("Esc", self.close_page), ("Left", lambda: self.step(-1)), ("Right", lambda: self.step(1))):
+            QShortcut(QKeySequence(keys), self.page, slot, context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
+
+        self.stack = QStackedWidget()
+        for w in (split, self.poster_view, self.page):
+            self.stack.addWidget(w)
+        self.setCentralWidget(self.stack)
         self.status = QLabel("")
         self.statusBar().addWidget(self.status, 1)
 
@@ -239,6 +286,21 @@ class MoviesWindow(QMainWindow):
             "“Title (Year)” for movies, “Show - S01E02 - Title” for episodes")
         bar.addSeparator()
         play = act("Play", self.play_selected, "Return")
+        bar.addSeparator()
+        views = QActionGroup(self)
+        self.list_act = QAction("List", self, checkable=True, checked=True)
+        self.posters_act = QAction("Posters", self, checkable=True)
+        for a, mode in ((self.list_act, "list"), (self.posters_act, "posters")):
+            views.addAction(a)
+            a.triggered.connect(lambda _=False, m=mode: self.show_mode(m))
+            bar.addAction(a)
+        self.list_act.setToolTip("List: the videos in columns, the player on the right")
+        self.posters_act.setToolTip("Posters: the videos as posters (Shift+P opens the player)")
+        player = QAction("Player", self)
+        player.setShortcut(QKeySequence("Shift+P"))
+        player.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        player.triggered.connect(lambda _=False: self.toggle_page())
+        self.addAction(player)
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
@@ -264,6 +326,8 @@ class MoviesWindow(QMainWindow):
         shared_icons(rename, move, delete, explorer, refresh)
         label_as(play, "Play", "play")
         label_as(plex, "Rename for Plex", "plex")
+        label_as(self.list_act, "List", "list")
+        label_as(self.posters_act, "Posters", "posters")
         icons.search_box(self.search)
         gear_menu = QMenu(self)
         self.columns.add_to(gear_menu)
@@ -298,7 +362,77 @@ class MoviesWindow(QMainWindow):
     def open_entry(self, entry: dict) -> None:
         self.entry = entry
         self.where.set_path(entry.get("path", ""))
+        self.show_mode(self.settings.movie_views.get(entry.get("path", ""), "list"), save=False)
         self.reload()
+
+    # ------------------------------------------------------------ views
+    def show_mode(self, mode: str, save: bool = True) -> None:
+        """List (the default) or Posters, remembered for each folder."""
+        self.close_page()
+        self.mode = "posters" if mode == "posters" else "list"
+        (self.posters_act if self.mode == "posters" else self.list_act).setChecked(True)
+        self.stack.setCurrentWidget(self.poster_view if self.mode == "posters" else self.split)
+        folder = self.entry.get("path", "")
+        if save and folder:
+            if self.mode == "posters":
+                self.settings.movie_views[folder] = "posters"
+            else:
+                self.settings.movie_views.pop(folder, None)
+            self.settings.save()
+
+    def toggle_page(self) -> None:
+        if self.on_page:
+            self.close_page()
+        else:
+            self.open_page()
+
+    def open_page(self) -> None:
+        """The player as its own page; the selected video starts if it isn't the one playing."""
+        if not self.on_page:
+            self.on_page = True
+            self.page_layout.addWidget(self.right, 1)
+            self.stack.setCurrentWidget(self.page)
+        paths = self.selected_paths()
+        if paths and os.path.normcase(paths[0]) != os.path.normcase(self.playing):
+            self._play(paths[0])
+        self._title()
+        self.page.setFocus()
+
+    def close_page(self) -> None:
+        if not self.on_page:
+            return
+        self.on_page = False
+        self.split.insertWidget(1, self.right)
+        view = self.poster_view if self.mode == "posters" else self.split
+        self.stack.setCurrentWidget(view)
+        (self.poster_view if self.mode == "posters" else self.table).setFocus()
+
+    def _title(self) -> None:
+        row = self._row_of(self.playing)
+        item = self.table.item(row, 0) if row >= 0 else None
+        self.page_title.setText((item.data(LABEL_ROLE) if item else "") or os.path.basename(self.playing))
+
+    def _row_of(self, path: str) -> int:
+        key = os.path.normcase(path)
+        for r in range(self.table.rowCount()):
+            item = self.table.item(r, 0)
+            if item and path and os.path.normcase(item.data(Qt.ItemDataRole.UserRole)) == key:
+                return r
+        return -1
+
+    def step(self, by: int) -> None:
+        """The previous / next video in the shown order (search-hidden ones skipped), played."""
+        rows = [r for r in range(self.table.rowCount()) if not self.table.isRowHidden(r)]
+        if not rows:
+            return
+        now = self._row_of(self.playing)
+        if now in rows:
+            pick = rows[max(0, min(len(rows) - 1, rows.index(now) + by))]
+        else:
+            pick = rows[0]
+        self.table.selectRow(pick)
+        self._play(self.table.item(pick, 0).data(Qt.ItemDataRole.UserRole))
+        self._title()
 
     def reload(self) -> None:
         folder = self.entry.get("path", "")
@@ -327,6 +461,7 @@ class MoviesWindow(QMainWindow):
     def _fill(self) -> None:
         kind = self.entry.get("kind", "movies")
         base = self.entry.get("path", "")
+        self.loader.reset(kind, [v.path for v in self.videos])
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(self.videos))
         for r, v in enumerate(self.videos):
@@ -339,6 +474,7 @@ class MoviesWindow(QMainWindow):
             size.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             plex = plex_name(v.name, kind)
             plex_item = QTableWidgetItem("✓ already" if plex == v.name else (plex or "—"))
+            name.setData(LABEL_ROLE, os.path.splitext(plex if kind == "movies" and plex else v.name)[0])
             for c, item in enumerate((name, QTableWidgetItem("" if rel == "." else rel), size, plex_item)):
                 self.table.setItem(r, c, item)
         self.table.setSortingEnabled(True)
@@ -348,7 +484,9 @@ class MoviesWindow(QMainWindow):
         words = text.casefold().split()
         for r in range(self.table.rowCount()):
             name = self.table.item(r, 0).text().casefold() + " " + self.table.item(r, 1).text().casefold()
-            self.table.setRowHidden(r, not all(w in name for w in words))
+            hidden = not all(w in name for w in words)
+            self.table.setRowHidden(r, hidden)
+            self.poster_view.setRowHidden(r, hidden)
 
     def selected_paths(self) -> list[str]:
         rows = sorted({i.row() for i in self.table.selectionModel().selectedRows()})
@@ -357,10 +495,20 @@ class MoviesWindow(QMainWindow):
     # ------------------------------------------------------------ playing
     def play_selected(self) -> None:
         paths = self.selected_paths()
-        if paths and HAVE_VIDEO:
-            self.playing = paths[0]
-            self.now.setText(os.path.basename(paths[0]))
-            self.player.setSource(QUrl.fromLocalFile(paths[0]))
+        if not paths:
+            return
+        if self.mode == "posters" and not self.on_page:  # the player is hidden behind the posters
+            self.open_page()
+            return
+        self._play(paths[0])
+        if self.on_page:
+            self._title()
+
+    def _play(self, path: str) -> None:
+        if HAVE_VIDEO:
+            self.playing = path
+            self.now.setText(os.path.basename(path))
+            self.player.setSource(QUrl.fromLocalFile(path))
             self.player.play()
 
     def _frame(self, frame) -> None:  # type: ignore[no-untyped-def]
@@ -478,7 +626,7 @@ class MoviesWindow(QMainWindow):
         else:
             QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0])))
 
-    def _menu(self, pos) -> None:  # type: ignore[no-untyped-def]
+    def _menu(self, pos, view) -> None:  # type: ignore[no-untyped-def]
         paths = self.selected_paths()
         if not paths:
             return
@@ -492,10 +640,11 @@ class MoviesWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction("Show in Explorer", self.show_in_explorer)
         menu.addAction("Copy path", lambda: QGuiApplication.clipboard().setText("\n".join(paths)))
-        menu.exec(self.table.viewport().mapToGlobal(pos))
+        menu.exec(view.viewport().mapToGlobal(pos))
 
     def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self.stop()
         self.settings.movie_volume = self.volume.value()
         self.bg.shutdown()
+        self.loader.shutdown()
         super().closeEvent(event)

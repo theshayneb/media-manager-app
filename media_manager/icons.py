@@ -73,6 +73,8 @@ PATHS: dict[str, list[str]] = {
     "save_close": ["M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M8.5 15l2.5 2.5 4.5-5"],
     "small": ["M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13 13h3v3h-3z"],
     "large": ["M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
+    "list": ["M9 6h11M9 12h11M9 18h11", "M4 6h1M4 12h1M4 18h1"],
+    "posters": ["M4 4h7v16H4zM13 4h7v16h-7z"],
 }
 
 FILLED = {"star_on"}  # (this folder is in the Folders list)
