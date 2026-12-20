@@ -1311,43 +1311,29 @@ class MediaWindow(QMainWindow):
         found = videos
         if not found:
             return
-        names = {f["path"]: f.get("label") or os.path.basename(f["path"]) for f in self.media.movie_folders}
-        before = {k: len(v) for k, v in self.new_videos.items()}
-        news: list[str] = []
+        before = {k: len(v) for k, v in self.new_videos.items()}  # (highlighted in the Folders list: no note, 0.7.119)
         for folder, current in found.items():
             new = self.watch.new(folder, current)
             if new:
                 self.new_videos[folder] = new
             else:
                 self.new_videos.pop(folder, None)
-            if len(new) > before.get(folder, 0):
-                news.append(f"{names.get(folder, folder)}: {len(new)} new video{'s' if len(new) != 1 else ''}")
         if {k: len(v) for k, v in self.new_videos.items()} != before:
             self.fill()
-        if news and self.tray.isVisible():
-            self.tray_note = "videos"  # which note a click is about (the updater shows one too)
-            self.tray.showMessage("New videos", "\n".join(news), QSystemTrayIcon.MessageIcon.Information, 10_000)
 
     def _books_scanned(self, found: dict) -> None:
-        """New books in the Books folders: "● N new" in the Folders list and a note by the clock."""
+        """New books in the Books folders: "● N new" in the Folders list (no note by the clock: the user's request)."""
         if not found:
             return
-        names = {f["path"]: f.get("label") or os.path.basename(f["path"]) for f in self.media.book_folders}
         before = {k: len(v) for k, v in self.new_books.items()}
-        news: list[str] = []
         for folder, current in found.items():
             new = self.book_watch.new(folder, current)
             if new:
                 self.new_books[folder] = new
             else:
                 self.new_books.pop(folder, None)
-            if len(new) > before.get(folder, 0):
-                news.append(f"{names.get(folder, folder)}: {len(new)} new book{'s' if len(new) != 1 else ''}")
         if {k: len(v) for k, v in self.new_books.items()} != before:
             self.fill()
-        if news and self.tray.isVisible():
-            self.tray_note = "books"
-            self.tray.showMessage("New books", "\n".join(news), QSystemTrayIcon.MessageIcon.Information, 10_000)
 
     def _books_seen(self, folder: str, current: list) -> None:
         """A folder was opened in Books: everything in it has been seen."""
@@ -1419,6 +1405,45 @@ class MediaWindow(QMainWindow):
         self.media.save()
         autostart.apply(on)
 
+    # -------------------------------------------------------------- settings shared by every PC (settings_sync)
+    def start_settings_sync(self, sync) -> None:  # type: ignore[no-untyped-def]
+        """This PC's settings sent to OneDrive every minute (when changed) and at close; a note when another PC
+        changed something (it's taken at the next start: the note's click restarts)."""
+        self.settings_sync = sync
+        self.sync_noted: set = set()
+        self.sync_timer = QTimer(self)
+        self.sync_timer.timeout.connect(self._sync_settings)
+        self.sync_timer.start(60_000)
+        self.tray.messageClicked.connect(self._sync_note_clicked)
+
+    def _sync_settings(self) -> None:
+        sync = self.settings_sync
+        for part in (self.photos, self.music):  # (each part's settings as they are now, on disk)
+            try:
+                part.settings.save()
+            except (OSError, AttributeError):
+                pass
+        try:
+            self.media.save()
+        except OSError:
+            pass
+        sync.send()
+        pcs = [pc for pc in sync.pending() if pc not in self.sync_noted]
+        if pcs:
+            self.sync_noted.update(pcs)
+            self.tray_note = "settings"
+            self.tray.showMessage("Settings changed on " + " and ".join(pcs),
+                                  "Click here to restart Media Manager and use them.",
+                                  QSystemTrayIcon.MessageIcon.Information, 15_000)
+
+    def _sync_note_clicked(self) -> None:
+        if self.tray_note != "settings":
+            return
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.instance().setProperty("restart", True)
+        self.quit_app()
+
     def quit_app(self) -> None:
         """Quit, also while hidden in the tray (closing a hidden window doesn't end the app by itself)."""
         from PySide6.QtWidgets import QApplication
@@ -1475,5 +1500,8 @@ class MediaWindow(QMainWindow):
         from . import backup, companion
 
         backup.back_up(companion.onedrive_folder())  # every part's settings, a copy in OneDrive (for a new PC)
+        sync = getattr(self, "settings_sync", None)
+        if sync is not None:
+            sync.send()  # (settings_sync: this PC's settings for the other PCs)
         self.tray.hide()
         super().closeEvent(event)

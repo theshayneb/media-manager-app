@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.119
+
+- Settings are shared by every PC through OneDrive: folders, keyword sets, rename patterns and the rest are set up
+  once. Each PC keeps its own copy in OneDrive (Documents › Phone › Media Manager › PC settings › <PC name>); at start,
+  each setting changed later on another PC is taken (the later change wins, setting by setting). Window sizes,
+  docks, volumes, printers and program paths stay each PC's own. Paths inside OneDrive work on every PC. The first
+  time a PC finds another PC's settings it asks: use them, or keep its own. When another PC changes something while
+  this one runs, a note by the clock offers a restart to use it.
+- No more "New videos" / "New books" notes by the clock: the Folders list's highlight is enough.
+
 ## 0.7.118
 
 - Layouts: the Spread card's Planned/Missing line always stays on one line.

@@ -324,6 +324,15 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   reverse). `PhotoViews.show_filter`/`save_filter`/`update_filter`; `photos.search_box` (set by bars); Filter menu's
   "Save as a folder…" added on aboutToShow (shell `_filter_menu_save`); no count and no colour bar for them.
   0.7.118 (the user's request): the Spread card's verdict is one line (no word wrap, min width 1: cut off, never wider).
+- `settings_sync.py` (0.7.119, the user's request: one setup for every PC, e.g. the laptop): no Qt. Each PC writes
+  OneDrive\Documents\Phone\Media Manager\PC settings\<PC>\settings.json = every setting with the time it last changed
+  there (stamps + hashes in config_dir()/settings-sync.json; first sync = time 0). `Sync.start` (app.build_window,
+  before the parts load) takes per key the newest other PC's value (LOCAL keys never: windows, docks, volumes,
+  printers, tool paths); first time with another PC's copy asks (`app._use_other_pc`; a PC with no settings takes all);
+  before-sync/ keeps the overwritten file; import .txt lists joined. Paths under OneDrive ↔ {OneDrive}/{onedrive}/
+  {OneDrive/} (`to_shared`/`from_shared`). Shell `start_settings_sync`: every minute saves the parts' settings and
+  `send`s; `pending` → tray note "Settings changed on X" → click = restart (app property "restart", app.main Popen).
+  Same release: no tray notes for new videos/books (the user's request: the Folders list's highlight is enough).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

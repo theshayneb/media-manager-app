@@ -23,11 +23,14 @@ def build_window():  # type: ignore[no-untyped-def]
     from photo_manager.core.settings import Settings as PhotoSettings
     from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-    from . import backup, companion
+    from . import backup, companion, settings_sync
     from .settings import MediaSettings
     from .shell import MediaWindow
 
-    # A new PC (or Windows set up again): the settings backed up in OneDrive, before they're read.
+    # Settings shared by every PC (settings_sync): what's newer on another PC, before they're read.
+    sync = settings_sync.Sync(companion.onedrive_folder())
+    sync.start(ask=_use_other_pc)
+    # A new PC (or Windows set up again) with only the old single backup in OneDrive.
     backup.restore_if_new(companion.onedrive_folder())
     photo_settings = PhotoSettings.load()
     music_settings = MusicSettings.load()
@@ -39,7 +42,24 @@ def build_window():  # type: ignore[no-untyped-def]
     patch_preview()  # mouse-wheel zoom in the big preview
     photos = PhotoWindow(photo_settings, start_exiftool(photo_settings))
     music = MusicWindow(music_settings)
-    return MediaWindow(MediaSettings.load(), photos, music)
+    window = MediaWindow(MediaSettings.load(), photos, music)
+    window.start_settings_sync(sync)
+    return window
+
+
+def _use_other_pc(pc: str) -> bool:
+    """The first time this PC finds another PC's settings in OneDrive."""
+    from PySide6.QtWidgets import QMessageBox
+
+    box = QMessageBox(QMessageBox.Icon.Question, "Settings from another PC",
+                      f"Media Manager's settings from {pc} are in OneDrive (folders, keyword sets, rename patterns "
+                      "and the rest).\n\nUse them on this PC? Window sizes and printers stay this PC's own. From now "
+                      "on, a change on either PC comes to the other.")
+    use = box.addButton(f"Use {pc}'s settings", QMessageBox.ButtonRole.AcceptRole)
+    box.addButton("Keep this PC's", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(use)
+    box.exec()
+    return box.clickedButton() is use
 
 
 def self_test(out_path: str) -> int:
@@ -191,6 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         window.show()
     code = app.exec()
+    if app.property("restart"):  # (settings changed on another PC: its tray note clicked)
+        import subprocess
+
+        args = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "media_manager"]
+        try:
+            subprocess.Popen(args, close_fds=True)
+        except OSError:
+            pass
     # Everything that writes was finished and saved when the window closed (each part's closeEvent); any
     # reading still going on in the background (a slow network or OneDrive file) mustn't keep the program
     # running, with its window frozen on the screen, so it ends here.
