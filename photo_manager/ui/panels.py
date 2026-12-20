@@ -907,7 +907,7 @@ class Sidebar(QWidget):
         super().__init__()
         self.ctl = ctl
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(8, 8, 8, 8)  # Media Manager (0.7.116, uniform A): as Folders' cards (was 6)
         self.warning = QLabel()
         self.warning.setWordWrap(True)
         self.warning.setStyleSheet("background:#5c2b00;color:white;padding:6px;border-radius:4px;")
@@ -922,7 +922,7 @@ class Sidebar(QWidget):
 
         self.location = LocationPanel(ctl)
         self.sections: dict[str, Section] = {}
-        layout.setSpacing(8)
+        layout.setSpacing(10)  # Media Manager (uniform A: 10 px between cards; was 8)
         for key, title in PANELS.items():
             section = Section(key, title, getattr(self, key))
             section.setVisible(key not in ctl.settings.hidden_panels)

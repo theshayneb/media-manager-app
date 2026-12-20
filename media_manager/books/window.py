@@ -306,8 +306,17 @@ class BooksWindow(QMainWindow):
         split.setStretchFactor(1, 1)
         split.setSizes([1000, 320])
         self.setCentralWidget(split)
+        # J (0.7.116, the user's approved mock-up): the status bar like the other parts': what's selected and how
+        # many on the left (summary), anything being done on the right (status: the window's messages).
+        self.summary = QLabel("")
         self.status = QLabel("")
-        self.statusBar().addWidget(self.status, 1)
+        self.status.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        for label in (self.summary, self.status):
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            label.setStyleSheet("color: palette(placeholder-text);")
+        self.statusBar().addWidget(self.summary, 1)
+        self.statusBar().addPermanentWidget(self.status, 1)
+        self.table.itemSelectionChanged.connect(self._summarise)
         self._build_toolbar()
 
     # ------------------------------------------------------------ toolbar
@@ -437,7 +446,8 @@ class BooksWindow(QMainWindow):
             if not error:
                 self.seen.emit(folder, [b.path for b in self.books])
             self._fill()
-            self.status.setText(error or f"{len(self.books)} book{'s' if len(self.books) != 1 else ''}")
+            self.status.setText(error or "")
+            self._summarise()
 
         self.bg.run(lambda: files.list_books(folder), done)
 
@@ -662,6 +672,13 @@ class BooksWindow(QMainWindow):
         menu.addAction("Copy path", lambda: QGuiApplication.clipboard().setText("\n".join(paths)))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
+
+    def _summarise(self) -> None:
+        """J: "1 selected · 214 books" on the left of the status bar."""
+        count = len(getattr(self, "books", []) or [])
+        what = f"{count:,} book{'' if count == 1 else 's'}"
+        rows = len(self.table.selectionModel().selectedRows()) if self.table.selectionModel() else 0
+        self.summary.setText(f"{rows} selected · {what}" if rows else what if count else "")
     def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self.bg.shutdown()
         self.cover_bg.pool.clear()

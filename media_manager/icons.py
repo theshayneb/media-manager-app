@@ -69,6 +69,8 @@ PATHS: dict[str, list[str]] = {
     "text": ["M5 6V4h14v2", "M12 4v16", "M9 20h6"],
     "undo": ["M4 4v6h6", "M4.5 10A8 8 0 1 1 6 17"],
     "cancel": ["M6 6l12 12M18 6L6 18"],
+    "copy": ["M9 9h10v11H9z", "M5 15V5a1 1 0 0 1 1-1h9"],
+    "paste": ["M9 4h6v3H9z", "M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"],
     "save_on": ["M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M12 13l3 3-3 3", "M8 16h7"],
     "save_close": ["M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M8.5 15l2.5 2.5 4.5-5"],
     "small": ["M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13 13h3v3h-3z"],

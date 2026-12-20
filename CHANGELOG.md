@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.116
+
+One look in every section (your approved mock-ups A–L):
+- Folders and Details: the same cards, 8 px from the edges and 10 px apart. Folders' section names are bold
+  ("Photos & Videos"), the counts sit on the right, and every panel title is bold and the same size.
+- Folders keeps one width in every section (the width you drag it to).
+- Music: the Tags panel is now Details, in cards — Tags (Standard / Extra / Other as a switch), Rating, Lyrics —
+  with Undo changes and a blue Save at the bottom right. The album art is in a card with line-icon buttons.
+- Movies & TV: the player has Music's ⏮ ▶ ⏭ controls (previous / next video). Movies and Books' status bars say
+  what's selected and how many on the left, and anything being done on the right.
+- Photos: Details | Layouts is a switch at the top of the panel (it was two tabs at the bottom), and Layouts is in
+  cards: Week, Spread, Waiting, the week's cards, Pages and Photo Templates, with Fill at the bottom right.
+- Folders list: right-click any folder › Rename… to give it another name in the list (the folder itself
+  isn't renamed; leave it empty to go back to its own name).
+
 ## 0.7.115
 
 - Music: the Library check-up (and Review counts) are gone from the Selected panel; the album art and its buttons stay.

@@ -176,7 +176,7 @@ def test_books_in_the_window(tmp_path, monkeypatch):
     win = build_window()
     win.show()
     labels = [win.list.item(r).text().strip() for r in range(win.list.count())]
-    assert any("BOOKS" in label for label in labels) and "Books inbox" in labels
+    assert "Books" in labels and "Books inbox" in labels
     item = win._item("books", "book:" + str(lib))
     win.list.setCurrentItem(item)
     win._clicked(item)

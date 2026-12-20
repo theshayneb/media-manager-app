@@ -139,7 +139,9 @@ def test_print_size_in_the_edit_view(tmp_path):
     assert asked and asked[0][2:] == ("6x4", False, "") and not view.printing
 
 
-def test_layouts_stays_behind_details_wherever_it_is(tmp_path):
+def test_details_and_layouts_are_one_panel_with_a_switch(tmp_path):
+    """K (0.7.116, the user's approved mock-up): Details | Layouts is a switch at the panel's top (was two tabs at
+    its bottom); the panel moves as one, and the switch is remembered."""
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
 
@@ -152,29 +154,24 @@ def test_layouts_stays_behind_details_wherever_it_is(tmp_path):
     win = build_window()
     win.show()
     win.show_kind("photos")
-    assert win.layouts_dock in win.tabifiedDockWidgets(win.details_dock)
-    # The user's layout from before Layouts existed: Details on the left, under Folders.
-    win.removeDockWidget(win.layouts_dock)
-    win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win.details_dock)
-    old_state = bytes(win.saveState().toBase64()).decode()
+    assert win.side.currentWidget() is win.details_scroll and win.side_switch.current() == 0
+    assert win.details_dock.titleBarWidget().isAncestorOf(win.side_switch)
+    win.side_switch.buttons[1].click()
+    assert win.side.currentWidget() is win.layouts_tab and win.layouts_shown()
+    assert win.media.details_page == "layouts"
+    win.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, win.details_dock)  # dragged: Layouts goes with it
+    assert win.layouts_tab.window() is win and win.details_dock.isAncestorOf(win.layouts_tab)
     win.close()
     s = MediaSettings.load()
-    s.window_state, s.last_kind = old_state, "photos"
+    s.last_kind = "photos"
     s.save()
     win = build_window()
     win.show()
-    _wait(lambda: False, 0.6)  # start-up done (with no photo folder it opens Music)
-    win.show_kind("photos")
-    _wait(lambda: False, 0.2)
-    assert win.dockWidgetArea(win.details_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
-    behind = win.tabifiedDockWidgets(win.details_dock)
-    assert win.layouts_dock in behind  # behind it, not a panel of its own
-    # Details dragged to the other side: Layouts goes with it.
-    win.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, win.details_dock)
-    _wait(lambda: win.layouts_dock in win.tabifiedDockWidgets(win.details_dock), 2)
-    assert win.dockWidgetArea(win.layouts_dock) == Qt.DockWidgetArea.RightDockWidgetArea
+    _wait(lambda: False, 0.3)
+    assert win.side.currentWidget() is win.layouts_tab and win.side_switch.current() == 1
+    win.show_kind("music")
+    assert not win.layouts_shown()
     win.close()
-
 
 def test_in_the_project_life_folder_the_selected_group_counts(tmp_path):
     from PySide6.QtWidgets import QApplication
@@ -354,6 +351,7 @@ def test_spread_in_the_layouts_panel(tmp_path):
     win.media.print_folder = str(pl)
     win.show_kind("photos")
     photos, panel = win.photos, win.layouts
+    win.show_side(1)  # (Layouts in front: its parts are shown)
     photos.open_folder(str(pl))
     photos.set_group("week")
     assert _wait(lambda: all(i.meta is not None for i in photos.model.items), 10)
@@ -560,7 +558,8 @@ def test_photo_templates_follow_the_folder(tmp_path):
     win.show()
     _wait(lambda: False, 0.5)
     win.show_kind("photos")
-    assert [d.windowTitle() for d in win._behind_details()] == ["Layouts"]  # (one tab since 0.7.84)
+    assert win.side.indexOf(win.layouts_tab) == 1  # (one tab since 0.7.84; behind the switch since 0.7.116)
+    win.show_side(1)
     win.load_templates()
     panel = win.templates
 

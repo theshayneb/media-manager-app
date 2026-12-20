@@ -8,14 +8,13 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QMimeData, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QAction,
     QBrush,
     QColor,
     QDrag,
     QFont,
-    QFontMetrics,
     QIcon,
     QKeySequence,
     QPainter,
@@ -25,6 +24,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
+    QLabel,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
@@ -41,14 +41,15 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, icons, meta_batch, photo_library, photo_views, scrub, trim
+from . import __version__, bars, cards, icons, meta_batch, photo_library, photo_views, scrub, trim
 from .books.window import BooksWindow
+from .cards import Segmented
 from .movies import watch
 from .movies.window import KINDS, MoviesWindow
 from .settings import MediaSettings
 
-GROUPS = [("photos", "📷  PHOTOS & VIDEOS"), ("music", "🎵  MUSIC"), ("movies", "🎬  MOVIES & TV"),
-          ("books", "📚  BOOKS")]
+GROUPS = [("photos", "Photos & Videos"), ("music", "Music"), ("movies", "Movies & TV"),
+          ("books", "Books")]  # (B, 0.7.116: the cards' own title style, was small grey capitals with icons)
 KIND_ROLE = Qt.ItemDataRole.UserRole
 FIXED = {"photo-open", "movie-add", "book-add"}  # the "＋ Add…" entries stay where they are
 NEW_COLOUR = "#f0a830"   # a Movies & TV folder with new videos in it
@@ -71,8 +72,38 @@ SECTION_GAP = 30  # px above each section heading after the first (was 14; more,
 CARD_TOP = 8      # inside a card, above its heading
 CARD_BOTTOM = 6   # inside a card, under its last folder
 CARD_GAP = 10     # between two cards
-CARD_INSET = 4    # a card's left and right edges from the list's
-ITEM_MARGIN = 8   # a folder's left and right margin inside its card (the list's style sheet)
+CARD_INSET = 8    # a card's left and right edges from the list's (A, 0.7.116: as Details' cards; was 4)
+ITEM_MARGIN = 14  # a folder's left and right margin in the list: 6 px inside its card (the list's style sheet)
+DETAILS_SLACK = 34  # Details: its scroll area's frame and scroll bar beside its contents
+COUNT_ROOM = 36   # room on a folder's right for its count (drawn there, small and grey)
+TITLE_STYLE = "font-weight: bold; font-size: 10pt; padding: 6px 10px 4px 10px;"  # every panel's title (C)
+
+
+def titled(dock: QDockWidget) -> QLabel:
+    """C (0.7.116): every panel's title the same: bold, one size and padding (it's still dragged by it)."""
+    label = QLabel(dock.windowTitle())
+    label.setStyleSheet(TITLE_STYLE)
+    dock.setTitleBarWidget(label)
+    dock.windowTitleChanged.connect(label.setText)
+    return label
+
+
+class _KeepWidth(QObject):
+    """D (0.7.116, the user's approved mock-up): Folders keeps ONE width in every section. Its width is noted
+    when the user drags it (a mouse button down), not when Qt squeezes it to make room; the shell puts it back
+    after each switch."""
+
+    def __init__(self, shell: "MediaWindow"):
+        super().__init__(shell)
+        self.shell = shell
+        self.holding = False
+
+    def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
+        shell = self.shell
+        if event.type() == QEvent.Type.Resize and not self.holding and obj.isVisible() and shell._side(obj) \
+                and not obj.isFloating() and QApplication.mouseButtons() & Qt.MouseButton.LeftButton:
+            shell.media.dock_sizes[obj.objectName()] = obj.width()
+        return False
 
 
 class FolderList(QListWidget):
@@ -205,12 +236,10 @@ class FolderList(QListWidget):
                 else:
                     small.setPointSizeF(max(5.0, small.pointSizeF() * 0.6))
                 p.setFont(small)
-            name_font = QFont(self.font())
-            name_font.setBold(item.font().bold())  # (a Movies & TV folder with new videos is bold)
-            x = rect.left() + ITEM_MARGIN + 6 + QFontMetrics(name_font).horizontalAdvance(item.text()) + 7
+            right = rect.right() - ITEM_MARGIN - 8  # (B, 0.7.116: on the right, was after the name)
             p.setPen(QColor("#dfe6f0") if item.isSelected() else QColor(COUNT_COLOUR))
-            p.drawText(QRect(x, rect.top(), max(0, rect.right() - x), rect.height()),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), f"{n:,}")
+            p.drawText(QRect(right - COUNT_ROOM, rect.top(), COUNT_ROOM, rect.height()),
+                       int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), f"{n:,}")
         if p is not None:
             p.end()
 
@@ -362,7 +391,8 @@ class MediaWindow(QMainWindow):
         # of Music so all three can be dragged by their titles to any edge of the window.
         self.list = FolderList(self)
         self.list.setStyleSheet(
-            f"QListWidget {{ font-size: 14px; }} QListWidget::item {{ padding: 4px 6px; margin: 0px {ITEM_MARGIN}px; }}"
+            f"QListWidget {{ font-size: 14px; }} QListWidget::item {{ padding: 4px {COUNT_ROOM}px 4px 6px;"
+            f" margin: 0px {ITEM_MARGIN}px; }}"
             " QListWidget::item:selected { background-color: palette(highlight); color: palette(highlighted-text);"
             " border-radius: 4px; }")
         self.list.itemClicked.connect(self._clicked)
@@ -370,12 +400,14 @@ class MediaWindow(QMainWindow):
         self.list.customContextMenuRequested.connect(self._menu)
         self.list.setMinimumWidth(190)
         self.folders_dock = self._dock("Folders", "media-folders", self.list)
+        self.keep_width = _KeepWidth(self)
 
-        self.music_extras = QWidget()
-        mv = QVBoxLayout(self.music_extras)
-        mv.setContentsMargins(0, 0, 0, 0)
+        from .music_details import MusicDetails, art_card
+
+        self.music_extras = cards.Cards()  # H (0.7.116): the album art in a card, like Details'
+        mv = self.music_extras.box
         self.music.now_card.heading.hide()  # the panel's title says it
-        mv.addWidget(self.music.now_card)
+        mv.addWidget(art_card(self.music.editor, self.music.now_card))
         # No Library check-up (the user's request, 0.7.115): kept out of sight, and Music can't show it again
         self.music.checkup.setParent(self.music_extras)
         self.music.checkup.hide()
@@ -392,9 +424,10 @@ class MediaWindow(QMainWindow):
 
         self.tags_dock = self.music.editor_dock
         self.music.removeDockWidget(self.tags_dock)
+        self.music_details = MusicDetails(self.music.editor, self.tags_dock)  # E–G: "Details", in cards
+        titled(self.tags_dock)
         self.details_dock = self.photos.details_dock  # Photo Manager's panel, unchanged, now movable here
         self.photos.removeDockWidget(self.details_dock)
-        self.details_dock.setTitleBarWidget(None)  # a title to drag it by
         # Photo Manager styles its chips and label buttons on its window; the panel keeps those styles here.
         # The cards' titles (Labels, Keywords, Date taken, Rename…) are 10pt (the user's request, was 11pt).
         self.details_dock.setStyleSheet(self.photos.styleSheet())
@@ -419,11 +452,26 @@ class MediaWindow(QMainWindow):
         self.templates.photos = self.photos
         self.templates.cache_dir = getattr(self.photos.model, "cache_dir", None)  # thumbnails kept on disk
         self.layouts_tab = LayoutsTab(self.layouts, self.templates)
-        self.layouts_dock = self._dock("Layouts", "media-layouts", self.layouts_tab)
-        # Details shares its column: the tab is never narrower than Details needs (it was what held the column)
-        self.layouts_tab.setMinimumWidth(max(220, self.photos.sidebar.minimumSizeHint().width() + 24))
+        # K (0.7.116, the user's approved mock-up): Details and Layouts are one panel with a switch at its top,
+        # like Music's Standard / Extra / Other (they were two tabs at the panel's bottom). The switch is the
+        # panel's title: it's dragged by its edges.
+        self.details_scroll = self.details_dock.widget()
+        self.side = QStackedWidget()
+        self.side.addWidget(self.details_scroll)
+        self.side.addWidget(self.layouts_tab)
+        self.details_dock.setWidget(self.side)
+        # never narrower than Details' contents need (they'd be cut off; + its scroll bar)
+        self.side.setMinimumWidth(max(220, self.photos.sidebar.minimumSizeHint().width() + DETAILS_SLACK))
+        self.side_switch = Segmented(["Details", "Layouts"])
+        self.side_switch.setToolTip("")
+        bar = QWidget()
+        bar.setToolTip("Drag this panel by its edges here to move it to another edge of the window")
+        row = QVBoxLayout(bar)
+        row.setContentsMargins(cards.INSET, 6, cards.INSET, 2)
+        row.addWidget(self.side_switch)
+        self.details_dock.setTitleBarWidget(bar)
+        self.side_switch.changed.connect(self.show_side)
         self._watch_templates()
-        self.layouts_dock.visibilityChanged.connect(lambda shown: self.layouts.refresh() if shown else None)
         self._layouts_timer = QTimer(self)  # another photo selected: perhaps another week
         self._layouts_timer.setSingleShot(True)
         self._layouts_timer.setInterval(300)
@@ -455,9 +503,6 @@ class MediaWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.selected_dock)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.tags_dock)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.details_dock)
-        for dock in self._behind_details():
-            self.tabifyDockWidget(self.details_dock, dock)
-        self.details_dock.raise_()
         self.tags_dock.show()
         self.details_dock.show()
         self.resizeDocks([self.folders_dock, self.tags_dock], [240, 270], Qt.Orientation.Horizontal)
@@ -465,10 +510,9 @@ class MediaWindow(QMainWindow):
             self.restoreGeometry(QByteArray.fromBase64(media.window_geometry.encode()))
         if media.window_state:
             self.restoreState(QByteArray.fromBase64(media.window_state.encode()))
-        # Layouts lives behind Details (a tab of it), wherever Details is: also after a saved layout from before
-        # it existed, and when Details is dragged somewhere else.
-        self._layouts_behind_details()
-        self.details_dock.dockLocationChanged.connect(lambda _area: QTimer.singleShot(0, self._layouts_behind_details))
+        self.folders_dock.installEventFilter(self.keep_width)
+        media.dock_sizes.setdefault(self.folders_dock.objectName(), 240)  # (D: its one width, till it's dragged)
+        self.show_side(1 if media.details_page == "layouts" else 0)
 
         # Keep the list up to date when folders are added, renamed or removed in any part.
         self._wrap(self.music, "_fill_views")
@@ -486,6 +530,7 @@ class MediaWindow(QMainWindow):
         dock.setWidget(widget)
         dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable)
         dock.setToolTip("Drag this panel by its title to move it to another edge of the window")
+        titled(dock)
         return dock
 
     def _wrap(self, part, name: str) -> None:  # type: ignore[no-untyped-def]
@@ -502,17 +547,20 @@ class MediaWindow(QMainWindow):
     def entries(self) -> dict[str, list[tuple[str, str, str]]]:
         """{kind: [(key, label, tooltip)]}."""
         library = photo_library.root(self.media)
-        photos = [(photo_library.KEY, "Library", "Every photo and video in " + (library or "(choose a folder: ⚙ › "
-                                                                                 "Library folder…)")
-                   + " and all its folders, by year, then month")]
-        photos += [("fav:" + f, os.path.basename(os.path.normpath(f)) or f, f) for f in self.photos.settings.favorites]
+        name = self.display_name
+        where = library or "(choose a folder: ⚙ › Library folder…)"
+        photos = [(photo_library.KEY, name(photo_library.KEY, "Library"),
+                   f"Every photo and video in {where} and all its folders, by year, then month")]
+        photos += [("fav:" + f, name("fav:" + f, os.path.basename(os.path.normpath(f)) or f), f)
+                   for f in self.photos.settings.favorites]
         photos += self.photo_views.entries()  # label views (Mini album…)
         if len(photos) == 1:  # (only the Library)
             photos.append(("photo-open", "＋ Open a folder…", "Open a photo folder (📂 in the top bar adds it here)"))
-        music = [(d["key"], d["label"], self.music.folder(d["key"])) for d in self.music.view_defs()]
+        music = [(d["key"], name(d["key"], d["label"]), self.music.folder(d["key"])) for d in self.music.view_defs()]
         movies = []
         for f in self.media.movie_folders:
-            label = f.get("label") or f["path"]  # no film/TV icon (like every other entry; the tooltip says which)
+            # (no film/TV icon, like every other entry; the tooltip says which)
+            label = name("movie:" + f["path"], f.get("label") or f["path"])
             tip = f"{KINDS.get(f.get('kind', 'movies'))}: {f['path']}"
             new = self.new_videos.get(f["path"], [])
             if new:  # dropped in since you last looked (cleared when the folder is opened)
@@ -524,7 +572,7 @@ class MediaWindow(QMainWindow):
             movies = [("movie-add", "＋ Add a folder…", "Add a Movies or TV Shows folder")]
         books = []
         for f in self.media.book_folders:
-            label, tip = f.get("label") or f["path"], f"Books: {f['path']}"
+            label, tip = name("book:" + f["path"], f.get("label") or f["path"]), f"Books: {f['path']}"
             new = self.new_books.get(f["path"], [])
             if new:  # (as Movies & TV)
                 label += f"   ● {len(new)} new"
@@ -539,6 +587,43 @@ class MediaWindow(QMainWindow):
             entries += [(k, "", "") for k in order if k.startswith(DIVIDER)]  # (lines: only in the order)
             entries.sort(key=lambda e: order.index(e[0]) if e[0] in order else len(order))
         return out
+
+    def display_name(self, key: str, default: str) -> str:
+        """The name a folder shows in the Folders list: the one you gave it (right-click › Rename…), else its own."""
+        return self.media.folder_names.get(key) or default
+
+    def rename_entry(self, key: str, default: str) -> None:
+        """Right-click › Rename…: only the name shown in the Folders list (the folder itself isn't renamed)."""
+        from PySide6.QtWidgets import QInputDialog
+
+        text, ok = QInputDialog.getText(self, "Rename", "Name in the Folders list (empty: its own name):",
+                                        text=self.display_name(key, default))
+        if not ok:
+            return
+        text = text.strip()
+        if text and text != default:
+            self.media.folder_names[key] = text
+        else:
+            self.media.folder_names.pop(key, None)
+        self._save_media()
+        self.fill()
+
+    def _own_rename(self, kind: str, key: str) -> object | None:
+        if kind == "music":
+            d = self.music.view_def(key)
+            return d if d and d["kind"] in ("folder", "search") else None
+        if kind == "photos" and key.startswith(photo_views.KEY):
+            return key
+        return None
+
+    def _default_name(self, kind: str, key: str) -> str:
+        """A folder's name in the list before you renamed it."""
+        saved = self.media.folder_names.pop(key, None)
+        try:
+            return next((label for k, label, _tip in self.entries()[kind] if k == key), key)
+        finally:
+            if saved is not None:
+                self.media.folder_names[key] = saved
 
     def move_entry(self, kind: str, key: str, target: str, before: bool) -> None:
         """A folder dragged within its section: remember the new order."""
@@ -598,9 +683,9 @@ class MediaWindow(QMainWindow):
             head.setFlags(Qt.ItemFlag.NoItemFlags)
             font = QFont()
             font.setBold(True)
-            font.setPointSizeF(font.pointSizeF() * 0.85)
+            font.setPointSizeF(10)  # (as a Details card's title, main_window STYLE cardTitle)
             head.setFont(font)
-            head.setForeground(QColor("#9aa0a8"))
+            head.setForeground(self.list.palette().color(QPalette.ColorRole.Text))  # (not greyed: B)
             self.list.addItem(head)
             for key, label, tip in self.entries()[kind]:
                 if key.startswith(DIVIDER):  # just a line: not opened, not selected, arrow keys skip it
@@ -639,6 +724,10 @@ class MediaWindow(QMainWindow):
                 gap = CARD_TOP + (CARD_BOTTOM + CARD_GAP if row else 0)
                 head.setSizeHint(QSize(0, self.list.sizeHintForRow(row) + gap))
                 head.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
+            elif not head.data(KEY_ROLE) == "end" and head.sizeHint().width() <= 0 and \
+                    not str(head.data(KEY_ROLE) or "").startswith(DIVIDER):
+                # as wide as the list, never wider (a long name is cut short instead of a sideways scroll bar)
+                head.setSizeHint(QSize(0, self.list.sizeHintForRow(row)))
         end = QListWidgetItem("")  # room under the last card
         end.setFlags(Qt.ItemFlag.NoItemFlags)
         end.setData(KEY_ROLE, "end")
@@ -750,11 +839,6 @@ class MediaWindow(QMainWindow):
         self.selected_dock.setVisible(kind == "music")
         self.tags_dock.setVisible(kind == "music")
         self.details_dock.setVisible(kind == "photos")
-        for dock in self._behind_details():
-            dock.setVisible(kind == "photos")
-        if kind == "photos":
-            self._layouts_behind_details()
-            QTimer.singleShot(0, self._layouts_behind_details)
         if self.edit.active:  # editing a photo: its sliders show with Photos only, in the Folders panel's place
             self.edit.dock.setVisible(kind == "photos")
         if self.combine.active:  # (Combine's panel: the same)
@@ -769,33 +853,18 @@ class MediaWindow(QMainWindow):
         elif not self.folders_dock.isVisible():
             self.folders_dock.show()
 
-    def showEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        super().showEvent(event)
-        # Qt puts a saved layout back once more when the window first shows (a layout from before Layouts
-        # existed would leave it on its own): behind Details again, after that.
-        QTimer.singleShot(0, self._layouts_behind_details)
-        QTimer.singleShot(200, self._layouts_behind_details)
+    def show_side(self, index: int) -> None:
+        """Details (0) or Layouts (1) in the right-hand panel (K): the switch at its top."""
+        self.side.setCurrentIndex(index)
+        self.side_switch.set_current(index)
+        page = "layouts" if index == 1 else "details"
+        if page != self.media.details_page:
+            self.media.details_page = page
+        if index == 1:
+            self.layouts.refresh()
 
-    def _behind_details(self) -> list[QDockWidget]:
-        """The tab that lives behind Details: Layouts (Pages and Photo Templates together since 0.7.84)."""
-        return [self.layouts_dock]
-
-    def _layouts_behind_details(self) -> None:
-        if self.details_dock.isHidden() or self.details_dock.isFloating():
-            return  # (Qt only knows hidden panels' tabs once they show: done again then, by show_kind)
-        tabbed = self.tabifiedDockWidgets(self.details_dock)
-        moved = False
-        for dock in self._behind_details():
-            if dock.isHidden() or dock in tabbed:
-                continue
-            # (Qt won't move a panel that's in another tab group by tabifying alone: out and back in first.)
-            self.removeDockWidget(dock)
-            self.addDockWidget(self.dockWidgetArea(self.details_dock), dock)
-            dock.show()
-            self.tabifyDockWidget(self.details_dock, dock)
-            moved = True
-        if moved:
-            self.details_dock.raise_()
+    def layouts_shown(self) -> bool:
+        return self.details_dock.isVisible() and self.side.currentWidget() is self.layouts_tab
 
     # ------------------------------------------------------------ Digital Templates (all the tabs)
     def _watch_templates(self) -> None:
@@ -848,12 +917,12 @@ class MediaWindow(QMainWindow):
         self._layouts_timer.start()
 
     def _refresh_layouts(self) -> None:
-        if self.layouts_dock.isVisible() and not self.layouts_tab.visibleRegion().isEmpty():  # its tab is in front
+        if self.layouts_shown():
             self.layouts.refresh()
 
     # ------------------------------------------------------------ panel widths
     def _docks(self) -> list[QDockWidget]:
-        return [self.folders_dock, self.selected_dock, self.tags_dock, self.details_dock, *self._behind_details(),
+        return [self.folders_dock, self.selected_dock, self.tags_dock, self.details_dock,
                 self.edit.dock]
 
     def _side(self, dock: QDockWidget) -> bool:
@@ -863,16 +932,31 @@ class MediaWindow(QMainWindow):
     def _remember_widths(self) -> None:
         """Showing or hiding a panel makes Qt re-size the others; note each one's size to put it back."""
         for d in self._docks():
+            if d is self.folders_dock:
+                continue  # (noted as it changes: _KeepWidth)
             if d.isVisible():
                 self.media.dock_sizes[d.objectName()] = d.width() if self._side(d) else d.height()
 
     def _restore_widths(self) -> None:
+        self.keep_width.holding = True
         shown = [d for d in self._docks() if d.isVisible() and d.objectName() in self.media.dock_sizes]
         for orientation, docks in ((Qt.Orientation.Horizontal, [d for d in shown if self._side(d)]),
                                    (Qt.Orientation.Vertical, [d for d in shown if not self._side(d)])):
             if docks:
                 self.resizeDocks(docks, [self.media.dock_sizes[d.objectName()] for d in docks], orientation)
-        self._fit_details()
+        self._hold_folders()
+        self._fit_details()  # (Details' contents first, if the window has no room for both)
+        QTimer.singleShot(100, lambda: self._hold_folders(done=True))  # (after Qt's own late re-sizing)
+
+    def _hold_folders(self, done: bool = False) -> None:
+        """Folders back to its one width (D, 0.7.116)."""
+        want = self.media.dock_sizes.get(self.folders_dock.objectName())
+        dock = self.folders_dock
+        if want and dock.isVisible() and self._side(dock) and not dock.isFloating() and dock.width() != want:
+            self.resizeDocks([dock], [want], Qt.Orientation.Horizontal)
+        if done:
+            self._fit_details()
+            self.keep_width.holding = False
 
     # ------------------------------------------------------------ photo groups
     def rename_keyword(self, keyword: str) -> None:
@@ -923,7 +1007,7 @@ class MediaWindow(QMainWindow):
 
     def _fit_details(self) -> None:
         """Photo Manager's panel never narrower than its contents (they'd be cut off)."""
-        need = self.photos.sidebar.minimumSizeHint().width() + 24  # + its scroll bar
+        need = self.photos.sidebar.minimumSizeHint().width() + DETAILS_SLACK  # + its scroll bar
         if self.details_dock.isVisible() and self.details_dock.width() < need:
             self.resizeDocks([self.details_dock], [need], Qt.Orientation.Horizontal)
 
@@ -937,6 +1021,10 @@ class MediaWindow(QMainWindow):
             menu.exec(self.list.mapToGlobal(pos))
             return
         if kind and key not in FIXED:
+            own = self._own_rename(kind, key)
+            if own is None:  # (Music's folders and searches and label views have their own Rename)
+                default = self._default_name(kind, key)
+                menu.addAction("Rename…", lambda: self.rename_entry(key, default))
             menu.addAction("Add a divider below", lambda: self.add_divider(kind, key))
             menu.addSeparator()
         if kind == "music":

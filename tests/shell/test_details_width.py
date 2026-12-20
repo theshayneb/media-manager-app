@@ -17,7 +17,7 @@ def test_details_fit_the_panel(tmp_path):
                                        ("Manhattan", "Brooklyn", "Cincinnati", "Louisville", "Lexington", "Chicago")]
     photos.sidebar.location._fill_places()
     QApplication.processEvents()
-    scroll = photos.details_dock.widget()
+    scroll = win.details_scroll
     print("viewport", scroll.viewport().width(), "min", photos.sidebar.minimumSizeHint().width())
     print("location min", photos.sidebar.location.minimumSizeHint().width())
     assert photos.sidebar.minimumSizeHint().width() <= scroll.viewport().width()

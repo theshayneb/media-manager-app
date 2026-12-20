@@ -49,7 +49,7 @@ def test_window_lists_every_kind_and_switches(tmp_path):
     win = build_window()
     win.show()
     labels = _labels(win)
-    for heading in ("PHOTOS & VIDEOS", "MUSIC", "MOVIES & TV"):
+    for heading in ("Photos & Videos", "Music", "Movies & TV"):
         assert any(heading in label for label in labels)
     assert "Library" in labels and "Review" in labels
     assert any("Movies" in label for label in labels) and any("TV Shows" in label for label in labels)
@@ -335,17 +335,20 @@ def test_panel_widths_survive_switching_sections(tmp_path):
 
     _music_folders(tmp_path)
     win = build_window()
-    win.resize(1600, 900)
+    win.resize(1900, 900)
     win.show()
     win.show_kind("music")
     _wait(lambda: False, 0.5)
     win.resizeDocks([win.folders_dock, win.tags_dock], [205, 250], Qt.Orientation.Horizontal)
     _wait(lambda: False, 0.3)
     folders, tags = win.folders_dock.width(), win.tags_dock.width()
+    win.media.dock_sizes["media-folders"] = folders  # (what dragging it notes: _KeepWidth)
     win.show_kind("photos")
     _wait(lambda: False, 0.5)
+    assert abs(win.folders_dock.width() - folders) <= 3  # D (0.7.116): Folders one width in every section
     win.show_kind("movies")
     _wait(lambda: False, 0.5)
+    assert abs(win.folders_dock.width() - folders) <= 3
     win.show_kind("music")
     _wait(lambda: False, 0.5)
     assert abs(win.folders_dock.width() - folders) <= 3 and abs(win.tags_dock.width() - tags) <= 3

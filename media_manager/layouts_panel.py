@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import time
 from collections import Counter
 from datetime import date
@@ -1406,21 +1407,42 @@ class LayoutsTab(QWidget):
         cards.setParent(self)
         pages.hide()
         cards.hide()
-        content = QWidget()
-        box = QVBoxLayout(content)
-        box.setContentsMargins(8, 8, 8, 8)
-        box.setSpacing(6)
+        # L (0.7.116, the user's approved mock-up): the parts in Details' cards. The parts keep their own texts
+        # (they're set by LayoutsPanel/TemplatesPanel as before); each card's title and summary follow them.
+        from .cards import Card, Cards, FollowShown
+
+        content = Cards()
+        box = content.box
+        self.week_card = Card(" ")
+        self.week_line = QLabel("")
+        self.week_line.setWordWrap(True)
+        self.week_line.setStyleSheet(f"color: {DIM};")
         top = QHBoxLayout()
-        top.addWidget(pages.heading, 1)
+        top.setSpacing(4)
+        top.addWidget(self.week_line, 1)
         for b in pages.header_buttons:
             top.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
-        box.addLayout(top)
-        box.addWidget(pages.page_row)
-        box.addWidget(pages.spread)
-        box.addWidget(pages.spread_verdict)
-        box.addWidget(pages.waiting)
-        box.addWidget(pages.strip)
-        box.addWidget(cards.cards)
+        self.week_card.add(layout=top)
+        self.week_card.add(pages.page_row)
+        pages.heading.setParent(pages)  # (kept out of sight in the hidden panel: its text goes into the card)
+        self.week_card.header.setWordWrap(True)
+        box.addWidget(self.week_card)
+        self.spread_card = Card("Spread", pages.spread_verdict)
+        self.spread_card.add(pages.spread)
+        pages.spread.setFrameShape(QFrame.Shape.NoFrame)  # (the card is its frame)
+        pages.spread.layout().setContentsMargins(0, 0, 0, 0)
+        box.addWidget(self.spread_card)
+        self.waiting_card = Card("Waiting")
+        pages.waiting.setParent(pages)  # (its text: the card's title and summary)
+        self.waiting_card.add(pages.strip)
+        box.addWidget(self.waiting_card)
+        self.cards_card = Card(" ")
+        cards.cards.setParent(cards)  # (its text: the card's title and lines; shown or not: the card follows it)
+        self.cards_lines = QLabel("")
+        self.cards_lines.setTextFormat(Qt.TextFormat.RichText)
+        self.cards_lines.setWordWrap(True)
+        self.cards_card.add(self.cards_lines)
+        box.addWidget(self.cards_card)
         chosen = QFrame()
         chosen.setObjectName("chosen")
         chosen.setStyleSheet("QFrame#chosen { background: rgba(59, 111, 196, 40); border: 1px solid #3b6fc4;"
@@ -1431,26 +1453,43 @@ class LayoutsTab(QWidget):
         inner.addWidget(cards.chosen_strip)
         box.addWidget(chosen)
         chosen.setVisible(False)  # (not shown since 0.7.93, the user's request: Fill's button says how many)
-        box.addWidget(pages.list)
-        box.addWidget(cards.list)
-        box.addWidget(pages.note)
-        box.addWidget(cards.note)
+        self.pages_card = Card()  # (its fold-down's own heading row is its title)
+        self.pages_card.add(pages.list)
+        box.addWidget(self.pages_card)
+        self.templates_card = Card("Photo Templates")
+        self.templates_card.add(cards.list)
+        for lst in (pages.list, cards.list):  # (on the card's own colour)
+            lst.setStyleSheet("QListWidget { background: transparent; }")
+        box.addWidget(self.templates_card)
+        notes = QVBoxLayout()
+        notes.setContentsMargins(2, 0, 2, 0)
+        notes.addWidget(pages.note)
+        notes.addWidget(cards.note)
+        box.addLayout(notes)
         box.addStretch(1)
+        self._follow = [FollowShown(self.spread_card, [pages.spread]),
+                        FollowShown(self.waiting_card, [pages.strip]),
+                        FollowShown(self.cards_card, [cards.cards]),
+                        FollowShown(self.pages_card, [pages.list]),
+                        FollowShown(self.templates_card, [cards.list])]
+        self._mirror(pages.heading, self._week_text)
+        self._mirror(pages.waiting, self._waiting_text)
+        self._mirror(cards.cards, self._cards_text)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll.setWidget(content)
         self.scroll.setMinimumWidth(220)  # (Bug 38: nothing in it can lock the dock's width; it scrolls instead)
-        bottom = QHBoxLayout()
-        bottom.setContentsMargins(8, 4, 8, 6)
-        bottom.addWidget(cards.fill_btn)
-        bottom.addStretch(1)
+        bottom = QHBoxLayout()  # Only what fits on the left, Fill on the right (L)
+        bottom.setContentsMargins(12, 6, 8, 8)
         only = cards.only_fit  # one box for both lists
         pages.only_fit.deleteLater()
         pages.only_fit = only
         only.toggled.connect(lambda _on: pages._fill())
         bottom.addWidget(only)
+        bottom.addStretch(1)
+        bottom.addWidget(cards.fill_btn)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -1461,6 +1500,52 @@ class LayoutsTab(QWidget):
             view.empty_clicked.connect(self.open_size)
         for lst in (pages.list, cards.list):
             lst.currentItemChanged.connect(lambda item, _old, lst=lst: self._show(lst, item))
+
+    @staticmethod
+    def _mirror(label: QLabel, show) -> None:  # type: ignore[no-untyped-def]
+        """Whenever the label's text is set, `show` puts it into its card too."""
+        set_text = label.setText
+
+        def mirrored(text: str) -> None:
+            set_text(text)
+            show(text)
+
+        label.setText = mirrored  # type: ignore[method-assign]
+        show(label.text())
+
+    @staticmethod
+    def _split(text: str) -> tuple[str, str]:
+        """"<b>title</b><br>rest" → (title, rest)."""
+        m = re.match(r"\s*<b>(.*?)</b>(?:<br>)?(.*)", text, re.S)
+        return (m.group(1), m.group(2)) if m else (text, "")
+
+    def _week_text(self, text: str) -> None:
+        title, rest = self._split(text)
+        self.week_card.set_title(title or " ")
+        self.week_line.setText(rest)
+        self.week_card.header.setToolTip(self.pages.heading.toolTip())
+
+    def _waiting_text(self, text: str) -> None:
+        m = re.match(r"(.*) \((\d+)\)(?: · not in a pocket: (\d+))?$", text)
+        if not m:
+            self.waiting_card.set_title("Waiting")
+            self.waiting_card.set_summary(text)
+            return
+        what, count, extra = m.groups()
+        if what.startswith("Waiting in "):
+            self.waiting_card.set_title("Waiting")
+            self.waiting_card.set_summary(f"{count} in {what[len('Waiting in '):]}")
+        else:
+            self.waiting_card.set_title(html.escape(what, quote=False))
+            self.waiting_card.set_summary(count + (f" · {extra} not in a pocket" if extra else ""))
+
+    def _cards_text(self, text: str) -> None:
+        title, rest = self._split(text)
+        self.cards_card.set_title(title or " ")
+        none = "None yet" in rest
+        self.cards_card.set_summary("None yet" if none else "")
+        self.cards_lines.setText("" if none else rest.removeprefix("<br>"))
+        self.cards_lines.setVisible(not none and bool(rest))
 
     def open_size(self, size: str) -> None:
         """An empty pocket clicked: its size's templates open (the others fold), scrolled to."""

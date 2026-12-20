@@ -187,12 +187,22 @@ class MoviesWindow(QMainWindow):
         self.screen.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         rv.addWidget(self.screen, 1)
         controls = QHBoxLayout()
+        controls.setContentsMargins(8, 4, 8, 4)
+        # I (0.7.116, the user's approved mock-up): Music's controls — ⏮ ▶ ⏭ at Music's sizes, then the timeline
+        self.prev_btn = QToolButton(text="⏮")
         self.play_btn = QToolButton(text="▶")
-        self.play_btn.setAutoRaise(True)
-        font = self.play_btn.font()
-        font.setPointSizeF(font.pointSizeF() * 2)
-        self.play_btn.setFont(font)
+        self.next_btn = QToolButton(text="⏭")
+        for b, tip in ((self.prev_btn, "Previous video"), (self.play_btn, "Play / pause"),
+                       (self.next_btn, "Next video")):
+            b.setToolTip(tip)
+            b.setAutoRaise(True)
+            b.setMinimumSize(56, 48)
+            font = b.font()
+            font.setPointSizeF(font.pointSizeF() * (2.6 if b is self.play_btn else 2.0))
+            b.setFont(font)
         self.play_btn.clicked.connect(self.toggle)
+        self.prev_btn.clicked.connect(lambda: self.step(-1))
+        self.next_btn.clicked.connect(lambda: self.step(1))
         self.pos = QLabel("0:00")
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.sliderMoved.connect(lambda v: self.player.setPosition(v) if HAVE_VIDEO else None)
@@ -201,7 +211,7 @@ class MoviesWindow(QMainWindow):
         self.volume.setRange(0, 100)
         self.volume.setValue(settings.movie_volume)
         self.volume.setFixedWidth(90)
-        for w in (self.play_btn, self.pos):
+        for w in (self.prev_btn, self.play_btn, self.next_btn, self.pos):
             controls.addWidget(w)
         controls.addWidget(self.slider, 1)
         controls.addWidget(self.length)
@@ -243,8 +253,17 @@ class MoviesWindow(QMainWindow):
         for w in (split, self.poster_view, self.page):
             self.stack.addWidget(w)
         self.setCentralWidget(self.stack)
+        # J (0.7.116, the user's approved mock-up): the status bar like the other parts': what's selected and how
+        # many on the left (summary), anything being done on the right (status: the window's messages).
+        self.summary = QLabel("")
         self.status = QLabel("")
-        self.statusBar().addWidget(self.status, 1)
+        self.status.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        for label in (self.summary, self.status):
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            label.setStyleSheet("color: palette(placeholder-text);")
+        self.statusBar().addWidget(self.summary, 1)
+        self.statusBar().addPermanentWidget(self.status, 1)
+        self.table.itemSelectionChanged.connect(self._summarise)
 
         if HAVE_VIDEO:
             self.player = QMediaPlayer(self)
@@ -501,6 +520,7 @@ class MoviesWindow(QMainWindow):
         self._gen += 1
         gen = self._gen
         self.table.setRowCount(0)
+        self.summary.setText("")
         if not folder:
             self.status.setText("Add a Movies or TV Shows folder with 📁 Add Folder.")
             return
@@ -508,6 +528,8 @@ class MoviesWindow(QMainWindow):
             self.status.setText(f"Can't open {folder} (is the drive connected?)")
             return
         self.status.setText(f"Reading {folder}…")
+        self.videos = []
+        self._summarise()
 
         def done(videos, error) -> None:  # type: ignore[no-untyped-def]
             if gen != self._gen:
@@ -516,7 +538,8 @@ class MoviesWindow(QMainWindow):
             if not error:
                 self.seen.emit(folder, [v.path for v in self.videos])
             self._fill()
-            self.status.setText(error or f"{len(self.videos)} videos")
+            self.status.setText(error or "")
+            self._summarise()
 
         self.bg.run(lambda: files.list_videos(folder), done)
 
@@ -704,6 +727,13 @@ class MoviesWindow(QMainWindow):
         menu.addAction("Copy path", lambda: QGuiApplication.clipboard().setText("\n".join(paths)))
         menu.exec(view.viewport().mapToGlobal(pos))
 
+
+    def _summarise(self) -> None:
+        """J: "1 selected · 214 videos" on the left of the status bar."""
+        count = len(getattr(self, "videos", []) or [])
+        what = f"{count:,} video{'' if count == 1 else 's'}"
+        rows = len(self.table.selectionModel().selectedRows()) if self.table.selectionModel() else 0
+        self.summary.setText(f"{rows} selected · {what}" if rows else what if count else "")
     def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self.stop()
         self.settings.movie_volume = self.volume.value()
