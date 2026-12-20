@@ -330,10 +330,15 @@ class BooksWindow(QMainWindow):
         from .. import icons
         from ..bars import GEAR, FolderButton, label_as, line_icons, menu_button, shared_icons
 
+        # The user's order (0.7.110): Rename by pattern, then the rest over on the right. Open is off the bar
+        # (Enter and double-click still open a book).
         opener = act("Open", self.open_selected, "Return", "Open in its reading app")
+        bar.removeAction(opener)
         by_pattern = act("Rename by pattern", self.rename_pattern, None,
                          "New names from your pattern (⚙ › Book names…)")
-        bar.addSeparator()
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(spacer)
         rename = act("Rename", self.rename_one, "F2", "Rename one book")
         move = act("Move to", self.move_selected, "Ctrl+M")
         delete = act("Delete", self.delete_selected, "Delete", "Send to the Recycle Bin")
@@ -345,9 +350,6 @@ class BooksWindow(QMainWindow):
         self.search.setMaximumWidth(260)
         self.search.textChanged.connect(self._filter)
         bar.addWidget(self.search)
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        bar.addWidget(spacer)
         menu = QMenu(self)
         menu.addAction("Add a Books folder to the Folders list…", self.add_folder)
         menu.addSeparator()

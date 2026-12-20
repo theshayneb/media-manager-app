@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.110
+
+- Top bars in your order. Photos: View, Edit, Convert, Open | Combine, QR code, Steam | People | Print. Music: Convert, Volume, Trim | Keep. Movies & TV: Rename for Plex | Play. Books: Rename by pattern (Open is off the bar; Enter or a double-click still opens a book).
+- In every part, the small shared icons (Rename, Move, Delete, Show in Explorer) and everything after them sit over on the right.
+
 ## 0.7.109
 
 - Photos' status bar, bottom right, shows how far tag reading has got: "Reading tags… 12,400 of 32,104", then "All tags read" (and how many online-only photos weren't read). Wait for it before renaming a keyword.

@@ -287,6 +287,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.109 (the user's request): `reading_status.py` (ReadingStatus wraps photos._load_meta/_meta_loaded, after MetaBatch:
   total/done per model.generation; a permanent QLabel on the right of Photos' status bar; online-only = skip_reading).
   Date's Set / Set from name and Location's From GPS are primary (blue) buttons too (changed in photo_manager).
+  0.7.110 (the user's order): top bars — Photos View, Edit, Convert, Open | Combine, QR code, Steam | People | Print;
+  Music Convert, Volume, Trim | Keep; Movies Rename for Plex | Play; Books Rename by pattern (Open off the bar, its
+  Return shortcut kept). In each, the spacer now comes right after these, so the shared icons and the rest sit right.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

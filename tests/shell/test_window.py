@@ -221,13 +221,18 @@ def test_top_bars_share_one_layout(tmp_path):
         assert folder.menu().actions()[0] is folder.header and folder.header_label.text() == str(tmp_path)
     music = _bar_texts(win.music)
     assert "Convert" in music and "Keep" in music and "Volume" in music and "Convert to MP3" not in music
-    assert music.index("Keep") < music.index("Rename") < music.index("Show in Explorer") < music.index("Refresh")
-    assert "Play" in _bar_texts(win.movies) and "Rename for Plex" in _bar_texts(win.movies)
+    # the user's order (0.7.110): Convert, Volume, Trim | Keep; Rename for Plex | Play; Rename by pattern (no Open)
+    assert music.index("Convert") < music.index("Volume") < music.index("Keep") < music.index("Rename")
+    assert music.index("Rename") < music.index("Show in Explorer") < music.index("Refresh")
+    movies = _bar_texts(win.movies)
+    assert movies.index("Rename for Plex") < movies.index("Play") < movies.index("Rename")
+    books = _bar_texts(win.books)
+    assert "Open" not in books and books.index("Rename by pattern") < books.index("Rename")
     photos = _bar_texts(win.photos)
     assert photos.index("View") < photos.index("Edit") < photos.index("Convert") < photos.index("Open")
     assert win.music.delete_action.text() == "🗑 Delete"  # menus keep the full name
-    assert photos.index("Open") < photos.index("Combine") < photos.index("QR code") < photos.index("Print")
-    assert photos.index("Print") < photos.index("People") < photos.index("Steam")
+    assert photos.index("Open") < photos.index("Combine") < photos.index("QR code") < photos.index("Steam")
+    assert photos.index("Steam") < photos.index("People") < photos.index("Print") < photos.index("Rename")
     assert not win.photos.qr_action.isEnabled()  # until one video is selected
     gear_menus = [b.menu() for b in win.photos.findChildren(QToolButton) if b.menu() is not None
                   and b.toolTip().startswith("Settings")]

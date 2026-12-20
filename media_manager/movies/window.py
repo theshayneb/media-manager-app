@@ -232,10 +232,14 @@ class MoviesWindow(QMainWindow):
         from .. import icons
         from ..bars import GEAR, FolderButton, label_as, line_icons, menu_button, shared_icons
 
-        play = act("Play", self.play_selected, "Return")
+        # The user's order (0.7.110): Rename for Plex | Play, then the rest over on the right
         plex = act("Rename for Plex", self.rename_plex, None,
             "“Title (Year)” for movies, “Show - S01E02 - Title” for episodes")
         bar.addSeparator()
+        play = act("Play", self.play_selected, "Return")
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(spacer)
         rename = act("Rename", self.rename_one, "F2", "Rename one video")
         move = act("Move to", self.move_selected, "Ctrl+M")
         delete = act("Delete", self.delete_selected, "Delete", "Send to the Recycle Bin (with its subtitles)")
@@ -247,9 +251,6 @@ class MoviesWindow(QMainWindow):
         self.search.setMaximumWidth(260)
         self.search.textChanged.connect(self._filter)
         bar.addWidget(self.search)
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        bar.addWidget(spacer)
         menu = QMenu(self)
         menu.addAction("Add a Movies folder to the Folders list…", lambda: self.add_folder("movies"))
         menu.addAction("Add a TV Shows folder to the Folders list…", lambda: self.add_folder("tv"))

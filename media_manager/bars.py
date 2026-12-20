@@ -264,10 +264,11 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     show_label = next((bar.widgetForAction(a) for a in bar.actions()
                        if isinstance(bar.widgetForAction(a), QLabel) and "Show" in bar.widgetForAction(a).text()),
                       None)
+    # The user's order (0.7.110): Convert, Volume, Trim | Keep; the shared icons and the rest over on the right
     rearrange(music, bar, [
-        music.keep_action, music.convert_action, music.gain_action, *([trim_action] if trim_action else []), "|",
-        rename, move_btn, music.delete_action, *([explorer] if explorer else []), "|",
-        music.search, *([show_label] if show_label else []), music.show_filter, spacer(),
+        music.convert_action, music.gain_action, *([trim_action] if trim_action else []), "|", music.keep_action,
+        spacer(), rename, move_btn, music.delete_action, *([explorer] if explorer else []), "|",
+        music.search, *([show_label] if show_label else []), music.show_filter,
         folder, music.layout_btn, *([refresh] if refresh else []), gear,
     ])
     return folder
@@ -478,12 +479,13 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         large = QLabel()
         large.setToolTip("Thumbnail size")
         icons.put(large, "large", 16)
-    # The user's order (0.7.96): View, Edit, Convert, Open | Combine, QR code (+ Print) | People | Steam | the rest
-    items = [texts.get("View"), edit, texts.get("Convert"), texts.get("Open"), "|", combine, qr, sheet, "|", people,
-             "|", steam, "|", rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"), "|",
-             search, label("Sort:"), photos.sort_combo,
+    # The user's order (0.7.110): View, Edit, Convert, Open | Combine, QR code, Steam | People | Print; the shared
+    # icons and everything after them over on the right, up against the folder button
+    items = [texts.get("View"), edit, texts.get("Convert"), texts.get("Open"), "|", combine, qr, steam, "|", people,
+             "|", sheet, spacer(), rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"),
+             "|", search, label("Sort:"), photos.sort_combo,
              getattr(photos, "reverse_button", None), label("Group:"), photos.group_combo, photos.filter_btn,
-             size, slider, large, spacer(), folder, photos.fav_action, refresh, gear]
+             size, slider, large, folder, photos.fav_action, refresh, gear]
     rearrange(photos, bar, [i for i in items if i is not None])
     return folder, search
 
