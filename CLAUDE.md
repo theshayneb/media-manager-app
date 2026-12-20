@@ -3,7 +3,7 @@
 Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a new part:
 
 - `photo_manager/` — Photo Manager (theshayneb/photo-manager), copied as it is. Developed in its own repo;
-  copy later versions in rather than changing it here. Its right-hand panel must NOT be changed (user's request).
+  copy later versions in rather than changing it here. Its right-hand panel must NOT be changed (user's request; except the cards redesign the user approved, 0.7.107).
 - `music_manager/` — Music Manager (theshayneb/music-manger), copied as it is; same rule.
 - `media_manager/` — the shell: `app.py` (start-up, `--self-test`), `shell.py` (`MediaWindow`: one grouped
   Folders list + a QStackedWidget with the three parts), `settings.py` (`%APPDATA%\MediaManager`),
@@ -271,6 +271,13 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   layout queued all 32k (the Library click took ~50 s); sizeHint reads model.rows directly (changed in photo_manager).
   Bug 49 (0.7.106): writes waited behind ~320 queued tag-read chunks on photos.bg (one thread): workers.Background.run(priority=)
   and _load_meta's chunks at -1 (changed in photo_manager); meta_batch.saver saves the meta cache every 60 s.
+  0.7.107 (approved mock-up, cards; without Preview, the user's request): panels.Section = a card (QFrame card="true",
+  header = title QLabel, summary on the right from `_summaries` / DatePanel.summary / RenamePanel.summary; never collapses,
+  collapsed_panels unused). Date/Location/Rename: labels on the left (`_form`, `_muted`, `_row`), result lines (`_few`)
+  instead of the preview tables (rows kept in .rows; preview_rows reads them). Location: chips, the last-used place first
+  (`_use_place`/`_add_place` put it first). Rename.foot = [Move to… (shell move_btn)] … [blue primary Rename]. Styles in
+  main_window STYLE (card, cardTitle, primary, chip). Folders: FolderList.cards (one rounded card per section, CARD_* and
+  ITEM_MARGIN in shell; an "end" item gives the last card room).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

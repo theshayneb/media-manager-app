@@ -74,15 +74,21 @@ QPushButton[keyword="true"]:hover { border-color: palette(highlight); }
 QPushButton[keyword="true"][state="all"] {
     background-color: palette(highlight); color: palette(highlighted-text); border-color: palette(highlight); }
 QPushButton[keyword="true"][state="some"] { border: 2px dashed palette(highlight); padding: 1px 3px; }
-QPushButton[chip="true"] { padding: 2px 8px; }
+QPushButton[chip="true"] { padding: 2px 9px; border: 1px solid palette(mid); border-radius: 10px;
+    background-color: palette(button); min-height: 16px; }
+QPushButton[chip="true"]:hover { border-color: palette(highlight); }
 QPushButton[compact="true"] { padding: 1px 6px; min-width: 0px; }
 QPushButton[flag="true"] { padding: 0px; min-width: 28px; max-width: 28px; min-height: 20px; max-height: 20px;
     border: 1px solid palette(mid); border-radius: 4px; background-color: palette(button); font-size: 13px; }
 QPushButton[flag="true"]:checked { background-color: palette(highlight); color: palette(highlighted-text);
     border-color: palette(highlight); font-weight: bold; }
 QLabel[hint="true"] { color: gray; }
-QToolButton[section="true"] { font-weight: bold; text-align: left; padding: 4px; border: none;
-    border-bottom: 1px solid palette(mid); }
+QFrame[card="true"] { background-color: palette(alternate-base); border: 1px solid palette(mid);
+    border-radius: 6px; }
+QLabel[cardTitle="true"] { font-weight: bold; font-size: 10pt; }
+QPushButton[primary="true"] { background-color: palette(highlight); color: palette(highlighted-text);
+    border: 1px solid palette(highlight); border-radius: 4px; padding: 3px 12px; min-height: 18px; }
+QPushButton[primary="true"]:disabled { background-color: palette(button); color: gray; border-color: palette(mid); }
 QLabel[dockTitle="true"] { font-weight: bold; padding: 4px 2px 2px 2px; }
 """
 

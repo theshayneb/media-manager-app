@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.107
+
+- Details: every section is a card, with its title on the left and a short summary on the right ("none", "2 on this photo", "not set", "1 file"). The cards no longer fold up.
+- Date taken, Location and Rename have their labels on the left. Date taken and Rename show a line (a short list for several files) where the little tables were.
+- Location: the saved places are on top, the last one used first.
+- Rename: "Move to…" sits on the left of the last row and the blue "Rename N files" button on the right.
+- Folders: each part (Photos & Videos, Music, Movies & TV, Books) is a card holding its folders.
+
 ## 0.7.106
 
 - Bug 49: clicking a keyword did nothing while a big folder (the Library) was still reading its tags: the click waited behind all of that reading. Saving now goes first.

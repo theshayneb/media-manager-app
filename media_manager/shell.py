@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -19,6 +19,7 @@ from PySide6.QtGui import (
     QIcon,
     QKeySequence,
     QPainter,
+    QPalette,
     QPen,
 )
 from PySide6.QtWidgets import (
@@ -67,6 +68,12 @@ DROP_COLOUR = QColor(59, 111, 196, 150)  # the folder a photo will be dropped in
 
 
 SECTION_GAP = 30  # px above each section heading after the first (was 14; more, the user's request 0.7.100)
+# Cards (0.7.107, the user's approved mock-up): each section is a card; these replace the big gap.
+CARD_TOP = 8      # inside a card, above its heading
+CARD_BOTTOM = 6   # inside a card, under its last folder
+CARD_GAP = 10     # between two cards
+CARD_INSET = 4    # a card's left and right edges from the list's
+ITEM_MARGIN = 8   # a folder's left and right margin inside its card (the list's style sheet)
 
 
 class FolderList(QListWidget):
@@ -129,7 +136,33 @@ class FolderList(QListWidget):
         self._dragging = None
         super().dragLeaveEvent(event)
 
+    def cards(self) -> list[QRect]:
+        """Each section's card: from its heading to its last folder (the user's approved mock-up)."""
+        rects, top, bottom = [], None, None
+        for row in range(self.count()):
+            item = self.item(row)
+            rect = self.visualItemRect(item)
+            if item.data(KEY_ROLE) == "end":
+                continue
+            if item.flags() == Qt.ItemFlag.NoItemFlags and not item.data(KIND_ROLE):  # a heading
+                if top is not None:
+                    rects.append(QRect(CARD_INSET, top, self.viewport().width() - 2 * CARD_INSET,
+                                       bottom + CARD_BOTTOM - top))
+                top = rect.top() + (CARD_BOTTOM + CARD_GAP if row else 0)
+            bottom = rect.bottom()
+        if top is not None:
+            rects.append(QRect(CARD_INSET, top, self.viewport().width() - 2 * CARD_INSET, bottom + CARD_BOTTOM - top))
+        return rects
+
     def paintEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        p = QPainter(self.viewport())
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(self.palette().color(QPalette.ColorRole.Mid), 1))
+        p.setBrush(self.palette().color(QPalette.ColorRole.AlternateBase))
+        for card in self.cards():
+            if card.intersects(event.rect()):
+                p.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
+        p.end()
         super().paintEvent(event)
         self._paint_counts(event.rect())
         bars = [(self.visualItemRect(self.item(r)), self.item(r).data(BAR_ROLE)) for r in range(self.count())
@@ -138,7 +171,7 @@ class FolderList(QListWidget):
             p = QPainter(self.viewport())
             for rect, colour in bars:
                 if rect.intersects(event.rect()):
-                    p.fillRect(rect.left() + 7, rect.top() + 4, 4, rect.height() - 8, QColor(colour))
+                    p.fillRect(rect.left() + ITEM_MARGIN + 2, rect.top() + 4, 4, rect.height() - 8, QColor(colour))
             p.end()
         dividers = [self.visualItemRect(self.item(r)) for r in range(self.count())
                     if str(self.item(r).data(KEY_ROLE) or "").startswith(DIVIDER)]
@@ -175,7 +208,7 @@ class FolderList(QListWidget):
                 p.setFont(small)
             name_font = QFont(self.font())
             name_font.setBold(item.font().bold())  # (a Movies & TV folder with new videos is bold)
-            x = rect.left() + 6 + QFontMetrics(name_font).horizontalAdvance(item.text()) + 7
+            x = rect.left() + ITEM_MARGIN + 6 + QFontMetrics(name_font).horizontalAdvance(item.text()) + 7
             p.setPen(QColor("#dfe6f0") if item.isSelected() else QColor(COUNT_COLOUR))
             p.drawText(QRect(x, rect.top(), max(0, rect.right() - x), rect.height()),
                        int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), f"{n:,}")
@@ -326,7 +359,10 @@ class MediaWindow(QMainWindow):
         # The panels: Folders and Selected (album art + check-up) here, and Music's Tags panel moved out
         # of Music so all three can be dragged by their titles to any edge of the window.
         self.list = FolderList(self)
-        self.list.setStyleSheet("QListWidget { font-size: 14px; } QListWidget::item { padding: 4px 6px; }")
+        self.list.setStyleSheet(
+            f"QListWidget {{ font-size: 14px; }} QListWidget::item {{ padding: 4px 6px; margin: 0px {ITEM_MARGIN}px; }}"
+            " QListWidget::item:selected { background-color: palette(highlight); color: palette(highlighted-text);"
+            " border-radius: 4px; }")
         self.list.itemClicked.connect(self._clicked)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
@@ -355,11 +391,10 @@ class MediaWindow(QMainWindow):
         self.photos.removeDockWidget(self.details_dock)
         self.details_dock.setTitleBarWidget(None)  # a title to drag it by
         # Photo Manager styles its chips and label buttons on its window; the panel keeps those styles here.
-        self.details_dock.setStyleSheet(
-            self.photos.styleSheet()
-            # The section headings (Labels, Keywords, Date taken, Rename…): 10pt (the user's request, was 11pt).
-            + '\nQToolButton[section="true"] { font-size: 10pt; padding: 3px 4px; }')
-        # A "Move to…" button at the bottom of the panel, under Rename: the same as right-click → Move to….
+        # The cards' titles (Labels, Keywords, Date taken, Rename…) are 10pt (the user's request, was 11pt).
+        self.details_dock.setStyleSheet(self.photos.styleSheet())
+        # "Move to…" on Rename's last row, on the left (cards, the user's approved mock-up): the same as
+        # right-click → Move to….
         move = QPushButton("Move to…")
         move.setToolTip("Move the selected photos to another folder (Ctrl+M)")
         move.clicked.connect(lambda: self.photos.move_selected())
@@ -368,9 +403,7 @@ class MediaWindow(QMainWindow):
         clear.setText("")
         icons.put(clear, "eraser", 15)
         clear.setToolTip(clear.toolTip() or "None: remove all labels (color, star and bookmark)")
-        sidebar = self.photos.sidebar.layout()
-        sidebar.insertSpacing(sidebar.count() - 1, 8)
-        sidebar.insertWidget(sidebar.count() - 1, move)
+        self.photos.sidebar.rename.foot.insertWidget(0, move)
         self.move_btn = move
         self._remember_collapsed()
         # Layouts (scrapbook pages): a tab with Details, so it slides over it and back.
@@ -599,11 +632,17 @@ class MediaWindow(QMainWindow):
                 self.list.addItem(item)
                 if (kind, key) == keep:
                     self.list.setCurrentItem(item)
-        for row in range(1, self.list.count()):  # more room above Music and Movies & TV (the user's choice: A)
+        for row in range(self.list.count()):  # each section a card (FolderList.cards): room above its heading
             head = self.list.item(row)
             if head.flags() == Qt.ItemFlag.NoItemFlags and not head.data(KIND_ROLE):
-                head.setSizeHint(QSize(0, self.list.sizeHintForRow(row) + SECTION_GAP))
+                gap = CARD_TOP + (CARD_BOTTOM + CARD_GAP if row else 0)
+                head.setSizeHint(QSize(0, self.list.sizeHintForRow(row) + gap))
                 head.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
+        end = QListWidgetItem("")  # room under the last card
+        end.setFlags(Qt.ItemFlag.NoItemFlags)
+        end.setData(KEY_ROLE, "end")
+        end.setSizeHint(QSize(0, CARD_BOTTOM + 4))
+        self.list.addItem(end)
         self._filling = False
         if getattr(self, "folder_counts", None) is not None:
             self.folder_counts.soon.start()  # (a folder added, removed or changed: counted again)

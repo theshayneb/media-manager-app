@@ -87,7 +87,10 @@ def test_saved_places(monkeypatch):
                                    "-XMP-photoshop:State=nevada"]
     panel.edits["city"].setText("reno")
     panel._add_place()
-    assert settings.location_places[-1] == {"city": "reno", "state": "", "country": ""}
+    assert settings.location_places[0] == {"city": "reno", "state": "", "country": ""}  # the newest first
     names = [panel.places_row.itemAt(i).widget().text() for i in range(panel.places_row.count())
              if panel.places_row.itemAt(i).widget()]
-    assert names == ["fernley", "reno", "＋"]
+    assert names == ["reno", "fernley", "＋"]
+    # the last-used place first (cards, the user's approved mock-up)
+    panel._use_place(settings.location_places[1])
+    assert [p["city"] for p in settings.location_places] == ["fernley", "reno"]

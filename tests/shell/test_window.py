@@ -754,11 +754,12 @@ def test_no_big_preview_for_photos_crop_delete_and_move_in_edit(tmp_path, monkey
     _wait(lambda: False, 0.3)
     assert edit.active and edit.view.path != a and Path(edit.view.path).exists()
 
-    # Move to… under Rename in the Details panel.
+    # Move to… on Rename's last row, left of the blue Rename button (cards, 0.7.107).
     assert win.move_btn.text() == "Move to…"
-    layout = photos.sidebar.layout()
-    assert layout.indexOf(win.move_btn) > layout.indexOf(photos.sidebar.sections["rename"])
-    assert 'section="true"' in win.details_dock.styleSheet() and "10pt" in win.details_dock.styleSheet()
+    foot = photos.sidebar.rename.foot
+    assert foot.indexOf(win.move_btn) == 0 and foot.indexOf(photos.sidebar.rename.button) > 0
+    assert photos.sidebar.rename.button.property("primary")
+    assert 'card="true"' in win.details_dock.styleSheet() and "10pt" in win.details_dock.styleSheet()
     win.close()
 
 

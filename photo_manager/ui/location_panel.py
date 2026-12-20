@@ -28,21 +28,28 @@ class LocationPanel(QWidget):
         # Saved places: one click fills all three (for photos without GPS); ＋ saves the one in the boxes;
         # right-click a place to remove it. (The phone has its own, beside Location in its Tags panel.)
         # They wrap onto more lines (in one row, many places pushed Details past the panel's right edge).
+        # Cards (the user's approved mock-up): labels on the left, the places on top, the last-used first.
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(1, 1)
         places_host = QWidget()
         self.places_row = FlowLayout(places_host, spacing=4)
-        layout.addWidget(places_host)
+        self.places_row.setContentsMargins(0, 0, 0, 0)
+        grid.addWidget(self._muted("Places"), 0, 0, Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(places_host, 0, 1)
         self._fill_places()
-        grid = QGridLayout()
         self.edits: dict[str, QLineEdit] = {}
-        for row, (key, title) in enumerate(FIELDS):
-            grid.addWidget(QLabel(title), row, 0)
+        for row, (key, title) in enumerate(FIELDS, start=1):
+            grid.addWidget(self._muted(title), row, 0)
             edit = QLineEdit()
             edit.setToolTip(f"Type the {title.lower()}, then press Enter (for every selected photo)")
             edit.editingFinished.connect(lambda key=key: self._typed(key))
             grid.addWidget(edit, row, 1)
             self.edits[key] = edit
-        layout.addLayout(grid)
         row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
         self.gps_btn = QPushButton("From GPS")
         self.gps_btn.setToolTip("Look up where each selected photo was taken (asks OpenStreetMap for the place name)")
         self.gps_btn.clicked.connect(self.from_gps)
@@ -52,7 +59,8 @@ class LocationPanel(QWidget):
         row.addWidget(self.gps_btn)
         row.addWidget(clear)
         row.addStretch(1)
-        layout.addLayout(row)
+        grid.addLayout(row, len(FIELDS) + 1, 1)
+        layout.addLayout(grid)
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setProperty("hint", True)
@@ -60,6 +68,12 @@ class LocationPanel(QWidget):
         layout.addWidget(self.note)
         self._relay = _Relay()
         self._relay.found.connect(self._found)
+
+    @staticmethod
+    def _muted(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setProperty("hint", True)
+        return label
 
     def _say(self, text: str) -> None:
         self.note.setText(text)
@@ -71,10 +85,12 @@ class LocationPanel(QWidget):
         while self.places_row.count():
             item = self.places_row.takeAt(0)
             if item.widget():
+                item.widget().hide()  # (deleted a moment later: it showed beside its replacement meanwhile)
                 item.widget().deleteLater()
         for place in self.ctl.settings.location_places:
             name = place.get("city") or place.get("state") or place.get("country") or "?"
             btn = QPushButton(name)
+            btn.setProperty("chip", True)
             btn.setToolTip(", ".join(v for v in (place.get("city"), place.get("state"), place.get("country")) if v)
                            + "\n(right-click to remove)")
             btn.clicked.connect(lambda _c=False, p=place: self._use_place(p))
@@ -83,12 +99,17 @@ class LocationPanel(QWidget):
             self.places_row.addWidget(btn)
         add = QPushButton("＋")
         add.setToolTip("Save the City, State and Country in the boxes as a place")
-        add.setFixedWidth(32)
+        add.setProperty("chip", True)
         add.clicked.connect(self._add_place)
         self.places_row.addWidget(add)
 
     def _use_place(self, place: dict) -> None:
         targets = self._targets()
+        places = self.ctl.settings.location_places
+        if targets and place in places and places[0] != place:  # the last-used place first (cards mock-up)
+            places.remove(place)
+            places.insert(0, place)
+            self._places_changed()
         if targets:
             self.ctl.write_metadata([(i.path, location_args(i.path, place.get("city", ""), place.get("state", ""),
                                                             place.get("country", ""))) for i in targets],
@@ -100,7 +121,7 @@ class LocationPanel(QWidget):
             self._say("Fill in the City (or State / Country) first, then ＋ saves it as a place.")
             return
         if place not in self.ctl.settings.location_places:
-            self.ctl.settings.location_places.append(place)
+            self.ctl.settings.location_places.insert(0, place)
             self._places_changed()
             self._fill_places()
 

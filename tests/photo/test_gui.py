@@ -280,9 +280,9 @@ def test_favorites_and_panels(window, tmp_path):
     win.panel_actions["rename"].setChecked(False)
     assert win.sidebar.sections["rename"].isHidden()
     assert win.settings.hidden_panels == ["rename"]
-    win.sidebar.sections["keywords"].header.setChecked(False)
-    assert win.sidebar.keywords.isHidden()
-    assert win.settings.collapsed_panels == ["keywords"]
+    # Media Manager (cards): a card's title is a label, not a button; nothing collapses.
+    assert not win.sidebar.sections["keywords"].collapsed
+    assert win.sidebar.sections["keywords"].property("card")
 
 
 def test_dark_theme_applies(window):

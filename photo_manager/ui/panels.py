@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QSizePolicy, QToolButton, QToolTip,
-    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget,
 )
 
 from ..core import dates
@@ -58,16 +58,45 @@ def _hide_when_empty(label: QLabel) -> QLabel:
     return label
 
 
+def _muted(text: str = "") -> QLabel:
+    """Media Manager (cards, the user's approved mock-up): a grey label on a card's left or a result line."""
+    label = QLabel(text)
+    label.setProperty("hint", True)
+    return label
+
+
+def _form() -> QGridLayout:
+    """Media Manager (cards): labels on the left, the boxes on the right."""
+    grid = QGridLayout()
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(8)
+    grid.setVerticalSpacing(6)
+    grid.setColumnStretch(1, 1)
+    return grid
+
+
+def _row(*widgets: QWidget | None, stretch: int = 0) -> QHBoxLayout:
+    """A row of widgets (None = a stretch); the widget at index `stretch` takes the room."""
+    row = QHBoxLayout()
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(6)
+    for n, widget in enumerate(widgets):
+        if widget is None:
+            row.addStretch(1)
+        else:
+            row.addWidget(widget, 1 if n == stretch else 0)
+    return row
+
+
+def _few(lines: list[str], total: int, shown: int = 3) -> str:
+    """A short list for several files: the first few, then "and N more"."""
+    text = "\n".join(lines[:shown])
+    return text + (f"\nand {total - shown} more" if total > shown else "")
+
+
 def _repolish(widget: QWidget) -> None:
     widget.style().unpolish(widget)
     widget.style().polish(widget)
-
-
-def _fit_tree(tree: QTreeWidget, max_rows: int = 6) -> None:
-    """Make a preview list only as tall as its rows (up to max_rows)."""
-    shown = max(1, min(max_rows, tree.topLevelItemCount()))
-    row_h = tree.sizeHintForRow(0) if tree.topLevelItemCount() else 18
-    tree.setFixedHeight(tree.header().sizeHint().height() + shown * max(row_h, 16) + 6)
 
 
 def _writable(items: list[Item]) -> list[Item]:
@@ -245,12 +274,9 @@ class DatePanel(QWidget):
         self.ctl = ctl
         self.items: list[Item] = []
         layout = QVBoxLayout(self)
+        # Media Manager (cards, the user's approved mock-up): labels on the left; a result line, not a table.
+        form = _form()
 
-        self.current = QLabel()
-        self.current.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(self.current)
-
-        row = QHBoxLayout()
         self.edit = QLineEdit()
         self.edit.setPlaceholderText("e.g. 6/14/24 6:32 pm")
         self.edit.setToolTip("Type a date and time, then press Enter or Set")
@@ -258,41 +284,39 @@ class DatePanel(QWidget):
         self.edit.returnPressed.connect(self.apply_typed)
         self.apply_btn = QPushButton("Set")
         self.apply_btn.clicked.connect(self.apply_typed)
-        row.addWidget(self.edit, 1)
-        row.addWidget(self.apply_btn)
-        layout.addLayout(row)
+        form.addWidget(_muted("Date"), 0, 0)
+        form.addLayout(_row(self.edit, self.apply_btn), 0, 1)
+        self.current = _muted()  # the date it has now, in words, and where it came from
+        self.current.setWordWrap(True)
+        self.current.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        form.addWidget(self.current, 1, 1)
         self.parsed = _hide_when_empty(_hint(""))
-        layout.addWidget(self.parsed)
+        form.addWidget(self.parsed, 2, 1)
 
         # The Windows Created and Modified dates are always set to the same date (the user's request: the
         # "Also set Windows dates" checkbox is gone).
 
-        row = QHBoxLayout()
         self.template_combo = QComboBox()
         self.template_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.template_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.template_combo.setMinimumContentsLength(8)
+        self.template_combo.setMinimumContentsLength(6)
         self.template_combo.setToolTip("Which filename template to read the date with (Auto tries every one)")
         self.template_combo.currentIndexChanged.connect(lambda _i: self._update_filename_preview())
         edit_templates = QToolButton()
         edit_templates.setText("Edit…")
         edit_templates.setToolTip("Edit filename templates")
         edit_templates.clicked.connect(ctl.edit_templates)
-        row.addWidget(self.template_combo, 1)
-        row.addWidget(edit_templates)
-        layout.addLayout(row)
-
-        self.preview = QTreeWidget()
-        self.preview.setHeaderLabels(["File", "New date taken"])
-        self.preview.setRootIsDecorated(False)
-        self.preview.setFixedHeight(60)
-        self.preview.setColumnWidth(0, 120)
-        self.preview.setVisible(False)  # shown once photos are selected
-        layout.addWidget(self.preview)
-        self.filename_btn = QPushButton("Set from filename")
+        form.addWidget(_muted("From name"), 3, 0)
+        form.addLayout(_row(self.template_combo, edit_templates), 3, 1)
+        self.result = _hide_when_empty(_muted())  # what the name gives: one line, or a few for several files
+        self.result.setWordWrap(True)
+        form.addWidget(self.result, 4, 1)
+        layout.addLayout(form)
+        self.filename_btn = QPushButton("Set from name")
         self.filename_btn.clicked.connect(self.apply_filename)
-        layout.addWidget(self.filename_btn)
+        layout.addLayout(_row(None, self.filename_btn))
         self._filename_plan: dict[str, datetime] = {}
+        self.rows: list[tuple[str, str]] = []  # (file, new date taken) for the first PREVIEW_ROWS files
         self.reload_templates()
 
     # -- state --
@@ -301,9 +325,9 @@ class DatePanel(QWidget):
         current = self.template_combo.currentText()
         self.template_combo.blockSignals(True)
         self.template_combo.clear()
-        self.template_combo.addItem("From filename: Auto")
+        self.template_combo.addItem("Auto")
         for template in self.ctl.settings.templates:
-            self.template_combo.addItem(f"From filename: {template.name}")
+            self.template_combo.addItem(template.name)
         idx = self.template_combo.findText(current)
         self.template_combo.setCurrentIndex(max(0, idx))
         self.template_combo.blockSignals(False)
@@ -314,6 +338,7 @@ class DatePanel(QWidget):
         fmt = self.ctl.settings.display_format
         loaded = [i for i in items if i.meta is not None]
         values = {i.meta.date_taken for i in loaded}  # type: ignore[union-attr]
+        self.summary = ""  # for the card's heading (Media Manager)
         if not items:
             text = "Select photos to see their date."
         elif len(loaded) < len(items):
@@ -321,12 +346,13 @@ class DatePanel(QWidget):
         elif len(values) == 1:
             value = next(iter(values))
             if value is None:
-                text = "<b>No date taken</b>"
+                text, self.summary = "No date taken", "not set"
             else:
                 source = loaded[0].meta.date_source  # type: ignore[union-attr]
-                text = f"<b>{dates.format_display(value, fmt)}</b>  <span style='color:gray'>({source})</span>"
+                text = f"{dates.format_display(value, fmt)}, a {value:%A}  ({source})"
+                self.summary = dates.format_display(value, fmt).split(" ")[0]
         else:
-            text = f"<b>Different dates</b> on {len(items)} files"
+            text, self.summary = f"Different dates on {len(items)} files", "different"
         self.current.setText(text)
         if len(items) == 1 and len(values) == 1 and next(iter(values)) is not None:
             self.edit.setText(dates.format_display(next(iter(values)), fmt))
@@ -356,34 +382,26 @@ class DatePanel(QWidget):
         return templates if idx <= 0 else templates[idx - 1 : idx]
 
     def _update_filename_preview(self) -> None:
-        self.preview.clear()
         self._filename_plan = {}
         templates = self._templates()
         fmt = self.ctl.settings.display_format
-        rows = []
+        self.rows = []
         for item in self.items:
             found = match_any(templates, item.name)
             if found:
                 self._filename_plan[item.path] = found[1]
-            if len(rows) < PREVIEW_ROWS:
-                if found:
-                    text = dates.format_display(found[1], fmt)
-                    tip = f"Template: {found[0].name}"
-                else:
-                    text, tip = "no match — skipped", ""
-                row = QTreeWidgetItem([item.name, text])
-                row.setToolTip(0, item.name)
-                row.setToolTip(1, tip)
-                if not found:
-                    row.setForeground(1, Qt.GlobalColor.gray)
-                rows.append(row)
-        self.preview.addTopLevelItems(rows)
-        if len(self.items) > PREVIEW_ROWS:
-            self.preview.addTopLevelItem(QTreeWidgetItem([f"…and {len(self.items) - PREVIEW_ROWS} more", ""]))
-        _fit_tree(self.preview)
-        self.preview.setVisible(bool(self.items))
+            if len(self.rows) < PREVIEW_ROWS:
+                self.rows.append((item.name, dates.format_display(found[1], fmt) if found else ""))
+        if len(self.items) == 1:
+            name, new = self.rows[0]
+            self.result.setText(f"→ {new}" if new else f"No date found in “{name}”")
+        elif self.items:
+            self.result.setText(_few([f"{name} → {new or 'no date'}" for name, new in self.rows], len(self.items)))
+        else:
+            self.result.setText("")
         n = len([p for p in self._filename_plan if metadata_writable(p)])
-        self.filename_btn.setText(f"Set from filename ({n} file{'s' if n != 1 else ''})")
+        self.filename_btn.setText(f"Set from name ({n} file{'s' if n != 1 else ''})" if len(self.items) > 1
+                                  else "Set from name")
         self.filename_btn.setEnabled(n > 0 and self.ctl.exiftool_ok)
 
     # -- actions --
@@ -410,10 +428,10 @@ class DatePanel(QWidget):
 # --------------------------------------------------------------------------
 
 RENAME_SOURCES = {
-    "taken": "Use: Date taken",
-    "created": "Use: EXIF Create Date",
-    "file_created": "Use: Windows Created",
-    "file_modified": "Use: Windows Modified",
+    "taken": "Date taken",
+    "created": "EXIF Create Date",
+    "file_created": "Windows Created",
+    "file_modified": "Windows Modified",
 }
 RENAME_SOURCE_TIPS = {
     "taken": "Date taken (EXIF DateTimeOriginal)",
@@ -461,7 +479,6 @@ class RenamePanel(QWidget):
             self.source.setItemData(self.source.count() - 1, RENAME_SOURCE_TIPS[key], Qt.ItemDataRole.ToolTipRole)
         self.source.setCurrentIndex(max(0, self.source.findData(ctl.settings.rename_source)))
         self.source.currentIndexChanged.connect(self._source_changed)
-        layout.addWidget(self.source)
         self.pattern = QComboBox()
         self.pattern.setEditable(True)
         self.pattern.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
@@ -479,21 +496,29 @@ class RenamePanel(QWidget):
         help_btn.clicked.connect(lambda: QToolTip.showText(
             help_btn.mapToGlobal(help_btn.rect().bottomLeft()), PATTERN_HELP, help_btn))
         self.help_btn = help_btn
-        row = QHBoxLayout()
-        row.addWidget(self.pattern, 1)
-        row.addWidget(help_btn)
-        layout.addLayout(row)
-        self.preview = QTreeWidget()
-        self.preview.setHeaderLabels(["File", "New name"])
-        self.preview.setRootIsDecorated(False)
-        self.preview.setColumnWidth(0, 120)
-        self.preview.setFixedHeight(60)
-        layout.addWidget(self.preview)
+        # Media Manager (cards, the user's approved mock-up): labels on the left, the new name as a line,
+        # and a last row with Move to… on the left (put there by the shell) and the blue Rename on the right.
+        form = _form()
+        form.addWidget(_muted("Use"), 0, 0)
+        form.addWidget(self.source, 0, 1)
+        form.addWidget(_muted("Pattern"), 1, 0)
+        form.addLayout(_row(self.pattern, help_btn), 1, 1)
+        self.new_title = _muted("New name")
+        form.addWidget(self.new_title, 2, 0, Qt.AlignmentFlag.AlignTop)
+        self.new_name = QLabel()
+        self.new_name.setWordWrap(True)
+        self.new_name.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        form.addWidget(self.new_name, 2, 1)
+        layout.addLayout(form)
         self.example = _hide_when_empty(_hint(""))
         layout.addWidget(self.example)
+        self.rows: list[tuple[str, str]] = []  # (file, new name) for the first PREVIEW_ROWS files
         self.button = QPushButton("Rename")
+        self.button.setProperty("primary", True)
         self.button.clicked.connect(self.apply)
-        layout.addWidget(self.button)
+        self.foot = _row(None, self.button)
+        layout.addSpacing(2)
+        layout.addLayout(self.foot)
 
     def _source_changed(self) -> None:
         self.ctl.settings.rename_source = self.source.currentData()
@@ -522,37 +547,33 @@ class RenamePanel(QWidget):
         return plan_renames(self._names())
 
     def preview_rows(self) -> list[tuple[str, str]]:
-        return [(self.preview.topLevelItem(i).text(0), self.preview.topLevelItem(i).text(1))
-                for i in range(self.preview.topLevelItemCount())]
+        return list(self.rows)
 
     def refresh(self, items: list[Item]) -> None:
         self.items = items
         names = self._names()
         plan = self.plan()
-        self.preview.clear()
-        rows = []
+        self.rows = []
         for item in items[:PREVIEW_ROWS]:
             if item.path in plan:
-                new, tip, gray = os.path.basename(plan[item.path]), "", False
+                new = os.path.basename(plan[item.path])
             elif item.path in names:
-                new, tip, gray = "already named", "Already has this name", True
+                new = "already named"
             else:
-                new, tip, gray = "no date — skipped", "This file doesn't have the chosen date", True
-            row = QTreeWidgetItem([item.name, new])
-            row.setToolTip(0, item.name)
-            row.setToolTip(1, tip or new)
-            if gray:
-                row.setForeground(1, Qt.GlobalColor.gray)
-            rows.append(row)
-        self.preview.addTopLevelItems(rows)
-        if len(items) > PREVIEW_ROWS:
-            self.preview.addTopLevelItem(QTreeWidgetItem([f"…and {len(items) - PREVIEW_ROWS} more", ""]))
-        _fit_tree(self.preview)
+                new = "no date — skipped"
+            self.rows.append((item.name, new))
+        if len(items) == 1:
+            self.new_name.setText(self.rows[0][1])
+        else:
+            self.new_name.setText(_few([f"{name} → {new}" for name, new in self.rows], len(items)))
+        self.new_name.setToolTip("\n".join(f"{name} → {new}" for name, new in self.rows[:40]))
+        self.new_title.setVisible(bool(items))
+        self.new_name.setVisible(bool(items))
         skipped = len(items) - len(names)
         self.example.setText(f"{skipped} without that date will be skipped" if skipped and names else
                              ("Selected files don't have that date." if items and not names else ""))
         self.example.setVisible(bool(self.example.text()))
-        self.preview.setVisible(bool(items))
+        self.summary = f"{len(items)} file{'s' if len(items) != 1 else ''}" if items else ""
         self.button.setText(f"Rename {len(plan)} file{'s' if len(plan) != 1 else ''}")
         self.button.setEnabled(bool(plan))
 
@@ -616,7 +637,7 @@ class KeywordPanel(QWidget):
             self.grid.setColumnStretch(col, 1)  # equal-width boxes
         layout.addWidget(self.grid_host)
 
-        self.other_title = _hint("Also on the selection (click to remove):")
+        self.other_title = _hint("Other keywords (click to remove):")
         layout.addWidget(self.other_title)
         self.chips_host = QWidget()
         self.chips = FlowLayout(self.chips_host)
@@ -800,38 +821,60 @@ class KeywordPanel(QWidget):
         self.ctl.write_metadata(jobs, what)
 
 
-class Section(QWidget):
-    """A sidebar panel with a clickable header that collapses it."""
+class Section(QFrame):
+    """A sidebar panel. Media Manager (the user's approved mock-up): a card with a bold title and a grey
+    summary on the right; not collapsible (the user never collapses them)."""
 
-    def __init__(self, key: str, title: str, body: QWidget, collapsed: bool):
+    def __init__(self, key: str, title: str, body: QWidget, collapsed: bool = False):
         super().__init__()
         self.key = key
         self.body = body
+        self.setProperty("card", True)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 6)
-        layout.setSpacing(2)
-        self.header = QToolButton()
-        self.header.setText(title)
-        self.header.setCheckable(True)
-        self.header.setChecked(not collapsed)
-        self.header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.header.setProperty("section", True)
-        self.header.toggled.connect(self._toggled)
-        layout.addWidget(self.header)
+        layout.setContentsMargins(10, 8, 10, 10)
+        layout.setSpacing(6)
+        self.header = QLabel(title)
+        self.header.setProperty("cardTitle", True)
+        self.summary = QLabel()
+        self.summary.setProperty("hint", True)
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.addWidget(self.header)
+        top.addStretch(1)
+        top.addWidget(self.summary)
+        layout.addLayout(top)
         if body.layout() is not None:
-            body.layout().setContentsMargins(4, 2, 4, 2)
-            body.layout().setSpacing(4)
+            body.layout().setContentsMargins(0, 0, 0, 0)
+            body.layout().setSpacing(6)
         layout.addWidget(body)
-        self._toggled(not collapsed)
 
-    def _toggled(self, open_: bool) -> None:
-        self.header.setArrowType(Qt.ArrowType.DownArrow if open_ else Qt.ArrowType.RightArrow)
-        self.body.setVisible(open_)
+    def set_summary(self, text: str) -> None:
+        self.summary.setText(text)
 
     @property
     def collapsed(self) -> bool:
-        return not self.header.isChecked()
+        return False
+
+
+def _summaries(items: list[Item]) -> dict[str, str]:
+    """Media Manager (cards): the grey words beside each card's title."""
+    if not items:
+        return {}
+    metas = [i.meta for i in items if i.meta]
+    if not metas:  # still reading
+        return {}
+    labels = sorted({m.label for m in metas if m.label})
+    flags = [f for f in ("Star", "Bookmark") if metas and all(has_flag(m, f) for m in metas)]
+    words = labels + [f.lower() for f in flags]
+    keywords = {k.casefold() for m in metas for k in m.keywords}
+    where = "this photo" if len(items) == 1 else "the selection"
+    places = {(m.city or m.state or m.country or "") for m in metas}
+    place = next(iter(places)) if len(places) == 1 else None
+    return {
+        "labels": ", ".join(words) if words else "none",
+        "keywords": f"{len(keywords)} on {where}" if keywords else "none",
+        "location": "different" if place is None else (place or "not set"),
+    }
 
 
 PANELS = {
@@ -864,17 +907,13 @@ class Sidebar(QWidget):
 
         self.location = LocationPanel(ctl)
         self.sections: dict[str, Section] = {}
-        collapsed = set(ctl.settings.collapsed_panels)
+        layout.setSpacing(8)
         for key, title in PANELS.items():
-            section = Section(key, title, getattr(self, key), key in collapsed)
-            section.header.toggled.connect(lambda _on: self._remember())
+            section = Section(key, title, getattr(self, key))
             section.setVisible(key not in ctl.settings.hidden_panels)
             self.sections[key] = section
             layout.addWidget(section)
         layout.addStretch(1)
-
-    def _remember(self) -> None:
-        self.ctl.settings.collapsed_panels = [k for k, s in self.sections.items() if s.collapsed]
 
     def set_panel_visible(self, key: str, visible: bool) -> None:
         self.sections[key].setVisible(visible)
@@ -884,3 +923,8 @@ class Sidebar(QWidget):
     def refresh(self, items: list[Item]) -> None:
         for panel in (self.info, self.labels, self.keywords, self.dates, self.location, self.rename):
             panel.refresh(items)
+        words = _summaries(items)
+        words["dates"] = self.dates.summary
+        words["rename"] = self.rename.summary
+        for key, section in self.sections.items():
+            section.set_summary(words.get(key, ""))
