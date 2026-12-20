@@ -263,6 +263,8 @@ def test_photo_search_filters_by_name(tmp_path):
     # keywords too (0.7.105): every word in the name or a keyword
     from photo_manager.core.metadata import Meta
 
+    # (the tag reading done first: a late read would put the file's own, empty, keywords back)
+    assert _wait(lambda: all(i.meta is not None for i in win.photos.model.all_items) and not win.photos.bg.pending, 10)
     city = next(i for i in win.photos.model.all_items if i.name == "city.png")
     city.meta = Meta(keywords=["Brooklyn", "Trip"])
     assert win.photo_search.placeholderText() == "Search…"
