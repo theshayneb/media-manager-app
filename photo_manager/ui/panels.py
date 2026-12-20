@@ -283,6 +283,7 @@ class DatePanel(QWidget):
         self.edit.textChanged.connect(self._update_parsed)
         self.edit.returnPressed.connect(self.apply_typed)
         self.apply_btn = QPushButton("Set")
+        self.apply_btn.setProperty("primary", True)  # Media Manager: blue, like Rename (the user's request)
         self.apply_btn.clicked.connect(self.apply_typed)
         form.addWidget(_muted("Date"), 0, 0)
         form.addLayout(_row(self.edit, self.apply_btn), 0, 1)
@@ -313,6 +314,7 @@ class DatePanel(QWidget):
         form.addWidget(self.result, 4, 1)
         layout.addLayout(form)
         self.filename_btn = QPushButton("Set from name")
+        self.filename_btn.setProperty("primary", True)
         self.filename_btn.clicked.connect(self.apply_filename)
         layout.addLayout(_row(None, self.filename_btn))
         self._filename_plan: dict[str, datetime] = {}

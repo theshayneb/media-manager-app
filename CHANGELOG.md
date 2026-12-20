@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.109
+
+- Photos' status bar, bottom right, shows how far tag reading has got: "Reading tags… 12,400 of 32,104", then "All tags read" (and how many online-only photos weren't read). Wait for it before renaming a keyword.
+- Details: Set, Set from name and From GPS are blue, like Rename.
+
 ## 0.7.108
 
 - Rename a keyword everywhere: right-click a keyword in Details › Keywords (a button or an "Other keywords" chip) › "Rename “…” everywhere…". It finds every photo with it that Media Manager has read, in any folder, and saves the new name into them in the background (Stop stops it). It says how many photos haven't been read yet, which won't change.

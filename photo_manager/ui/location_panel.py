@@ -51,6 +51,7 @@ class LocationPanel(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.gps_btn = QPushButton("From GPS")
+        self.gps_btn.setProperty("primary", True)  # blue, like Rename (the user's request)
         self.gps_btn.setToolTip("Look up where each selected photo was taken (asks OpenStreetMap for the place name)")
         self.gps_btn.clicked.connect(self.from_gps)
         clear = QPushButton("Clear")
