@@ -41,6 +41,21 @@ def test_movie_columns(tmp_path):
     w.close()
 
 
+def test_movie_name_column_drag_resizes(tmp_path):
+    """Name was Stretch, which Qt won't let you drag; now every column is Interactive (the last fills the rest)."""
+    QApplication.instance() or QApplication([])
+    from PySide6.QtWidgets import QHeaderView
+
+    from media_manager.movies.window import COLUMNS, MoviesWindow
+
+    w = MoviesWindow(MediaSettings.load())
+    header = w.table.horizontalHeader()
+    assert all(header.sectionResizeMode(c) == QHeaderView.ResizeMode.Interactive for c in range(len(COLUMNS)))
+    header.resizeSection(0, 200)
+    assert header.sectionSize(0) == 200
+    w.close()
+
+
 def test_music_columns_in_the_gear_menu(tmp_path):
     QApplication.instance() or QApplication([])
     from media_manager.app import build_window

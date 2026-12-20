@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.112
+
+- Movies & TV: the Name column drag-resizes now (every column does; the last one fills the rest).
+- Details: the buttons' new shape no longer makes the panel wider on Windows (0.7.111's build failed on this;
+  "From name"'s box can shrink a little more).
+
 ## 0.7.111
 
 - Details: every button has the same rounded shape and size, grey or blue (on Windows, the grey ones looked different from the blue ones).

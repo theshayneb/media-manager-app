@@ -87,15 +87,15 @@ QFrame[card="true"] { background-color: palette(alternate-base); border: 1px sol
     border-radius: 6px; }
 QLabel[cardTitle="true"] { font-weight: bold; font-size: 10pt; }
 Sidebar QPushButton, Sidebar QToolButton { background-color: palette(button); border: 1px solid palette(mid);
-    border-radius: 4px; padding: 3px 12px; min-height: 18px; }
-Sidebar QToolButton { padding: 3px 8px; }
+    border-radius: 4px; padding: 3px 8px; min-height: 18px; }
+Sidebar QToolButton { padding: 3px 6px; }
 Sidebar QToolButton::menu-indicator { image: none; width: 0px; }
 Sidebar QPushButton:hover, Sidebar QToolButton:hover { border-color: palette(highlight); }
 Sidebar QPushButton:disabled, Sidebar QToolButton:disabled { color: gray; }
 Sidebar QPushButton[swatch="true"] { padding: 0px; min-height: 0px; }
 Sidebar QToolButton[autoRaise="true"] { background: transparent; border: none; padding: 0px; }
 QPushButton[primary="true"] { background-color: palette(highlight); color: palette(highlighted-text);
-    border: 1px solid palette(highlight); border-radius: 4px; padding: 3px 12px; min-height: 18px; }
+    border: 1px solid palette(highlight); border-radius: 4px; padding: 3px 8px; min-height: 18px; }
 QPushButton[primary="true"]:disabled { background-color: palette(button); color: gray; border-color: palette(mid); }
 QLabel[dockTitle="true"] { font-weight: bold; padding: 4px 2px 2px 2px; }
 """

@@ -293,6 +293,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.111 (the user's request): main_window STYLE `Sidebar QPushButton, Sidebar QToolButton` = one rounded shape (grey;
   primary blue); colour swatches (property swatch) and autoRaise ⌨ kept as they were. No Move to… in Details (shell
   move_btn gone; the top bar's Move = move_selected).
+  0.7.112: Details buttons padding 3px 8px (tool buttons 6px) and DatePanel's template combo min 3 characters, so the
+  panel fits on Windows (test_details_width). Movies' columns all Interactive, the last stretches (Name was Stretch).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

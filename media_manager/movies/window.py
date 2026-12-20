@@ -141,9 +141,11 @@ class MoviesWindow(QMainWindow):
         self.table.setWordWrap(False)
         header = self.table.horizontalHeader()
         header.setSectionsMovable(True)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col in (1, 2, 3):
+        # Every column drag-resizes (0.7.112: Name was Stretch, which can't be resized); the last one fills the rest
+        for col in range(len(COLUMNS)):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+        header.setStretchLastSection(True)
+        header.resizeSection(0, 320)
         header.resizeSection(1, 160)
         header.resizeSection(2, 80)
         header.resizeSection(3, 260)

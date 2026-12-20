@@ -301,7 +301,7 @@ class DatePanel(QWidget):
         self.template_combo = QComboBox()
         self.template_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.template_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.template_combo.setMinimumContentsLength(6)
+        self.template_combo.setMinimumContentsLength(3)  # Media Manager: the row never widens the panel
         self.template_combo.setToolTip("Which filename template to read the date with (Auto tries every one)")
         self.template_combo.currentIndexChanged.connect(lambda _i: self._update_filename_preview())
         edit_templates = QToolButton()
