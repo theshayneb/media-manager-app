@@ -865,6 +865,7 @@ class MediaWindow(QMainWindow):
         self.kind = kind
         part = {"photos": self.photos, "music": self.music, "movies": self.movies, "books": self.books}[kind]
         self._remember_widths()
+        self._pin_widths()  # (before anything shows: no frame at another width, 0.7.123)
         self.stack.setCurrentWidget(part)
         if getattr(self, "autorefresh", None) is not None:
             self.autorefresh.soon.start()  # (anything new in the section just opened)
@@ -980,6 +981,27 @@ class MediaWindow(QMainWindow):
         self._fit_details()  # (Details' contents first, if the window has no room for both)
         QTimer.singleShot(100, lambda: self._hold_folders(done=True))  # (after Qt's own late re-sizing)
 
+    def _pin_widths(self) -> None:
+        """Folders and Details held at their one width while a section switch is laid out, so Qt never draws them
+        at another width first (the user saw Details shrink and jump back, 0.7.123); let go in _hold_folders."""
+        self.keep_width.holding = True
+        need = self.photos.sidebar.minimumSizeHint().width() + DETAILS_SLACK
+        if self.media.dock_sizes.get(DETAILS_KEY, 0) < need:
+            self.media.dock_sizes[DETAILS_KEY] = need
+        for dock in (self.folders_dock, self.details_dock, self.tags_dock):
+            want = self.media.dock_sizes.get(self._width_key(dock))
+            if want and self._side(dock) and not dock.isFloating():
+                dock.setFixedWidth(want)
+        self._pinned = True
+
+    def _unpin_widths(self) -> None:
+        if not getattr(self, "_pinned", False):
+            return
+        self._pinned = False
+        for dock in (self.folders_dock, self.details_dock, self.tags_dock):
+            dock.setMinimumWidth(0)
+            dock.setMaximumWidth(16777215)  # (QWIDGETSIZE_MAX: draggable again)
+
     def _width_key(self, dock: QDockWidget) -> str:
         return DETAILS_KEY if dock in (self.details_dock, self.tags_dock) else dock.objectName()
 
@@ -994,6 +1016,7 @@ class MediaWindow(QMainWindow):
             if want and dock.isVisible() and self._side(dock) and not dock.isFloating() and dock.width() != want:
                 self.resizeDocks([dock], [want], Qt.Orientation.Horizontal)
         if done:
+            self._unpin_widths()
             self._fit_details()
             self.keep_width.holding = False
 

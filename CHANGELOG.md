@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.123
+
+- Switching sections no longer makes Details (or Folders) shrink and jump back: they keep their width while the
+  switch is laid out.
+
 ## 0.7.122
 
 - One accent colour, #4a9e98, for every blue button, selection and accent (was blue).
