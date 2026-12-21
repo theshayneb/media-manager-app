@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.126
+
+- Print sheet: Close, Save sheet, Next sheet and Print (accent colour) sit at the bottom right like Edit's buttons; the side panel is cards like Details (On this sheet, Colour for printing, Colours to check, Waiting); the printer profile's first choice is just "None"; the "One sheet · N waiting" and "Only the print changes…" lines are gone.
+
 ## 0.7.125
 
 - Print sheet: after a sheet is printed (or saved) with photos still waiting, ▶ Next sheet (N waiting) puts the waiting photos on a new sheet, ready to print.

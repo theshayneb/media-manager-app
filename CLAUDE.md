@@ -355,6 +355,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   "<day>'s prints and cards" and its right-click menu.
   0.7.125 (the user's request): Print sheet's `next_sheet_btn` ("▶ Next sheet (N waiting)", shown by `_offer_next` after
   print_to/save_sheets while `leftover`): `next_sheet` drops the sheet's pieces and arranges the rest.
+  0.7.126 (approved mock-up): Print sheet's foot = edit_view.button_row [Close | Save sheet, Next sheet | Print (primary)];
+  side = cards.Cards: On this sheet, Colour for printing (`_colour_box` = a Card), `check_card` (Colours to check, kept
+  across `_fill_side`), Waiting; page_label hidden; profile "None".
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

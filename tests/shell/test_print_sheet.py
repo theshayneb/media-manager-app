@@ -184,6 +184,14 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     assert by_path[paths[2]].label == "" and by_path[paths[2]].week.startswith("Week ")
     assert len(sheet.sheets) == 1 and len(sheet.sheets[0].placed) == 6  # one full sheet only
     assert len(sheet.leftover) == 2 and "2 waiting" in sheet.page_label.text()
+    # 0.7.126 layout: decision buttons bottom right, Colours to check under Colour for printing, profile "None".
+    from PySide6.QtWidgets import QPushButton
+    order = [b.text() for b in sheet.foot.findChildren(QPushButton)]
+    assert order == ["Close", "Save sheet", sheet.next_sheet_btn.text(), "Print…"]
+    assert sheet.profile_box.itemText(0) == "None" and sheet.page_label.isHidden()
+    cards = [sheet.side_layout.itemAt(i).widget() for i in range(sheet.side_layout.count())]
+    titles = [c.header.text() for c in cards if c is not None and hasattr(c, "header")]
+    assert titles == ["On this sheet", "Colour for printing", "Colours to check", "Waiting"]
     on_sheet = [p.piece.path for p in sheet.sheets[0].placed]
     left = [p.path for p in sheet.leftover]
     # Picking a photo on the sheet colours its name in the list (and a name picks the photo).

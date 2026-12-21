@@ -27,7 +27,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import print_sheet
+from . import icons, print_sheet
+from .cards import GAP, Card, Cards
+from .edit_view import button_row, primary
 from .print_sheet import Piece, Placed, Sheet
 
 WAITING_MIME = "application/x-media-manager-waiting"  # a waiting photo dragged onto the sheet (its path)
@@ -311,10 +313,11 @@ class PrintSheetWindow(QDialog):
         self.next_btn.clicked.connect(lambda: self.go(1))
         self.page_label = QLabel("")
         self.used_label = QLabel("")
-        self.save_btn = QPushButton("💾 Save sheet")
+        self.save_btn = QPushButton("Save sheet")
+        icons.put(self.save_btn, "save_on")
         self.save_btn.setToolTip("The sheet as an 8.5 × 11 in picture at 600 DPI, in the Project Life folder")
         self.save_btn.clicked.connect(self.save_sheets)
-        self.print_btn = QPushButton("🖨 Print…")
+        self.print_btn = primary(QPushButton("Print…"), "print")
         self.print_btn.setDefault(True)
         self.print_btn.clicked.connect(self.print_sheets)
         # After a sheet printed (or saved) with photos still waiting: the waiting ones on a new sheet.
@@ -332,7 +335,7 @@ class PrintSheetWindow(QDialog):
         self.profile_box = QComboBox()
         self.profile_box.setMinimumContentsLength(22)
         self.profile_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.profile_box.addItem("None (as your External Editor prints)", "")
+        self.profile_box.addItem("None", "")
         profiles = print_sheet.printer_profiles()
         for path in profiles:
             self.profile_box.addItem(print_sheet.profile_name(path), str(path))  # (Canon's files: code names)
@@ -346,30 +349,35 @@ class PrintSheetWindow(QDialog):
                                     "(Main → Color/Intensity: Manual → Set… → Matching → Color Correction: None).")
         self.profile_box.currentIndexChanged.connect(self._profile_chosen)
         close = QPushButton("Close")
+        icons.put(close, "cancel")
         close.clicked.connect(self.reject)
-        for w in (self.arrange_btn, self.turn_btn, self.prev_btn, self.page_label, self.next_btn, self.used_label):
+        self.page_label.hide()  # (its words aren't shown: the user's request, 0.7.126; Waiting says it)
+        for w in (self.arrange_btn, self.turn_btn, self.prev_btn, self.next_btn, self.used_label):
             bar.addWidget(w)
         bar.addStretch(1)
         for w in (QLabel("Printer profile:"), self.profile_box):
             bar.addWidget(w)
-        bar.addSpacing(12)
-        for w in (self.save_btn, self.print_btn, self.next_sheet_btn, close):
-            bar.addWidget(w)
+        # The decision buttons bottom right, like Edit's (0.7.126, the user's approved mock-up).
+        self.foot = button_row([close, None, self.save_btn, self.next_sheet_btn, None, self.print_btn])
+        for b in (self.save_btn, self.next_sheet_btn, self.print_btn, close):
+            b.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.print_btn.setAutoDefault(True)
+        self.print_btn.setDefault(True)
 
         self.view = SheetView()
         self.view.picked.connect(self.select)
         self.view.swapped.connect(self.swap)
         self.view.pinned.connect(self.pin_path)
 
-        self.side = QWidget()
-        outer = QVBoxLayout(self.side)
-        outer.setContentsMargins(6, 6, 6, 6)
-        # Colours to check (the printer's fixes): greys, browns, and colours picked with the eyedropper.
-        outer.addWidget(QLabel("<b>Colours to check</b>"))
+        self.side = Cards()  # cards like Details' (0.7.126, the user's approved mock-up)
+        outer = self.side.box
+        # Colours to check (the printer's fixes): greys, browns, and colours picked with the eyedropper; its card
+        # goes under Colour for printing (_fill_side).
+        self.check_card = Card("Colours to check", QLabel("printer fixes"))
         self.colours = QWidget()
         self.colours_layout = QVBoxLayout(self.colours)
         self.colours_layout.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(self.colours)
+        self.check_card.body.addWidget(self.colours)
         buttons = QHBoxLayout()
         self.pick_btn = QPushButton("＋ Pick colour")
         self.pick_btn.setCheckable(True)
@@ -377,13 +385,12 @@ class PrintSheetWindow(QDialog):
         self.pick_btn.toggled.connect(self._eyedropper)
         buttons.addWidget(self.pick_btn)
         buttons.addWidget(self.check_btn)
-        outer.addLayout(buttons)
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        outer.addWidget(line)
+        buttons.addStretch(1)
+        self.check_card.body.addLayout(buttons)
         self.list_area = QWidget()
         self.side_layout = QVBoxLayout(self.list_area)
         self.side_layout.setContentsMargins(0, 0, 0, 0)
+        self.side_layout.setSpacing(GAP)
         outer.addWidget(self.list_area, 1)
         self.picks = [print_sheet.Pick.from_dict(d) for d in media.check_colours]
         self.view.dropped.connect(self._picked_colour)
@@ -403,7 +410,10 @@ class PrintSheetWindow(QDialog):
         self.note = QLabel("")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color: palette(placeholder-text);")
-        layout.addWidget(self.note)
+        foot = QHBoxLayout()
+        foot.addWidget(self.note, 1)
+        foot.addWidget(self.foot)
+        layout.addLayout(foot)
         if problems:
             self.note.setText("Not added: " + "; ".join(problems))
         self._make_thumbs()
@@ -507,6 +517,8 @@ class PrintSheetWindow(QDialog):
         while self.side_layout.count():
             item = self.side_layout.takeAt(0)
             old = item.widget()
+            if old is self.check_card:  # (kept: it's put back under Colour for printing)
+                continue
             if old is not None:  # gone at once (deleteLater alone left it drawn over the new rows a moment)
                 old.hide()
                 old.setParent(None)
@@ -515,19 +527,21 @@ class PrintSheetWindow(QDialog):
         self.chips: dict[int, QLabel] = {}
         self.sliders: dict[str, QSlider] = {}
         for sheet in self.sheets:
-            self.side_layout.addWidget(QLabel(f"<b>On this sheet</b> ({len(sheet.placed)})"))
+            n = len(sheet.placed)
+            card = Card("On this sheet", QLabel(f"{n} photo{'' if n == 1 else 's'}"))
             for p in sheet.placed:
-                self.side_layout.addWidget(self._row(p.piece))
+                card.body.addWidget(self._row(p.piece))
+            self.side_layout.addWidget(card)
             self.side_layout.addWidget(self._colour_box())
+        self.side_layout.addWidget(self.check_card)
+        self.check_card.show()
         if self.leftover:
-            self.side_layout.addSpacing(10)  # (a little more room above Waiting: the user's request)
-            title = QLabel(f"<b>Waiting</b> ({len(self.leftover)}): not on this sheet, still in the basket")
-            title.setWordWrap(True)
-            title.setToolTip("Drag a waiting photo onto the sheet, or click 📌, and the sheet is arranged again "
-                             "around the must-print photos")
-            self.side_layout.addWidget(title)
+            card = Card("Waiting", QLabel(f"{len(self.leftover)} · still in the basket"))
+            card.setToolTip("Drag a waiting photo onto the sheet, or click 📌, and the sheet is arranged again "
+                            "around the must-print photos")
             for piece in self.leftover:
-                self.side_layout.addWidget(self._waiting_row(piece))
+                card.body.addWidget(self._waiting_row(piece))
+            self.side_layout.addWidget(card)
         self.select(self.view.selected)
         self.side_layout.addStretch(1)
 
@@ -612,26 +626,24 @@ class PrintSheetWindow(QDialog):
 
     def _colour_box(self) -> QFrame:
         """Under "On this sheet": the selected photo's brightness, warmth, tint and contrast, for the sheet only."""
-        box = QFrame()
+        head_row = QWidget()
+        head = QHBoxLayout(head_row)
+        head.setContentsMargins(0, 0, 0, 0)
+        box = Card("Colour for printing", head_row)
         box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # (never wider than the panel)
-        box.setObjectName("colourBox")
-        box.setStyleSheet("#colourBox { border: 1px solid palette(mid); border-radius: 5px; }")
-        v = QVBoxLayout(box)
-        v.setContentsMargins(10, 8, 10, 8)
+        box.top.layout().setStretch(1, 1)
+        v = box.body
         v.setSpacing(4)
-        head = QHBoxLayout()
-        title = QLabel("<b>Colour for printing</b>")
         self.colour_name = QLabel("")
         self.colour_name.setStyleSheet(DIM_STYLE)
         self.colour_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.colour_name.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.colour_reset = QPushButton("Reset")
         self.colour_reset.setStyleSheet(RESET_STYLE)
         self.colour_reset.setToolTip("Back to the photo as it is (no change on the sheet)")
         self.colour_reset.clicked.connect(lambda: self._set_colour((0, 0, 0, 0)))
-        head.addWidget(title)
         head.addWidget(self.colour_name, 1)
         head.addWidget(self.colour_reset)
-        v.addLayout(head)
         for key, label, low, high, track, ends in COLOUR_SLIDERS:
             line = QHBoxLayout()
             name = QLabel(label)
@@ -662,10 +674,6 @@ class PrintSheetWindow(QDialog):
         self.colour_all = QPushButton("Same for every photo on this sheet")
         self.colour_all.clicked.connect(self._colour_for_all)
         v.addWidget(self.colour_all, 0, Qt.AlignmentFlag.AlignLeft)
-        note = QLabel("Only the print changes — the photo itself stays as it is.")
-        note.setWordWrap(True)
-        note.setStyleSheet(DIM_STYLE)
-        v.addWidget(note)
         return box
 
     def _colour_piece(self) -> Piece | None:
@@ -686,8 +694,8 @@ class PrintSheetWindow(QDialog):
             slider.property("value_label").setText(f"{value:+d}" if value else "0")
         self._quiet = False
         name = os.path.splitext(os.path.basename(piece.path))[0] if piece else ""
-        self.colour_name.setText(("· " + self.colour_name.fontMetrics().elidedText(
-            name, Qt.TextElideMode.ElideMiddle, 120)) if piece else "· click a photo")
+        self.colour_name.setText(self.colour_name.fontMetrics().elidedText(
+            name, Qt.TextElideMode.ElideMiddle, 105) if piece else "click a photo")
         self.colour_name.setToolTip(piece.path if piece else "Click a photo on the sheet or in the list to change it")
         self.colour_reset.setEnabled(piece is not None)
         self.colour_all.setEnabled(piece is not None)
