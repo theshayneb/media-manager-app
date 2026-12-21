@@ -106,6 +106,9 @@ def test_window_tags_the_yes_ones(tmp_path):
     people._suggested(out, learned)
     assert people.waiting == 2
     win = PeopleWindow(people)
+    names = [win.list.item(r).data(Qt.ItemDataRole.UserRole) for r in range(win.list.count())]
+    assert names == ["josh", "mom"]  # A to Z, whatever order they were added in
+    win.list.setCurrentRow(1)
     assert win.head.text() == "Is this mom?" and len(win.cards) == 2
     win.cards[0]._set(True)
     win.cards[1]._set(False)

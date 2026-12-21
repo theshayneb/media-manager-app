@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.132
+
+- People: the list of names is sorted A to Z (ignoring capitals).
+
 ## 0.7.131
 
 - **Bug 50:** Status: fixed. Cause: since 0.7.128, People read every note in the Obsidian vault on the window's own thread 2 seconds after start; notes kept only in OneDrive had to download first, so the app stopped responding. Fix: the vault is read in the background with the suggestions; notes only in OneDrive, notes over 512 KB and folders of over 20,000 notes are skipped. Only the vault's Reference\\People folder is read (the whole vault if it isn't there). Test: test_vault_is_never_read_on_the_window_thread.

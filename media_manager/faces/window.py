@@ -335,7 +335,7 @@ class PeopleWindow(QWidget):
         current = self._person()
         self.list.blockSignals(True)
         self.list.clear()
-        for person in self.people.media.face_people:
+        for person in sorted(self.people.media.face_people, key=str.casefold):
             key = person.lower()
             n = len(self.people.suggestions.get(key, []))
             item = QListWidgetItem(f"{person}   {n} waiting" if n else
