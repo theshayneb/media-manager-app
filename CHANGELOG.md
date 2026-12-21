@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.129
+
+- Music › ⚙ › Obsidian song notes…: turn it on and every song you Keep gets a note in your Obsidian vault, made from a template note you pick ({{title}}, {{artist}}, {{album}}, {{year}}, {{rating}}, {{obsidian_tags}}, {{lyrics}}… filled in). A note that's already there is never changed.
+
 ## 0.7.128
 
 - December Daily: the day boxes stretch across the whole width (same height), with a little extra space after each album week, worked out for each year.

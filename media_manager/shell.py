@@ -41,7 +41,7 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, cards, icons, meta_batch, photo_library, photo_views, scrub, trim
+from . import __version__, bars, cards, icons, meta_batch, photo_library, photo_views, scrub, song_notes_window, trim
 from .books.window import BooksWindow
 from .cards import Segmented
 from .movies import watch
@@ -362,6 +362,7 @@ class MediaWindow(QMainWindow):
         scrub.install(self.music, self.movies)  # drag along any timeline to scrub
         from . import missing_tags
 
+        song_notes_window.install(self)  # Keep → an Obsidian note (0.7.129)
         self.missing_tags = missing_tags.install(self.music)  # Review's empty tag cells in yellow (0.7.122)
         from . import column_widths
 

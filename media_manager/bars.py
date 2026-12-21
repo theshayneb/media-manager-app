@@ -247,6 +247,9 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
         gear_menu.addAction(settings)
     columns = gear_menu.addMenu("Columns")  # (Music's own right-click on the column titles, here too)
     columns.aboutToShow.connect(lambda: _music_columns(music, columns))
+    from .song_notes_window import open_dialog
+
+    gear_menu.addAction("Obsidian song notes…", lambda: open_dialog(shell))
     gear = menu_button(GEAR, gear_menu, "Settings", "settings")
 
     label_as(music.keep_action, "Keep", "keep")
