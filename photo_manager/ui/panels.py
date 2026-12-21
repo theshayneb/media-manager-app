@@ -292,6 +292,7 @@ class DatePanel(QWidget):
         self.current.setWordWrap(True)
         self.current.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         form.addWidget(self.current, 1, 1)
+        self.current.hide()  # Media Manager 0.7.130: not shown (the user's request; its words kept for the summary)
         self.parsed = _hide_when_empty(_hint(""))
         form.addWidget(self.parsed, 2, 1)
 
@@ -373,11 +374,11 @@ class DatePanel(QWidget):
             self.parsed.setText("")
             return
         try:
-            dt = dates.parse_loose(text)
+            dates.parse_loose(text)
         except ValueError:
             self.parsed.setText("<span style='color:#e5484d'>Can't read that date</span>")
             return
-        self.parsed.setText(f"→ {dt:%A, %B} {dt.day}, {dt.year}  {dates.format_display(dt, '%I:%M:%S %p')}")
+        self.parsed.setText("")  # Media Manager 0.7.130: only "Can't read that date" shows (the user's request)
 
     def _templates(self):  # type: ignore[no-untyped-def]
         templates = self.ctl.settings.templates

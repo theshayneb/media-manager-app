@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.130
+
+- Photos › Details › Date taken: the two grey lines under the date (the date in words, and what you typed read back) are gone; "Can't read that date" still shows when needed.
+
 ## 0.7.129
 
 - Music › ⚙ › Obsidian song notes…: turn it on and every song you Keep gets a note in your Obsidian vault, made from a template note you pick ({{title}}, {{artist}}, {{album}}, {{year}}, {{rating}}, {{obsidian_tags}}, {{lyrics}}… filled in). A note that's already there is never changed.
