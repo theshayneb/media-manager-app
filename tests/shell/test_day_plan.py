@@ -92,3 +92,14 @@ def test_photos_with_no_size_in_their_names_fill_pockets_by_shape(tmp_path):
     fill = day_plan.fill_day(pages["1 × 6x4"], pages["2 × 3x4"], "6x4", [str(wide), "a - 6x4 Border.jpg"], photo_shape)
     assert fill.pockets[0][2] == "a - 6x4 Border.jpg" and fill.extra == [str(wide)]
     assert day_plan.fill_day(None, None, "6x4", [str(wide)]).extra == [str(wide)]  # (no shape_of: as before)
+
+
+def test_short_date() -> None:
+    from datetime import date
+
+    from media_manager.day_plan import short_date
+    assert short_date(date(2026, 12, 20)) == "Dec 20"
+    assert short_date(date(2026, 6, 3)) == "June 3"
+    assert short_date(date(2026, 7, 4)) == "July 4"
+    assert short_date(date(2026, 5, 1)) == "May 1"
+    assert short_date(date(2026, 9, 9)) == "Sep 9"

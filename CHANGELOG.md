@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.124
+
+- Layouts tab: a December Daily day is written short ("Dec 20"; June and July whole), so "Dec 20's prints and cards" fits on one line.
+
 ## 0.7.123
 
 - Switching sections no longer makes Details (or Folders) shrink and jump back: they keep their width while the

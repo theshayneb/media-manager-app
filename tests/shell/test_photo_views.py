@@ -154,7 +154,7 @@ def test_december_daily_shows_every_day(tmp_path):
     layouts_tab = win.layouts
     strip.jump(5)
     layouts_tab.refresh()
-    assert "December 5" in layouts_tab.heading.text() and "pocket" in layouts_tab.heading.text()
+    assert "Dec 5" in layouts_tab.heading.text() and "pocket" in layouts_tab.heading.text()
     assert layouts_tab.page_box.currentData() == "6x4" and layouts_tab.page_what.text() == "December Daily"
     layouts_tab.set_page("8x8")  # the view's own page size (also in its Change… box); Project Life's untouched
     assert strip.view["page"] == "8x8" and strip.page == "8x8" and win.media.pl_page == "6x8"

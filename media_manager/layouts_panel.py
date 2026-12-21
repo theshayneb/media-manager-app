@@ -902,7 +902,7 @@ class LayoutsPanel(QWidget):
         left_name, _locked = plan.day_left(day)
         right_name = plan.day_right(day)
         fill = strip.fill_of(day) or day_plan.fill_day(left, right, page, [])
-        when = f"{day:%B} {day.day}"
+        when = day_plan.short_date(day)
         self.heading.setText(f"<b>{when}</b><br>"
                              f'<span style="color: {DIM}">{fill.filled} of {fill.total} pocket'
                              f'{"" if fill.total == 1 else "s"}</span>')
@@ -1109,7 +1109,7 @@ class LayoutsPanel(QWidget):
             return
         strip = self.day_strip()
         if item is not None and strip is not None and self.day is not None:
-            name, when = item.data(Qt.ItemDataRole.UserRole), f"{self.day:%B} {self.day.day}"
+            name, when = item.data(Qt.ItemDataRole.UserRole), day_plan.short_date(self.day)
             _left, locked = strip.plan().day_left(self.day)
             menu = QMenu(self)
             menu.addAction(f"Use for {when}'s right page", lambda: self.choose("right", name))

@@ -351,6 +351,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (Movies/Books), Music's own header state + album_columns saved a second after a drag (`save_music`).
   0.7.123 (the user saw Details shrink then jump back at each switch): show_kind `_pin_widths` (setFixedWidth on Folders,
   Details, Music's Details at their one width) before the switch; `_unpin_widths` in _hold_folders(done=True). test_no_jump.
+  0.7.124 (the user's request): `day_plan.short_date` ("Dec 20"; June/July whole) in the Layouts tab's day heading,
+  "<day>'s prints and cards" and its right-click menu.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

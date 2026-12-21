@@ -23,6 +23,12 @@ DEFAULT_PAGE = "6x4"
 PAGE_SIZES = ["6x4", "4x6", "4x4", "6x8", "8x8", "9x12", "12x12"]  # the Album page box + the view's dialog
 
 
+def short_date(day) -> str:  # type: ignore[no-untyped-def]
+    """"Dec 20": a month's three-letter name, June and July whole (the user's request)."""
+    month = f"{day:%B}"
+    return f"{month if len(month) <= 4 else month[:3]} {day.day}"
+
+
 def inches(size: str) -> tuple[int, int]:
     a, b = size.split("x")
     return int(a), int(b)
