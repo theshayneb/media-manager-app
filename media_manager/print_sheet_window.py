@@ -54,6 +54,7 @@ RESET_STYLE = ("QPushButton { background: #4a9e98; color: white; font-weight: bo
                " border-radius: 4px; } QPushButton:disabled { background: #555; color: #999; }")
 CHIP_STYLE = "background: rgba(128, 128, 128, 0.22); border-radius: 8px; padding: 1px 7px; font-size: 11px;"
 CHIP_CHANGED = "background: #4a3d1f; color: #f2c27a; border-radius: 8px; padding: 1px 7px; font-size: 11px;"
+SIDE_WIDTH = 410  # the cards panel (380 + the cards' edges: Windows needed 404, 0.7.126)
 DIM_STYLE = "color: palette(placeholder-text);"
 SELECTED_NAME = "background: #4a9e98; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
 BRIGHTER_KEPT = 3000  # photos whose ☀ Brighter is remembered (settings.print_brighter)
@@ -398,7 +399,7 @@ class PrintSheetWindow(QDialog):
         scroll = QScrollArea()
         scroll.setWidget(self.side)
         scroll.setWidgetResizable(True)
-        scroll.setFixedWidth(380)
+        scroll.setFixedWidth(SIDE_WIDTH)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # (nothing cut off at the left)
 
         main = QHBoxLayout()

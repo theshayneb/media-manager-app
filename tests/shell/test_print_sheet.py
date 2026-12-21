@@ -487,7 +487,8 @@ def test_print_sheet_panel_refreshes_cleanly(tmp_path):
     assert len(heads) == 1  # not one per refill
     name = sheet.names[id(sheet.pieces[0])]
     assert "…" in name.text() and name.toolTip().startswith(str(photo))  # a long name shortened (tooltip: all)
-    assert sheet.side.width() <= 380
+    from media_manager.print_sheet_window import SIDE_WIDTH
+    assert sheet.side.width() <= SIDE_WIDTH
     sheet.close()
     win.close()
 
