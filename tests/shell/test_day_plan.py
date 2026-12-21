@@ -103,3 +103,22 @@ def test_short_date() -> None:
     assert short_date(date(2026, 7, 4)) == "July 4"
     assert short_date(date(2026, 5, 1)) == "May 1"
     assert short_date(date(2026, 9, 9)) == "Sep 9"
+
+
+def test_day_boxes_span_the_width_with_week_gaps() -> None:
+    from datetime import date
+
+    from media_manager.december_daily import BOX, PAD, WEEK_GAP, box_layout
+    days = [date(2026, 12, d) for d in range(1, 32)]
+    rows, boxes = box_layout(days, 1250)
+    assert rows == 1 and all(w > BOX for _x, _r, w in boxes)
+    assert abs(boxes[-1][0] + boxes[-1][2] - (1250 - PAD)) < 0.01  # to the right edge
+
+    def breaks(bs):
+        return [i + 1 for i in range(len(bs) - 1) if bs[i + 1][1] == bs[i][1]
+                and abs(bs[i + 1][0] - bs[i][0] - bs[i][2] - WEEK_GAP) < 0.01]
+    assert breaks(boxes) == [5, 12, 19, 26]  # 2026's album weeks end on Saturdays 5, 12, 19, 26
+    _rows, boxes = box_layout([date(2027, 12, d) for d in range(1, 32)], 1250)
+    assert breaks(boxes) == [4, 11, 18, 25]  # each year its own weeks
+    rows, boxes = box_layout(days, 700)  # narrow: two rows, still across the width
+    assert rows == 2 and all(w >= BOX for _x, _r, w in boxes)

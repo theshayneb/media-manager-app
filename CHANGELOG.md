@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.128
+
+- December Daily: the day boxes stretch across the whole width (same height), with a little extra space after each album week, worked out for each year.
+- People: every note in your Obsidian vault (Documents\\Dashboard) tagged #people is added to the People list by its file name in lower case. Someone you remove from People isn't added back.
+
 ## 0.7.127
 
 - People: right-click a name › Remove … from People (asks first). Their keyword stays in your photos; ＋ Learn someone else brings them back.

@@ -14,7 +14,7 @@ from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QMenu, QWidget
 
-from photo_manager.ui.grid import EMPTY_DAY, GroupHeader
+from photo_manager.ui.grid import EMPTY_DAY, GroupHeader, album_week
 
 from . import day_plan, layouts
 
@@ -52,6 +52,43 @@ DONE = QColor("#3e8e5e")
 TOP = 8  # above the boxes (no title line: the user's request, 0.7.72)
 PAD = 12
 BOX, GAP = 26, 6
+WEEK_GAP = 18  # a little more room after each album week (the user's choice B, 0.7.128)
+
+
+Place = tuple[float, float, float]  # a day box: x, row, width
+
+
+def box_layout(days: list[date], width: float, week_start: str = "sunday") -> tuple[int, list[Place]]:
+    """The day boxes across the whole width (the user's choice B): (rows, [(x, row, box width)]). One row when its
+    boxes come out at least BOX wide, else as few even rows as make them so (squares then at worst). Boxes are BOX
+    high; the gap after a day is WEEK_GAP where the scrapbook week ends (album_week: right for every year)."""
+    n = len(days)
+    if not n:
+        return 1, []
+    ends = [i < n - 1 and album_week(days[i], week_start)[1] != album_week(days[i + 1], week_start)[1]
+            for i in range(n)]
+    for rows in range(1, n + 1):
+        per = -(-n // rows)
+        out: list[Place] = []
+        ok = True
+        for r in range(rows):
+            chunk = range(r * per, min(n, (r + 1) * per))
+            if not chunk:
+                continue
+            gaps = sum(WEEK_GAP if ends[i] else GAP for i in chunk[:-1])
+            w = (width - 2 * PAD - gaps) / len(chunk)
+            if w < BOX:
+                if rows < n:
+                    ok = False
+                    break
+                w = BOX
+            x = PAD
+            for i in chunk:
+                out.append((x, r, w))
+                x += w + (WEEK_GAP if ends[i] else GAP)
+        if ok:
+            return rows, out
+    return n, out
 
 
 def is_december_daily(name: str) -> bool:
@@ -181,16 +218,15 @@ class DayStrip(QWidget):
             self._place()
         return False
 
-    def _columns(self, width: int) -> int:
-        """Boxes per row: all on one row when they fit, else in even rows (1–16 and 17–31)."""
-        days = max(1, len(self.days))
-        fit = max(1, int((width - 2 * PAD + GAP) // (BOX + GAP)))
-        rows = -(-days // fit)
-        return -(-days // rows)
+    def week_start(self) -> str:
+        return getattr(getattr(self.photos, "settings", None), "week_start", "sunday") or "sunday"
+
+    def _layout(self, width: float) -> tuple[int, list[Place]]:
+        return box_layout([d for d, _f in self.days], width, self.week_start())
 
     def _place(self) -> None:
         r = self.grid.contentsRect()
-        rows = -(-max(1, len(self.days)) // self._columns(r.width()))
+        rows, _boxes = self._layout(r.width())
         height = TOP + rows * (BOX + GAP) + 8
         if self.grid.viewportMargins().top() != height:
             self.grid.setViewportMargins(0, height, 0, 0)
@@ -204,15 +240,14 @@ class DayStrip(QWidget):
         pal = self.palette()
         p.fillRect(self.rect(), pal.color(QPalette.ColorRole.Base))
         text = pal.color(QPalette.ColorRole.Text)
-        size = BOX
-        cols = self._columns(self.width())
+        _rows, places = self._layout(self.width())
         small = QFont(self.font())
         small.setBold(True)
         small.setPixelSize(12)
         p.setFont(small)
         self._boxes = []
-        for n, (day, fill) in enumerate(self.days):
-            box = QRectF(PAD + n % cols * (size + GAP), TOP + n // cols * (size + GAP), size, size)
+        for (day, fill), (x, row, w) in zip(self.days, places, strict=False):
+            box = QRectF(x, TOP + row * (BOX + GAP), w, BOX)
             self._boxes.append(box)
             state = self.state_of(day, fill)
             if state == "full":

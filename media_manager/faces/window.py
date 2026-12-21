@@ -115,7 +115,9 @@ class People(QObject):
         self.refresh()
 
     def refresh(self) -> None:
-        """The suggestions worked out again (in the background)."""
+        """The suggestions worked out again (in the background). The Obsidian vault's #people notes join the list
+        first (the user's request, 0.7.128)."""
+        self.from_obsidian()
         people = list(self.media.face_people)
         relay = self._relay
 
@@ -127,6 +129,21 @@ class People(QObject):
                 pass
 
         threading.Thread(target=work, daemon=True).start()
+
+    def from_obsidian(self) -> list[str]:
+        """Names of #people notes not on the list yet (nor removed by the user) added to it."""
+        from .. import obsidian
+
+        try:
+            found = obsidian.people(obsidian.vault(getattr(self.media, "obsidian_vault", "")))
+        except Exception:  # noqa: BLE001 - the vault can't be read now: next time
+            return []
+        old = list(self.media.face_people)
+        new = obsidian.add_people(old, found, list(getattr(self.media, "face_removed", []) or []))
+        if len(new) != len(old):
+            self.media.face_people = new
+            self.media.save()
+        return new[len(old):]
 
     def _suggested(self, out, learned) -> None:  # type: ignore[no-untyped-def]
         self.suggestions, self.learned = out, learned
@@ -414,8 +431,12 @@ class PeopleWindow(QWidget):
                 "＋ Learn someone else brings them back.") != QMessageBox.StandardButton.Yes:
             return
         key = person.lower()
-        self.people.media.face_people = [p for p in self.people.media.face_people if p.lower() != key]
-        self.people.media.save()
+        media = self.people.media
+        media.face_people = [p for p in media.face_people if p.lower() != key]
+        removed = list(getattr(media, "face_removed", []) or [])
+        if key not in removed:
+            media.face_removed = [*removed, key]  # (not added back from Obsidian)
+        media.save()
         if self.again.lower() == key:
             self.again = ""
         self.cards = []
@@ -445,5 +466,8 @@ class PeopleWindow(QWidget):
         name = name.strip()
         if ok and name and name.lower() not in {p.lower() for p in self.people.media.face_people}:
             self.people.media.face_people.append(name)
+            removed = getattr(self.people.media, "face_removed", None)
+            if removed:
+                self.people.media.face_removed = [p for p in removed if p != name.lower()]
             self.people.media.save()
             self.people.refresh()

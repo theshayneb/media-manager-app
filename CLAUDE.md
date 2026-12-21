@@ -360,6 +360,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   across `_fill_side`), Waiting; page_label hidden; profile "None". SIDE_WIDTH 410 (Windows needed 404 with the cards).
   0.7.127 (the user's request): People list right-click "Remove <name> from People…" = PeopleWindow.remove_person (off
   media.face_people only; keywords, answers and shown faces kept).
+  0.7.128 (the user's choice B): DayStrip boxes = `december_daily.box_layout` (across the width, BOX high, WEEK_GAP after
+  each album_week end, per year; fewest even rows keeping boxes ≥ BOX). `obsidian.py` (no Qt; the user's request): vault =
+  media.obsidian_vault else ~/Documents/Dashboard; `people` = stems (lower case) of notes tagged #people (inline or front
+  matter, #people/… too; mtime cache); People.refresh → `from_obsidian` adds them (`add_people`), not media.face_removed
+  (remove_person adds there, _learn takes out).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
