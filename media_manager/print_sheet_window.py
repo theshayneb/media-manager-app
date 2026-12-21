@@ -317,6 +317,11 @@ class PrintSheetWindow(QDialog):
         self.print_btn = QPushButton("🖨 Print…")
         self.print_btn.setDefault(True)
         self.print_btn.clicked.connect(self.print_sheets)
+        # After a sheet printed (or saved) with photos still waiting: the waiting ones on a new sheet.
+        self.next_sheet_btn = QPushButton("▶ Next sheet")
+        self.next_sheet_btn.setToolTip("The photos still waiting, arranged on a new sheet to print")
+        self.next_sheet_btn.clicked.connect(self.next_sheet)
+        self.next_sheet_btn.hide()
         # The printer's colour fix: print the colour check, then pick the column that looked right.
         self.check_btn = QPushButton("🎨 Colour check")
         self.check_btn.setToolTip("Print a test page (its own page, not the sheet): every colour to check, in "
@@ -348,7 +353,7 @@ class PrintSheetWindow(QDialog):
         for w in (QLabel("Printer profile:"), self.profile_box):
             bar.addWidget(w)
         bar.addSpacing(12)
-        for w in (self.save_btn, self.print_btn, close):
+        for w in (self.save_btn, self.print_btn, self.next_sheet_btn, close):
             bar.addWidget(w)
 
         self.view = SheetView()
@@ -812,7 +817,25 @@ class PrintSheetWindow(QDialog):
             self.unsetCursor()
         self.note.setText("Saved " + ", ".join(os.path.basename(p) for p in saved) + f" in {folder}")
         self._out_of_basket()
+        self._offer_next()
         return saved
+
+    def _offer_next(self) -> None:
+        """Done with this sheet: Next sheet shows while photos are waiting."""
+        left = len(self.leftover)
+        self.next_sheet_btn.setText(f"▶ Next sheet ({left} waiting)")
+        self.next_sheet_btn.setVisible(bool(left))
+        if left:
+            self.next_sheet_btn.setDefault(True)
+
+    def next_sheet(self) -> None:
+        """The photos on this sheet are done: the waiting ones are arranged on a new sheet."""
+        done = {id(p.piece) for s in self.sheets for p in s.placed}
+        self.pieces = [p for p in self.pieces if id(p) not in done]
+        self.next_sheet_btn.hide()
+        self.print_btn.setDefault(True)
+        self.note.setText("")
+        self.arrange()
 
     def _out_of_basket(self) -> None:
         """The photos on the sheet leave the Print sheet basket; the ones left over stay for the next sheet."""
@@ -857,7 +880,9 @@ class PrintSheetWindow(QDialog):
         self.mark_printed([p.piece.path for s in self.sheets for p in s.placed])
         self._out_of_basket()
         self.note.setText(f"Sent {len(self.sheets)} sheet{'s' if len(self.sheets) != 1 else ''} to the printer; "
-                          "the print copies have a 🖨 now.")
+                          "the print copies have a 🖨 now."
+                          + (" ▶ Next sheet puts the waiting photos on a new one." if self.leftover else ""))
+        self._offer_next()
         return True
 
     def _printer(self, name: str):  # type: ignore[no-untyped-def]

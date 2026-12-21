@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.125
+
+- Print sheet: after a sheet is printed (or saved) with photos still waiting, ▶ Next sheet (N waiting) puts the waiting photos on a new sheet, ready to print.
+
 ## 0.7.124
 
 - Layouts tab: a December Daily day is written short ("Dec 20"; June and July whole), so "Dec 20's prints and cards" fits on one line.

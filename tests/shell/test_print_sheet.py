@@ -202,6 +202,11 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     printer.setFullPage(True)
     assert sheet.print_to(printer)
     assert (tmp_path / "out.pdf").stat().st_size > 1000
+    # Next sheet: the 2 waiting photos on a new sheet, the printed ones gone.
+    assert not sheet.next_sheet_btn.isHidden() and "2 waiting" in sheet.next_sheet_btn.text()
+    sheet.next_sheet()
+    assert sorted(p.piece.path for p in sheet.sheets[0].placed) == sorted(left) and not sheet.leftover
+    assert sheet.next_sheet_btn.isHidden() and not any(p.path in on_sheet for p in sheet.pieces)
     if find_exiftool():
         photos.bg.wait(20000)
         _wait(lambda: False, 0.5)
