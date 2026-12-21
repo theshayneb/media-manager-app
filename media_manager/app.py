@@ -52,9 +52,10 @@ def _use_other_pc(pc: str) -> bool:
     from PySide6.QtWidgets import QMessageBox
 
     box = QMessageBox(QMessageBox.Icon.Question, "Settings from another PC",
-                      f"Media Manager's settings from {pc} are in OneDrive (folders, keyword sets, rename patterns "
-                      "and the rest).\n\nUse them on this PC? Window sizes and printers stay this PC's own. From now "
-                      "on, a change on either PC comes to the other.")
+                      f"Media Manager's settings from {pc} are in OneDrive (folders, keyword sets, rename patterns, "
+                      "panels and the rest).\n\nUse them on this PC? The window's place and size and the printers "
+                      "stay this PC's own; folders this PC doesn't have show empty. From now on, a change on either "
+                      "PC comes to the other.")
     use = box.addButton(f"Use {pc}'s settings", QMessageBox.ButtonRole.AcceptRole)
     box.addButton("Keep this PC's", QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(use)

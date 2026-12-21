@@ -335,6 +335,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   Same release: no tray notes for new videos/books (the user's request: the Folders list's highlight is enough).
   0.7.120: updater.check falls back to …/releases/latest's redirect (`from_page`: tag → the zip's address) when the API
   fails (403 rate limit); `reason(error)` is shown in "Couldn't reach GitHub…" (the user saw it, cause unknown).
+  0.7.121 (the user: BaoBao still asked for every setting and wouldn't open): Sync.start takes everything from ONE PC
+  (`source`) when asked (`take_next_start`, tray › Use settings from another PC… = shell `use_other_pc`), when this PC
+  never set up (`_has_folders`), or on first meeting a PC (not in `seen`) whose time-0 settings differ (asks;
+  `_differs(unknown_only)`). Panels (window_state, dock_sizes, column_state…) now shared. Shell wraps
+  music.open_settings: first_run = a status message, never the blocking box.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

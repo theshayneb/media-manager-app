@@ -52,14 +52,14 @@ def test_two_pcs(tmp_path):
     desk_sync().start()  # the first PC: nothing to take, its copy sent
     assert (onedrive / ss.FOLDER / "DESK" / "settings.json").exists()
     # the laptop has its own settings: it asks; "Use them" takes everything but its own window and docks
-    _write(lap / "photo.json", {"favorites": [], "window_geometry": "lap"})
+    _write(lap / "photo.json", {"favorites": ["C:\\Mine"], "window_geometry": "lap"})
     (lap / "steam.txt").write_text("c\n", encoding="utf-8")
     asked = []
     changed = lap_sync().start(ask=lambda pc: asked.append(pc) or True)
     assert asked == ["DESK"] and "Photos settings.json" in changed
     photo = _read(lap / "photo.json")
     assert photo["favorites"] == [str(onedrive / "Pictures")] and photo["window_geometry"] == "lap"
-    assert _read(lap / "media.json") == {"movie_folders": ["D:\\Movies"]}
+    assert _read(lap / "media.json") == {"movie_folders": ["D:\\Movies"], "dock_sizes": {"a": 1}}  # (panels too)
     assert (lap / "steam.txt").read_text().split() == ["c", "a", "b"]
     assert (lap / "before-sync").is_dir()  # (the laptop's own, kept)
     # a change on the laptop reaches the desktop at its next start; the desktop's untouched settings stay
@@ -69,7 +69,7 @@ def test_two_pcs(tmp_path):
     desk_s = desk_sync()
     assert desk_s.pending() == ["BAOBAO"]
     desk_s.start(ask=lambda pc: (_ for _ in ()).throw(AssertionError("asked again")))
-    assert _read(desk / "media.json") == {"movie_folders": ["D:\\Movies", "E:\\TV"], "dock_sizes": {"a": 1}}
+    assert _read(desk / "media.json")["movie_folders"] == ["D:\\Movies", "E:\\TV"]
     assert _read(desk / "photo.json")["window_geometry"] == "desk"
     assert desk_sync().pending() == []
     # the later change wins, setting by setting; an old value the laptop never changed doesn't come back
@@ -87,13 +87,13 @@ def test_keep_this_pcs(tmp_path):
     onedrive = tmp_path / "OneDrive"
     desk, _f, desk_sync = _pc(tmp_path, "DESK", onedrive, clock)
     lap, _g, lap_sync = _pc(tmp_path, "BAOBAO", onedrive, clock)
-    _write(desk / "photo.json", {"theme": "dark"})
+    _write(desk / "photo.json", {"theme": "dark", "favorites": ["A"]})
     desk_sync().start()
-    _write(lap / "photo.json", {"theme": "light"})
+    _write(lap / "photo.json", {"theme": "light", "favorites": ["B"]})
     lap_sync().start(ask=lambda pc: False)
-    assert _read(lap / "photo.json") == {"theme": "light"}
-    desk_sync().start()
-    assert _read(desk / "photo.json") == {"theme": "dark"}  # (neither overwritten)
+    assert _read(lap / "photo.json") == {"theme": "light", "favorites": ["B"]}
+    desk_sync().start(ask=lambda pc: False)
+    assert _read(desk / "photo.json") == {"theme": "dark", "favorites": ["A"]}  # (neither overwritten)
 
 
 def test_a_new_pc_takes_everything_without_asking(tmp_path):
@@ -142,4 +142,51 @@ def test_the_window_sends_and_notes(tmp_path, monkeypatch):
     win._sync_note_clicked()
     assert QApplication.instance().property("restart")
     QApplication.instance().setProperty("restart", False)
+    win.close()
+
+
+def test_the_other_pcs_copy_arriving_later(tmp_path):
+    """0.7.119's bug: BaoBao synced before the desktop's copy was there, then never took it (both stamped 0)."""
+    clock = Clock()
+    onedrive = tmp_path / "OneDrive"
+    desk, _f, desk_sync = _pc(tmp_path, "DESK", onedrive, clock)
+    lap, _g, lap_sync = _pc(tmp_path, "BAOBAO", onedrive, clock)
+    _write(lap / "photo.json", {"theme": "light"})  # (never set up: no folders)
+    lap_sync().start()
+    _write(desk / "photo.json", {"theme": "dark", "favorites": ["A"]})
+    _write(desk / "media.json", {"movie_folders": ["E:\\Movies"], "folder_order": ["x"]})
+    desk_sync().start(ask=lambda pc: False)  # (keeps its own)
+    lap_sync().start(ask=lambda pc: (_ for _ in ()).throw(AssertionError("asked")))
+    assert _read(lap / "photo.json") == {"theme": "dark", "favorites": ["A"]}
+    assert _read(lap / "media.json")["movie_folders"] == ["E:\\Movies"]  # (shown empty when E: isn't there)
+
+
+def test_use_settings_from_another_pc(tmp_path):
+    clock = Clock()
+    onedrive = tmp_path / "OneDrive"
+    desk, _f, desk_sync = _pc(tmp_path, "DESK", onedrive, clock)
+    lap, _g, lap_sync = _pc(tmp_path, "BAOBAO", onedrive, clock)
+    _write(desk / "photo.json", {"favorites": ["A"], "window_geometry": "desk"})
+    desk_sync().start()
+    _write(lap / "photo.json", {"favorites": ["B"], "window_geometry": "lap"})
+    lap_sync().start(ask=lambda pc: False)
+    _write(lap / "photo.json", {"favorites": ["B", "C"], "window_geometry": "lap"})  # (a later change of its own)
+    s = lap_sync()
+    assert s.others() == ["DESK"]
+    s.send()
+    s.take_next_start("DESK")
+    lap_sync().start()
+    assert _read(lap / "photo.json") == {"favorites": ["A"], "window_geometry": "lap"}
+    lap_sync().start()  # (only once)
+    assert _read(lap / "photo.json")["favorites"] == ["A"]
+
+
+def test_music_never_blocks_start_with_its_settings_box(tmp_path, monkeypatch):
+    from tests.shell.test_uniform import _window
+
+    win = _window(tmp_path)
+    shown = []
+    monkeypatch.setattr("music_manager.ui.main_window.SettingsDialog", lambda *a, **k: shown.append(a))
+    win.music.open_settings(first_run=True)
+    assert not shown and "Settings" in win.music.statusBar().currentMessage()
     win.close()

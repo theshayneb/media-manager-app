@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.121
+
+- Settings from another PC: a PC that started syncing before the other PC's settings reached it through OneDrive
+  never took them (both counted as equally old). Now the first time a PC meets another PC's settings it takes them
+  (a PC never set up: without asking) or asks.
+- Tray › Use settings from another PC…: everything from that PC (folders, keyword sets, panels…), after a restart.
+- Panels now follow between PCs too; only the window's place and size, volumes and printers stay each PC's own.
+- Music's Settings box no longer pops up at start and blocks Media Manager when Music has no folders: Music says
+  where to choose them. Folders a PC doesn't have (an external drive) simply show empty.
+
 ## 0.7.120
 
 - Check for updates: when GitHub's API turns the check away (it limits how often one network may ask) or fails,

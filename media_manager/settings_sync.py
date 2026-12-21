@@ -3,7 +3,8 @@
 Each PC writes its own copy into OneDrive (Documents\\Phone\\Media Manager\\PC settings\\<PC name>\\), so two PCs
 never write the same file. Every setting carries the time it last changed on the PC that changed it; at start,
 before the parts read their settings, each setting newer on another PC is taken (the later change wins, setting by
-setting). Window sizes, docks, volumes, printers and program paths stay each PC's own (LOCAL). Paths inside OneDrive
+setting). The window's place and size, volumes, printers and program paths stay each PC's own (LOCAL); the panels
+follow (0.7.121, the user's request). Paths inside OneDrive
 are kept as "{OneDrive}\\…", so they work on a PC whose OneDrive folder is elsewhere. The Steam/video import lists
 are joined (a file imported on either PC isn't imported again).
 
@@ -26,12 +27,10 @@ TOKEN = "{OneDrive}"  # a path inside OneDrive, with backslashes as written
 TOKEN_LOWER = "{onedrive}"  # the same, normcased (the dictionaries keyed by os.path.normcase)
 TOKEN_SLASH = "{OneDrive/}"  # with forward slashes
 LOCAL = {  # each PC's own: never sent, never taken
-    "Photos settings.json": {"window_geometry", "window_state", "last_folder", "exiftool_path", "migrations",
-                             "steam_path", "collapsed_panels"},
-    "Music settings.json": {"window_geometry", "window_state", "column_state", "volume", "ffmpeg_path"},
-    "Media Manager settings.json": {"window_geometry", "window_state", "dock_sizes", "last_kind", "last_key",
-                                    "movie_volume", "printer_name", "printer_setup", "printer_profile",
-                                    "start_with_windows", "minimize_to_tray"},
+    "Photos settings.json": {"window_geometry", "last_folder", "exiftool_path", "migrations", "steam_path"},
+    "Music settings.json": {"window_geometry", "volume", "ffmpeg_path"},
+    "Media Manager settings.json": {"window_geometry", "last_kind", "last_key", "movie_volume", "printer_name",
+                                    "printer_setup", "printer_profile", "start_with_windows", "minimize_to_tray"},
 }
 
 
@@ -145,6 +144,7 @@ class Sync:
         self.stamps: dict = data.get("files") or {}  # name → key → [time, hash]
         self.started = bool(data.get("started"))  # this PC has synced before
         self.seen: dict = data.get("seen") or {}  # other PC → its copy's "saved" as last merged
+        self.take_from: str = str(data.get("take_from") or "")  # at the next start: everything from this PC
 
     @property
     def folder(self) -> Path | None:
@@ -152,7 +152,8 @@ class Sync:
 
     def _save_stamps(self) -> None:
         try:
-            _write(self.stamps_path, json.dumps({"started": self.started, "files": self.stamps, "seen": self.seen},
+            _write(self.stamps_path, json.dumps({"started": self.started, "files": self.stamps, "seen": self.seen,
+                                                "take_from": self.take_from},
                                                 indent=1))
         except OSError:
             pass
@@ -224,14 +225,19 @@ class Sync:
                 data = _read_json(local)
                 locals_[name] = data if data is not None else {}
                 self._note_local(name, locals_[name], first)
-        take_all = False
-        if first and others:
+        # Take everything from one PC: asked for (Use settings from another PC…), a PC with no settings of its own,
+        # or the first time this PC meets another PC's copy (asked: 0.7.119 asked only on this PC's very first sync,
+        # so a PC that synced before the other's copy arrived never took it).
+        source = self.take_from if self.take_from in others else None
+        self.take_from = ""
+        meet = [pc for pc in others if pc not in self.seen]
+        if source is None and meet:
+            newest = max(meet, key=lambda pc: others[pc].get("saved", 0))
             has_own = any(local.exists() for local, name in self.files if name.endswith(".json"))
-            differs = any(self._newer(c) or self._differs(c, locals_) for c in others.values())
-            if not has_own:
-                take_all = True  # a new PC: simply everything
-            elif differs and ask is not None:
-                take_all = ask(max(others, key=lambda pc: others[pc].get("saved", 0)))
+            if not has_own or not self._has_folders(locals_):
+                source = newest  # (a new PC, or one never set up: simply everything)
+            elif self._differs(others[newest], locals_, unknown_only=True) and ask is not None and ask(newest):
+                source = newest
         changed: list[str] = []
         for local, name in self.files:
             if name.endswith(".txt"):
@@ -249,11 +255,18 @@ class Sync:
                     if key not in best or at > best[key][0]:
                         best[key] = (at, value)
             new = dict(data)
+            if source is not None:  # that PC's values, every one (later changes elsewhere still win below)
+                for key, entry in ((others[source].get("files") or {}).get(name) or {}).items():
+                    if key in LOCAL.get(name, ()) or not isinstance(entry, list) or len(entry) != 2:
+                        continue
+                    value = from_shared(entry[1], root)
+                    new[key] = value
+                    stamps[key] = [max(entry[0], (best.get(key) or (0.0,))[0]), _hash(value)]
             for key, (at, value) in best.items():
                 value = from_shared(value, root)
                 mine = stamps.get(key) or [0.0, ""]
-                if take_all or at > mine[0]:
-                    stamps[key] = [max(at, mine[0]) if take_all else at, _hash(value)]
+                if at > mine[0]:
+                    stamps[key] = [at, _hash(value)]
                     new[key] = value
             if new != data:
                 self._keep_before(local)
@@ -269,12 +282,35 @@ class Sync:
         self.send()
         return changed
 
-    def _differs(self, copy: dict, locals_: dict[str, dict]) -> bool:
+    def others(self) -> list[str]:
+        """The other PCs with settings in OneDrive, the most recently saved first."""
+        found = self._others()
+        return sorted(found, key=lambda pc: -float(found[pc].get("saved") or 0))
+
+    def take_next_start(self, pc: str) -> None:
+        """Use settings from another PC…: everything from pc at the next start (then Media Manager restarts)."""
+        self.take_from = pc
+        self._save_stamps()
+
+    @staticmethod
+    def _has_folders(locals_: dict[str, dict]) -> bool:
+        """Whether this PC was ever set up: Music has a folder, or Photos/Media Manager has folders listed."""
+        music = locals_.get("Music settings.json") or {}
+        photos = locals_.get("Photos settings.json") or {}
+        media = locals_.get("Media Manager settings.json") or {}
+        return bool(music.get("review_folder") or music.get("library_folder") or photos.get("favorites")
+                    or media.get("movie_folders") or media.get("book_folders") or media.get("folder_order"))
+
+    def _differs(self, copy: dict, locals_: dict[str, dict], unknown_only: bool = False) -> bool:
+        """Whether copy has settings unlike this PC's (unknown_only: only those of unknown age, time 0 = as they
+        were at that PC's first sync; later changes are simply merged, no need to ask)."""
         for name, entries in (copy.get("files") or {}).items():
             if name not in locals_ or not isinstance(entries, dict):
                 continue
             for key, entry in entries.items():
                 if key in LOCAL.get(name, ()) or not isinstance(entry, list) or len(entry) != 2:
+                    continue
+                if unknown_only and entry[0]:
                     continue
                 if from_shared(entry[1], str(self.root)) != locals_[name].get(key):
                     return True

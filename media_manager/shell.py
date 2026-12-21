@@ -326,6 +326,18 @@ class MediaWindow(QMainWindow):
         self.setWindowTitle(f"Media Manager {__version__}")
         self.resize(1500, 920)
         self.photos, self.music = photos, music
+        # Music's first-run Settings box at start blocked the whole app until filled in (the user, 0.7.121, a new PC
+        # whose settings come from another PC): no box; Music says where to choose its folders instead.
+        open_settings = music.open_settings
+
+        def music_settings(first_run: bool = False) -> None:
+            if first_run:
+                music.statusBar().showMessage("Choose the Review and Library folders in ⚙ › Settings… (or use another "
+                                              "PC's settings: tray menu)")
+                return
+            open_settings()
+
+        music.open_settings = music_settings
         self.movies = MoviesWindow(media)
         self.books = BooksWindow(media)
         self.kind = ""
@@ -1415,6 +1427,37 @@ class MediaWindow(QMainWindow):
         self.sync_timer.timeout.connect(self._sync_settings)
         self.sync_timer.start(60_000)
         self.tray.messageClicked.connect(self._sync_note_clicked)
+        menu = self.tray.contextMenu()
+        self.sync_action = QAction("Use settings from another PC…", self)
+        self.sync_action.triggered.connect(self.use_other_pc)
+        menu.insertAction(menu.actions()[-1], self.sync_action)
+
+    def use_other_pc(self) -> None:
+        """Tray › Use settings from another PC…: everything (folders, keyword sets, panels…) from that PC, after a
+        restart. The window's place and size, volumes and printers stay this PC's."""
+        from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+
+        sync = self.settings_sync
+        pcs = sync.others()
+        if not pcs:
+            QMessageBox.information(self, "Use settings from another PC",
+                                    "No other PC's settings are in OneDrive yet. Open Media Manager 0.7.121 or later "
+                                    "on the other PC, wait a minute for OneDrive, then try again.")
+            return
+        pc = pcs[0]
+        if len(pcs) > 1:
+            pc, ok = QInputDialog.getItem(self, "Use settings from another PC", "Which PC?", pcs, 0, False)
+            if not ok:
+                return
+        answer = QMessageBox.question(self, "Use settings from another PC",
+                                      f"Use {pc}'s settings on this PC? Folders, keyword sets, panels and the rest "
+                                      "become the same as there (folders this PC doesn't have show empty). Media "
+                                      "Manager restarts to do it.")
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        sync.take_next_start(pc)
+        QApplication.instance().setProperty("restart", True)
+        self.quit_app()
 
     def _sync_settings(self) -> None:
         sync = self.settings_sync
