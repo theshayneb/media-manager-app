@@ -49,8 +49,11 @@ class MusicDetails:
         top = QVBoxLayout()
         top.setContentsMargins(2, 0, 2, 0)
         top.setSpacing(4)
-        editor.heading.setStyleSheet("font-weight: bold; font-size: 10pt;")
-        top.addWidget(editor.heading)
+        # No song name line at the top (the user's request, 0.7.122): kept, out of sight, for Music's own code
+        editor.heading.setParent(self.panel)
+        editor.heading.hide()
+        editor.heading.setVisible = lambda _on: None  # type: ignore[method-assign]
+        editor.heading.show = lambda: None  # type: ignore[method-assign]
         top.addWidget(editor.problem)
         top.addWidget(editor.repair_btn)
         box.addLayout(top)

@@ -15,8 +15,8 @@ DARK = {
     "text": "#e4e6eb",
     "dim": "#9aa0a8",
     "mid": "#4a4e55",
-    "highlight": "#3b6fc4",
-    "link": "#7aa7ff",
+    "highlight": "#4a9e98",
+    "link": "#7cc6c0",
 }
 
 _original_style: str | None = None
@@ -79,3 +79,9 @@ def apply_theme(theme: str, app: QApplication | None = None) -> None:
         app.setStyle(_original_style)
         app.setPalette(app.style().standardPalette())
         app.setStyleSheet("")
+    if theme != "dark":  # the app's accent in every theme (Media Manager, the user's colour)
+        p = app.palette()
+        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
+            p.setColor(group, QPalette.ColorRole.Highlight, QColor(DARK["highlight"]))
+            p.setColor(group, QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+        app.setPalette(p)

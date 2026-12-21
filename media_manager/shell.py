@@ -64,7 +64,7 @@ ORDER_MIME = "application/x-media-manager-folder"
 DIVIDER = "divider:"  # a line in the Folders list (the user's approved mock-up): kept in folder_order only
 DIVIDER_HEIGHT = 13
 DIVIDER_COLOUR = "#4a4d54"
-DROP_COLOUR = QColor(59, 111, 196, 150)  # the folder a photo will be dropped in
+DROP_COLOUR = QColor(74, 158, 152, 150)  # the folder a photo will be dropped in
 
 
 SECTION_GAP = 30  # px above each section heading after the first (was 14; more, the user's request 0.7.100)
@@ -74,6 +74,7 @@ CARD_BOTTOM = 6   # inside a card, under its last folder
 CARD_GAP = 10     # between two cards
 CARD_INSET = 8    # a card's left and right edges from the list's (A, 0.7.116: as Details' cards; was 4)
 ITEM_MARGIN = 14  # a folder's left and right margin in the list: 6 px inside its card (the list's style sheet)
+DETAILS_KEY = "media-details"  # ONE width for Photos' and Music's Details (the user's request, 0.7.122)
 DETAILS_SLACK = 34  # Details: its scroll area's frame and scroll bar beside its contents
 COUNT_ROOM = 36   # room on a folder's right for its count (drawn there, small and grey)
 TITLE_STYLE = "font-weight: bold; font-size: 10pt; padding: 6px 10px 4px 10px;"  # every panel's title (C)
@@ -102,7 +103,7 @@ class _KeepWidth(QObject):
         shell = self.shell
         if event.type() == QEvent.Type.Resize and not self.holding and obj.isVisible() and shell._side(obj) \
                 and not obj.isFloating() and QApplication.mouseButtons() & Qt.MouseButton.LeftButton:
-            shell.media.dock_sizes[obj.objectName()] = obj.width()
+            shell.media.dock_sizes[shell._width_key(obj)] = obj.width()
         return False
 
 
@@ -215,7 +216,7 @@ class FolderList(QListWidget):
             p.end()
         if self._line_y is not None:
             p = QPainter(self.viewport())
-            p.setPen(QPen(QColor("#4c8dff"), 3))
+            p.setPen(QPen(QColor("#4a9e98"), 3))
             p.drawLine(4, self._line_y, self.viewport().width() - 4, self._line_y)
             p.end()
 
@@ -359,6 +360,12 @@ class MediaWindow(QMainWindow):
             self.photo_tree.toggleViewAction().setVisible(False)
 
         scrub.install(self.music, self.movies)  # drag along any timeline to scrub
+        from . import missing_tags
+
+        self.missing_tags = missing_tags.install(self.music)  # Review's empty tag cells in yellow (0.7.122)
+        from . import column_widths
+
+        column_widths.install(self)  # every table's widths kept, and no last column wider than the table
         self.photos.quiet_steam_import = True  # no pop-up after a Steam import (the status bar says it)
         # Music › Trim (its top bar, the user's request; was in the right-click menu; Ctrl+T): cut a song's start/end,
         # with fades (media_manager.trim)
@@ -527,6 +534,10 @@ class MediaWindow(QMainWindow):
             self.restoreState(QByteArray.fromBase64(media.window_state.encode()))
         self.folders_dock.installEventFilter(self.keep_width)
         media.dock_sizes.setdefault(self.folders_dock.objectName(), 240)  # (D: its one width, till it's dragged)
+        for dock in (self.details_dock, self.tags_dock):  # Details: one width in Photos and Music too
+            dock.installEventFilter(self.keep_width)
+        media.dock_sizes.setdefault(DETAILS_KEY, max(media.dock_sizes.get(self.details_dock.objectName(), 0),
+                                                     media.dock_sizes.get(self.tags_dock.objectName(), 0), 300))
         self.show_side(1 if media.details_page == "layouts" else 0)
 
         # Keep the list up to date when folders are added, renamed or removed in any part.
@@ -953,8 +964,8 @@ class MediaWindow(QMainWindow):
     def _remember_widths(self) -> None:
         """Showing or hiding a panel makes Qt re-size the others; note each one's size to put it back."""
         for d in self._docks():
-            if d is self.folders_dock:
-                continue  # (noted as it changes: _KeepWidth)
+            if d in (self.folders_dock, self.details_dock, self.tags_dock):
+                continue  # (noted as they change: _KeepWidth)
             if d.isVisible():
                 self.media.dock_sizes[d.objectName()] = d.width() if self._side(d) else d.height()
 
@@ -969,12 +980,19 @@ class MediaWindow(QMainWindow):
         self._fit_details()  # (Details' contents first, if the window has no room for both)
         QTimer.singleShot(100, lambda: self._hold_folders(done=True))  # (after Qt's own late re-sizing)
 
+    def _width_key(self, dock: QDockWidget) -> str:
+        return DETAILS_KEY if dock in (self.details_dock, self.tags_dock) else dock.objectName()
+
     def _hold_folders(self, done: bool = False) -> None:
-        """Folders back to its one width (D, 0.7.116)."""
-        want = self.media.dock_sizes.get(self.folders_dock.objectName())
-        dock = self.folders_dock
-        if want and dock.isVisible() and self._side(dock) and not dock.isFloating() and dock.width() != want:
-            self.resizeDocks([dock], [want], Qt.Orientation.Horizontal)
+        """Folders back to its one width (D, 0.7.116), and Details to its one width in Photos and Music (0.7.122):
+        never narrower than Photos' Details needs, so switching doesn't shift it."""
+        need = self.photos.sidebar.minimumSizeHint().width() + DETAILS_SLACK
+        if self.media.dock_sizes.get(DETAILS_KEY, 0) < need:
+            self.media.dock_sizes[DETAILS_KEY] = need
+        for dock in (self.folders_dock, self.details_dock, self.tags_dock):
+            want = self.media.dock_sizes.get(self._width_key(dock))
+            if want and dock.isVisible() and self._side(dock) and not dock.isFloating() and dock.width() != want:
+                self.resizeDocks([dock], [want], Qt.Orientation.Horizontal)
         if done:
             self._fit_details()
             self.keep_width.holding = False

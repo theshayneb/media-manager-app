@@ -128,7 +128,7 @@ class CheckUp(QWidget):
             for r, (key, label, show, view) in enumerate(rows):
                 import html
 
-                link = QLabel(f"<a href='#' style='color:#7aa7ff; text-decoration:none'>{html.escape(label)}</a>")
+                link = QLabel(f"<a href='#' style='color:#7cc6c0; text-decoration:none'>{html.escape(label)}</a>")
                 link.setToolTip(f"Show these songs ({'Review' if view == 'review' else 'Library'})")
                 link.linkActivated.connect(lambda _h, view=view, show=show: self.picked.emit(view, show))
                 number = QLabel("…")

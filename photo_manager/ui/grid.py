@@ -717,7 +717,7 @@ def draw_album(painter: QPainter, c) -> None:  # type: ignore[no-untyped-def]
     painter.restore()
 
 
-ALBUM_COLOR = QColor("#3b6fc4")
+ALBUM_COLOR = QColor("#4a9e98")
 
 
 def paint_flags(painter: QPainter, target: QRect, meta: Meta | None, scale: float = 1.0,

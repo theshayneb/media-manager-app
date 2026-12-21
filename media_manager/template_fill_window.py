@@ -52,7 +52,7 @@ from .card_tools import HANDLE_CURSORS, SNAP, draw_centre_lines, draw_handles, h
 from .template_fill import Placement
 
 PREVIEW = 1400  # the photos and the template are shown from copies this big
-BLUE = QColor("#4c8dff")
+BLUE = QColor("#4a9e98")
 ORANGE = QColor("#f0a04b")
 MIME = "application/x-media-manager-photo"
 
@@ -717,7 +717,7 @@ class TextPanel(QFrame):
         for colour in colours[:7]:
             b = QToolButton()
             b.setFixedSize(22, 22)
-            ring = "2px solid #4c8dff" if colour.lower() == current.lower() else "1px solid #777"
+            ring = "2px solid #4a9e98" if colour.lower() == current.lower() else "1px solid #777"
             b.setStyleSheet(f"QToolButton {{ background: {colour}; border: {ring}; border-radius: 11px; }}")
             b.setToolTip(colour)
             b.clicked.connect(lambda _c, colour=colour: self._style(colour=colour))
@@ -944,7 +944,7 @@ class PicturesBox(QFrame):
         for n, step in enumerate(view.extras):
             row = QFrame()
             chosen = n == view.canvas.picked
-            row.setStyleSheet("QFrame { border: 2px solid #4c8dff; border-radius: 3px; }" if chosen else "")
+            row.setStyleSheet("QFrame { border: 2px solid #4a9e98; border-radius: 3px; }" if chosen else "")
             line = QHBoxLayout(row)
             line.setContentsMargins(4, 2, 2, 2)
             thumb = QLabel()
@@ -1100,7 +1100,7 @@ class FillView(QWidget):
         cancel.clicked.connect(lambda: self.finished.emit("cancel"))
         self.save_btn = QPushButton("Save card")
         self.save_btn.setDefault(True)
-        self.save_btn.setStyleSheet("QPushButton { background: #3b6fc4; color: white; font-weight: bold;"
+        self.save_btn.setStyleSheet("QPushButton { background: #4a9e98; color: white; font-weight: bold;"
                                     " padding: 4px 14px; border-radius: 4px; }")
         self.save_btn.clicked.connect(lambda: self.finished.emit("save"))
         for b in (cancel, self.save_btn):

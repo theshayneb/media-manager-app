@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-FOUND, HOVER, CHOSEN = "#e2b04a", "#4f8fe8", "#30a050"  # yellow = a face found, blue = under the mouse, green = it
+FOUND, HOVER, CHOSEN = "#e2b04a", "#4a9e98", "#30a050"  # yellow = a face found, blue = under the mouse, green = it
 THUMB = QSize(96, 64)
 SHOWN_SIDE = 1280
 DRAG = 6  # px: a press that moves more than this draws a box
@@ -212,7 +212,7 @@ class ShowMe(QWidget):
         self.strip.setMovement(QListView.Movement.Static)
         self.strip.setStyleSheet("QListWidget { background: transparent; border: none;"
                                  " selection-background-color: transparent; }"
-                                 "QListWidget::item:selected { border: 2px solid #4f8fe8; background: transparent; }")
+                                 "QListWidget::item:selected { border: 2px solid #4a9e98; background: transparent; }")
         self.strip.currentRowChanged.connect(self._strip_row)
         row.addWidget(self.strip, 1)
         self.pick = QPushButton("Pick a photo…")

@@ -140,7 +140,7 @@ def page_summary(layout: layouts.Layout | None, page: str) -> str:
 
 
 POCKET_MIME = "application/x-media-manager-pocket"  # a print dragged into a pocket (its path)
-FITS_COLOUR, WRONG_COLOUR = "#4c8dff", "#e05555"  # the pocket under a dragged print (the approved mock-up)
+FITS_COLOUR, WRONG_COLOUR = "#4a9e98", "#e05555"  # the pocket under a dragged print (the approved mock-up)
 
 
 def _drag_print(source: QWidget, path: str, pixmap: QPixmap | None) -> None:
@@ -590,7 +590,7 @@ class LayoutsPanel(QWidget):
         grid.setColumnStretch(1, 1)
         # ↺ Reset: back to date order once prints were dragged (the user's request: a small blue button)
         self.reset_btn = QPushButton("Reset")
-        self.reset_btn.setStyleSheet("QPushButton { background: #3b6fc4; color: white; font-weight: bold;"
+        self.reset_btn.setStyleSheet("QPushButton { background: #4a9e98; color: white; font-weight: bold;"
                                      " padding: 2px 10px; border-radius: 4px; }")
         self.reset_btn.setToolTip("Put the prints back in date order (where they were before you dragged them)")
         self.reset_btn.clicked.connect(self.reset_order)
@@ -1170,7 +1170,7 @@ class TemplatesPanel(QWidget):
         self.only_fit = QCheckBox("Only what fits")  # (the Layouts tab shares one with Pages)
         self.only_fit.toggled.connect(lambda _on: self._fill())
         self.fill_btn = QPushButton("Fill ▸")
-        self.fill_btn.setStyleSheet("QPushButton { background: #3b6fc4; color: white; font-weight: bold;"
+        self.fill_btn.setStyleSheet("QPushButton { background: #4a9e98; color: white; font-weight: bold;"
                                     " padding: 4px 10px; border-radius: 4px; }"
                                     " QPushButton:disabled { background: palette(button); color: palette(mid); }")
         self.fill_btn.setToolTip("Fill the chosen template with the selected photos (or double-click it)")
@@ -1447,7 +1447,7 @@ class LayoutsTab(QWidget):
         box.addWidget(self.cards_card)
         chosen = QFrame()
         chosen.setObjectName("chosen")
-        chosen.setStyleSheet("QFrame#chosen { background: rgba(59, 111, 196, 40); border: 1px solid #3b6fc4;"
+        chosen.setStyleSheet("QFrame#chosen { background: rgba(74, 158, 152, 40); border: 1px solid #4a9e98;"
                              " border-radius: 6px; }")
         inner = QVBoxLayout(chosen)
         inner.setContentsMargins(8, 6, 8, 6)

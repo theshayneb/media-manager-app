@@ -45,14 +45,14 @@ TEXT_DEFAULTS = {"family": "Segoe UI", "size": 24, "bold": False, "italic": Fals
 FILL_DEFAULTS = {"mode": "recolour", "tolerance": 15, "everywhere": False, "colour": "#d6a0a8"}
 RECENT = 8
 SPACINGS = ["0.8", "1.0", "1.15", "1.5", "2.0"]
-CHECKED = "QToolButton:checked, QPushButton:checked { background: #3b6fc4; color: white; }"
+CHECKED = "QToolButton:checked, QPushButton:checked { background: #4a9e98; color: white; }"
 EDGE = 7  # the typing box's frame: this wide, its handles drawn on it
 GRAB = 14  # a press this near the typing box (outside it) grabs its frame too, rather than closing it
 BOX_MIME = "application/x-media-manager-text-box"  # a whole text box copied (Ctrl+C), pasted with Ctrl+V
 HANDLE = 9  # a picture's (or a template text's) handles: this big, grabbed this near
 
 
-def draw_handles(p: QPainter, r: QRectF, sides: bool = False, colour: str = "#4c8dff") -> None:
+def draw_handles(p: QPainter, r: QRectF, sides: bool = False, colour: str = "#4a9e98") -> None:
     """A dashed frame with square handles at its corners (and, with sides, the middle of its left and right)."""
     p.save()
     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -147,7 +147,7 @@ class ColourRow(QWidget):
         row.addWidget(photo)
 
     def show_colour(self, colour: str) -> None:
-        self.current.setStyleSheet(f"QToolButton {{ background: {colour}; border: 2px solid #4c8dff; "
+        self.current.setStyleSheet(f"QToolButton {{ background: {colour}; border: 2px solid #4a9e98; "
                                    "border-radius: 3px; }")
         self.current.setToolTip(f"Choose a colour ({colour})")
 
@@ -357,9 +357,9 @@ class TextBox(QFrame):
     def paintEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
         p = QPainter(self)
         r = QRectF(self.rect()).adjusted(EDGE / 2, EDGE / 2, -EDGE / 2, -EDGE / 2)
-        p.setPen(QPen(QColor("#4c8dff"), 1.5, Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor("#4a9e98"), 1.5, Qt.PenStyle.DashLine))
         p.drawRect(r)
-        p.setPen(QPen(QColor("#4c8dff"), 1.5))
+        p.setPen(QPen(QColor("#4a9e98"), 1.5))
         p.setBrush(QColor("white"))
         for x in (r.left(), r.center().x(), r.right()):
             for y in (r.top(), r.center().y(), r.bottom()):
@@ -1060,7 +1060,7 @@ class CardTools:
 
     def paint(self, p: QPainter) -> None:
         if self._band is not None:
-            p.setPen(QPen(QColor("#4c8dff"), 1.5, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor("#4a9e98"), 1.5, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(*self._band).normalized())
         if self.editing is not None:

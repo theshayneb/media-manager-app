@@ -742,7 +742,7 @@ class TagEditor(QWidget):
     CHIP_STYLE = ("QToolButton { color: #e8eaee; background: #3a3e45; border: 1px solid #5a5f68; border-radius: 10px;"
                   " padding: 2px 8px; font-size: 11px; }"  # (slightly smaller: the user's request; was 13px)
                   "QToolButton:hover { border-color: #8a9099; }"
-                  "QToolButton:checked { background: #3b6fc4; border-color: #5b8fe4; color: white; font-weight: 600; }"
+                  "QToolButton:checked { background: #4a9e98; border-color: #5fb3ad; color: white; font-weight: 600; }"
                   "QToolButton:disabled { color: #8a8f97; background: #2e3136; }")
 
     def _set_chips(self, names: list[str]) -> None:

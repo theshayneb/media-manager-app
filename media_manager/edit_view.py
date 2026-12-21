@@ -37,7 +37,7 @@ from .scrub import make_scrubbable
 from .zoom import Zoom, notches
 
 # The button that ends a step, blue (the user's approved mock-up, 0.7.84): Save and close, Save crop, Done…
-PRIMARY = ("QPushButton { background: #3b6fc4; color: white; font-weight: bold; border: 1px solid #3b6fc4;"
+PRIMARY = ("QPushButton { background: #4a9e98; color: white; font-weight: bold; border: 1px solid #4a9e98;"
            " border-radius: 4px; padding: 4px 10px; }"
            " QPushButton:disabled { background: palette(button); color: palette(mid); border-color: palette(mid); }")
 

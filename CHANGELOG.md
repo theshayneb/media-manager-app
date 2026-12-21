@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.122
+
+- One accent colour, #4a9e98, for every blue button, selection and accent (was blue).
+- Details is the same width in Photos and Music: switching no longer shifts it (dragging either sets both).
+- Music's Details: no song file name line at the top.
+- Music's Review list (table layout): an empty tag cell is shaded yellow, so missing tags show at a glance.
+- Column widths are remembered in every table as soon as a column is dragged (Movies & TV and Books never kept
+  them; Music only when it closed normally), and the last column (Music's Plays) never grows past the table's edge,
+  so no sideways scroll bar.
+
 ## 0.7.121
 
 - Settings from another PC: a PC that started syncing before the other PC's settings reached it through OneDrive

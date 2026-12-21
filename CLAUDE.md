@@ -340,6 +340,15 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   never set up (`_has_folders`), or on first meeting a PC (not in `seen`) whose time-0 settings differ (asks;
   `_differs(unknown_only)`). Panels (window_state, dock_sizes, column_state…) now shared. Shell wraps
   music.open_settings: first_run = a status message, never the blocking box.
+- 0.7.122 (the user's requests): accent #4a9e98 everywhere the blue was (theme DARK highlight + every theme's Highlight in
+  both copied theme.py's apply_theme, #3b6fc4/#4c8dff/#4f8fe8 → #4a9e98, links #7cc6c0; changed inside photo_manager/
+  music_manager too; meaning colours kept: Blue↔Yellow slider, hue swatches, JPG badge). Details one width:
+  shell DETAILS_KEY ("media-details") for details_dock AND tags_dock (`_width_key`, `_KeepWidth` on both,
+  `_hold_folders` holds them, never under Photos' need). music_details hides editor.heading for good.
+  `missing_tags.py` (MissingDelegate on music.table: Review views, TAG_KEYS cells empty → NEW_COLOUR see-through).
+  `column_widths.py`: FitLast (the last shown column shrunk so the header never passes the viewport; on resize/show/
+  model changes) on Music's table + albums, Movies, Books; Keep = widths by column title in media.column_widths
+  (Movies/Books), Music's own header state + album_columns saved a second after a drag (`save_music`).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

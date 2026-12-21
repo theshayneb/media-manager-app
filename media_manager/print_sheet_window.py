@@ -48,12 +48,12 @@ SLIDER_STYLE = ("QSlider::groove:horizontal { height: 6px; border-radius: 3px;"
                 " QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px;"
                 " background: #e6e7ea; border: 1px solid #555; }"
                 " QSlider::handle:horizontal:disabled { background: #777; }")
-RESET_STYLE = ("QPushButton { background: #3b6fc4; color: white; font-weight: bold; padding: 2px 10px;"
+RESET_STYLE = ("QPushButton { background: #4a9e98; color: white; font-weight: bold; padding: 2px 10px;"
                " border-radius: 4px; } QPushButton:disabled { background: #555; color: #999; }")
 CHIP_STYLE = "background: rgba(128, 128, 128, 0.22); border-radius: 8px; padding: 1px 7px; font-size: 11px;"
 CHIP_CHANGED = "background: #4a3d1f; color: #f2c27a; border-radius: 8px; padding: 1px 7px; font-size: 11px;"
 DIM_STYLE = "color: palette(placeholder-text);"
-SELECTED_NAME = "background: #3b6fc4; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
+SELECTED_NAME = "background: #4a9e98; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
 BRIGHTER_KEPT = 3000  # photos whose ☀ Brighter is remembered (settings.print_brighter)
 PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
 
@@ -214,7 +214,7 @@ class SheetView(QWidget):
                 painter.drawText(disc, Qt.AlignmentFlag.AlignCenter, "📌")
                 painter.restore()
             if p.piece is self.selected:
-                painter.setPen(QPen(QColor("#4c8dff"), 3))
+                painter.setPen(QPen(QColor("#4a9e98"), 3))
                 painter.drawRect(r.adjusted(1, 1, -1, -1))
         painter.setPen(QPen(QColor(150, 150, 150), 1))
         for x0, y0, x1, y1 in print_sheet.crop_marks(self.sheet):
