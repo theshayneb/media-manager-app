@@ -347,13 +347,14 @@ def test_panel_widths_survive_switching_sections(tmp_path):
     win.show_kind("photos")
     _wait(lambda: False, 0.5)
     assert abs(win.folders_dock.width() - folders) <= 3  # D (0.7.116): Folders one width in every section
-    assert abs(win.details_dock.width() - tags) <= 3  # (0.7.122) Details: the same width as Music's
+    details = win.details_dock.width()  # (0.7.122) Details: one width (at least what Photos' needs: wider on Windows)
+    assert details >= tags - 3
     win.show_kind("movies")
     _wait(lambda: False, 0.5)
     assert abs(win.folders_dock.width() - folders) <= 3
     win.show_kind("music")
     _wait(lambda: False, 0.5)
-    assert abs(win.folders_dock.width() - folders) <= 3 and abs(win.tags_dock.width() - tags) <= 3
+    assert abs(win.folders_dock.width() - folders) <= 3 and abs(win.tags_dock.width() - details) <= 3
     win.close()
 
 
