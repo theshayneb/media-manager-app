@@ -371,6 +371,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `notes_for` the kept files; status message). media.song_notes_on/_folder/_template/_name (paths relative to the vault).
   0.7.130 (the user's request; changed inside photo_manager): DatePanel.current hidden for good, `_update_parsed` shows
   only "Can't read that date".
+  Bug 50 (0.7.131): the app froze at start (People.refresh read the vault on the window's thread; OneDrive online-only
+  notes download): the vault is read in refresh's background thread (`_vault_people`, relay.found → from_obsidian(found));
+  obsidian.people skips online-only notes, notes > BIGGEST, stops after MOST_NOTES, skips node_modules. Only the vault's
+  Reference/People folder is read when it's there (`people_folder`, PEOPLE_FOLDER; the user's).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

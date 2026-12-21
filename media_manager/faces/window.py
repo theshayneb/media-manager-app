@@ -31,10 +31,26 @@ PAGE = 50  # suggestions shown at a time (the user's request, 0.7.96)
 RESCAN_EVERY_MS = 30 * 60 * 1000
 
 
+def _vault_people(chosen: str) -> list[str]:
+    from .. import obsidian
+
+    try:
+        return obsidian.people(obsidian.people_folder(obsidian.vault(chosen)))
+    except Exception:  # noqa: BLE001 - the vault can't be read now: next time
+        return []
+
+
+def obsidian_add(current: list[str], found: list[str], removed: list[str]) -> list[str]:
+    from .. import obsidian
+
+    return obsidian.add_people(current, found, removed)
+
+
 class _Relay(QObject):
     progress = Signal(int, int)
     finished = Signal(int)
     suggested = Signal(object, object)
+    found = Signal(object)  # the Obsidian vault's people (read in the background)
 
 
 class People(QObject):
@@ -54,6 +70,7 @@ class People(QObject):
         self._relay.progress.connect(self._progress)
         self._relay.finished.connect(self._finished)
         self._relay.suggested.connect(self._suggested)
+        self._relay.found.connect(lambda found: self.from_obsidian(found))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.start_scan)
         self.timer.start(RESCAN_EVERY_MS)
@@ -116,33 +133,34 @@ class People(QObject):
 
     def refresh(self) -> None:
         """The suggestions worked out again (in the background). The Obsidian vault's #people notes join the list
-        first (the user's request, 0.7.128)."""
-        self.from_obsidian()
+        first (the user's request, 0.7.128) — read on the same background thread (0.7.131: reading the vault on the
+        window's thread froze the app at start)."""
         people = list(self.media.face_people)
+        removed = list(getattr(self.media, "face_removed", []) or [])
+        chosen = getattr(self.media, "obsidian_vault", "")
         relay = self._relay
 
         def work() -> None:
-            out, learned = self.store.suggestions(people)
+            found = _vault_people(chosen)
+            out, learned = self.store.suggestions(obsidian_add(people, found, removed))
             try:
+                relay.found.emit(found)
                 relay.suggested.emit(out, learned)
             except RuntimeError:
                 pass
 
         threading.Thread(target=work, daemon=True).start()
 
-    def from_obsidian(self) -> list[str]:
-        """Names of #people notes not on the list yet (nor removed by the user) added to it."""
-        from .. import obsidian
-
-        try:
-            found = obsidian.people(obsidian.vault(getattr(self.media, "obsidian_vault", "")))
-        except Exception:  # noqa: BLE001 - the vault can't be read now: next time
-            return []
+    def from_obsidian(self, found: list[str] | None = None) -> list[str]:
+        """Names of #people notes not on the list yet (nor removed by the user) added to it (found: already read)."""
+        if found is None:
+            found = _vault_people(getattr(self.media, "obsidian_vault", ""))
         old = list(self.media.face_people)
-        new = obsidian.add_people(old, found, list(getattr(self.media, "face_removed", []) or []))
+        new = obsidian_add(old, found, list(getattr(self.media, "face_removed", []) or []))
         if len(new) != len(old):
             self.media.face_people = new
             self.media.save()
+            self.changed.emit()
         return new[len(old):]
 
     def _suggested(self, out, learned) -> None:  # type: ignore[no-untyped-def]
