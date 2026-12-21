@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -401,7 +402,25 @@ class PeopleWindow(QWidget):
         person = item.data(Qt.ItemDataRole.UserRole)
         menu = QMenu(self)
         menu.addAction("Choose their face again…", lambda: self.choose_again(person))
+        menu.addSeparator()
+        menu.addAction(f"Remove {person} from People…", lambda: self.remove_person(person))
         menu.exec(self.list.viewport().mapToGlobal(pos))
+
+    def remove_person(self, person: str, ask: bool = True) -> None:
+        """Off the People list (the user's request, 0.7.127): no more suggestions for them. Their keyword stays in
+        the photos, and their answers are kept, so learning them again starts where it stopped."""
+        if ask and QMessageBox.question(
+                self, "People", f"Stop looking for {person}?\n\nTheir keyword stays in your photos; "
+                "＋ Learn someone else brings them back.") != QMessageBox.StandardButton.Yes:
+            return
+        key = person.lower()
+        self.people.media.face_people = [p for p in self.people.media.face_people if p.lower() != key]
+        self.people.media.save()
+        if self.again.lower() == key:
+            self.again = ""
+        self.cards = []
+        self._update()
+        self.people.refresh()
 
     def choose_again(self, person: str) -> None:
         """The faces shown for them forgotten; "Show me" opens again (answers kept)."""

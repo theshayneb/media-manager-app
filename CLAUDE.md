@@ -358,6 +358,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.126 (approved mock-up): Print sheet's foot = edit_view.button_row [Close | Save sheet, Next sheet | Print (primary)];
   side = cards.Cards: On this sheet, Colour for printing (`_colour_box` = a Card), `check_card` (Colours to check, kept
   across `_fill_side`), Waiting; page_label hidden; profile "None". SIDE_WIDTH 410 (Windows needed 404 with the cards).
+  0.7.127 (the user's request): People list right-click "Remove <name> from People…" = PeopleWindow.remove_person (off
+  media.face_people only; keywords, answers and shown faces kept).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

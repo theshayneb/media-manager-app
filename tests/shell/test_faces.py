@@ -81,6 +81,8 @@ def test_window_tags_the_yes_ones(tmp_path):
     from PySide6.QtWidgets import QApplication, QWidget
 
     QApplication.instance() or QApplication([])
+    from PySide6.QtCore import Qt
+
     from media_manager.faces.window import People, PeopleWindow
 
     for name in ("d.jpg", "e.jpg"):
@@ -117,6 +119,10 @@ def test_window_tags_the_yes_ones(tmp_path):
     assert [p for p, _ in writes[0]] == [first] and "-XMP-dc:Subject+=mom" in writes[0][0][1]
     out, _ = store.suggestions(media.face_people)
     assert out["mom"] == []  # one tagged, one said no to
+    # Right-click › Remove: off the list (no question here), the keyword left in the photos.
+    win.remove_person("Josh", ask=False)
+    assert media.face_people == ["mom"]
+    assert [win.list.item(r).data(Qt.ItemDataRole.UserRole) for r in range(win.list.count())] == ["mom"]
 
 
 def test_shown_faces_and_yes_answers_teach(tmp_path):
