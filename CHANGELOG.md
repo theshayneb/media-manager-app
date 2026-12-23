@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.136
+
+- The Layouts tab's "Week N from Obsidian" card is gone (your finished cards are already in the week).
+
 ## 0.7.135
 
 - The Layouts tab no longer counts Card library's cards as Project Life prints (it showed thousands "Waiting").

@@ -159,18 +159,6 @@ def test_card_library_filter_and_layouts(tmp_path):
     photos.search_box.setText("")
     meta = photos._read_meta([str(folder / "Images" / "card0.png")])
     assert meta[str(folder / "Images" / "card0.png")].date_taken.date() == date(2026, 12, 22)  # the note's Date
-    planned = lib.planned_for("Project Life", date(2026, 12, 20), date(2026, 12, 26))
-    assert [c.title for c in planned] == ["Snow day journal"]
-    assert [c.title for c in lib.planned_for("December Daily 2026", date(2026, 12, 20), date(2026, 12, 20))] == [
-        "Day 20 number"]
-    photos.grid.select_paths([str(folder / "Images" / "card0.png")])
-    win.cards_changed()
-    tab = win.layouts_tab
-    from photo_manager.ui.grid import album_week
-
-    week = album_week(date(2026, 12, 22), photos.settings.week_start)[1]
-    assert not tab.obsidian_card.isHidden() and tab.obsidian_card.header.text() == f"Week {week} from Obsidian"
-    assert tab.obsidian_count.text() == "1 · Project Life"
     pics = tmp_path / "Pics"
     pics.mkdir()
     win.media.photo_library_folder = str(pics)

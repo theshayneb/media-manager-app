@@ -1,19 +1,18 @@
 """Photos' cards from Obsidian (0.7.133, the user's request and approved mock-up, options A and B).
 
 "Card library" in the Folders list under Photos, shown in Photos' own grid like the Library (photo_views), so Edit
-(recolour, type on it), Fill, the Print basket and Details work on a card as on any photo: every card that has a note
-(card_notes; not #archive), and a Filter in the right-hand panel in the Layouts tab's place (Details | Filter; 0.7.134,
-the user's request) with chips of the pieces of the notes' values ("Vacation / exploration" = Vacation, Exploration),
-Brand and Kit drop-downs. The top bar's search looks in the notes too. (0.7.133's Planned cards entry is gone: the
-finished cards are in the Project Life folder's weeks and days, the user's way.) The Layouts tab shows the cards a
-note plans (Project + Date) for the shown week (December Daily: day) and album: "From Obsidian".
+(recolour, type on it), Fill, the Print basket and Details work on a card as on any photo: every card that has a
+note (card_notes; not #archive), and a Filter in the right-hand panel in the Layouts tab's place (Details | Filter;
+0.7.134, the user's request) with a chip per option of the user's lists (finding any of its terms), Brand and Kit
+drop-downs. The top bar's search looks in the notes too. (0.7.133's Planned cards entry and Layouts' "From Obsidian"
+are gone, 0.7.134/0.7.136: the finished cards are in the Project Life folder's weeks and days, the user's way.)
 The cards' details come from their notes, not from the pictures (17,000 pictures aren't read): their date taken in
 the grid is the note's Date. The notes are read in the background (at start, every 30 minutes, when shown)."""
 from __future__ import annotations
 
 import os
 import threading
-from datetime import date, datetime
+from datetime import datetime
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
@@ -46,19 +45,6 @@ class _Relay(QObject):
 
 def is_card_view(view: dict | None) -> bool:
     return bool(view and view.get("cards"))
-
-
-def album_of(view: dict | None) -> str:
-    """The album the grid shows: a label view's (December Daily's) name, else Project Life."""
-    if view and not view.get("library") and not view.get("kind") and view.get("name"):
-        return view["name"]
-    return "Project Life"
-
-
-def same_album(project: str, album: str) -> bool:
-    """[[December Daily]] is the album "December Daily 2026" too (its name in it)."""
-    p, a = project.casefold().strip(), album.casefold().strip()
-    return bool(p) and (p == a or p in a)
 
 
 class CardLibrary:
@@ -178,7 +164,6 @@ class CardLibrary:
                     self.by_path.setdefault(os.path.normcase(c.path), c)
             self.read_once = True
             self.panel.refill()
-            self.shell.cards_changed()
             if self.active:
                 self._reshow()
         if self._again:
@@ -304,13 +289,6 @@ class CardLibrary:
     def images_folder(self) -> str:
         folder = self.folder()
         return str(folder / card_notes.IMAGES) if folder is not None else ""
-
-    # ---------------------------------------------------------------- the Layouts tab (A)
-    def planned_for(self, album: str, first: date, last: date) -> list[card_notes.Card]:
-        found = [c for c in self.cards if c.path and c.day is not None and first <= c.day <= last
-                 and any(same_album(p, album) for p in c.project)]
-        return sorted(found, key=lambda c: (c.date, c.title.casefold()))
-
 
 def _empty(layout) -> None:  # type: ignore[no-untyped-def]
     while layout.count():

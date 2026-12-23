@@ -526,10 +526,9 @@ class MediaWindow(QMainWindow):
 
         self.fill_mode = FillMode(self)  # a Photo Template filled with photos (in Photos' photo area, like Edit)
         self.templates.fill_requested.connect(self.fill_mode.start)
-        # Cards from Obsidian (0.7.133): Card library + Planned cards in the Folders list, From Obsidian in Layouts
+        # Cards from Obsidian (0.7.133): Card library in the Folders list
         self.card_library = card_library.CardLibrary(self)
         self.side.addWidget(self.card_library.panel)  # (page 2: Card library's Filter, in the Layouts tab's place)
-        self.layouts_tab.obsidian_strip.opened = self._edit_card
         self._chosen_timer = QTimer(self)  # the photos selected → the Photo Templates tab (what fits)
         self._chosen_timer.setSingleShot(True)
         self._chosen_timer.setInterval(300)
@@ -983,63 +982,14 @@ class MediaWindow(QMainWindow):
         taken = item.meta.date_taken if item is not None and item.meta else None
         self.templates.set_selection(paths, taken.date() if taken else None,
                                      getattr(photos.settings, "week_start", "sunday"))
-        self.cards_changed()
 
     def _day_changed(self) -> None:
         strip = self.photo_views.strip
         day = strip.current_day() if strip.wanted() else None
         self.templates.set_day(day, strip.fill_of(day) if day else None)
         self._layouts_timer.start()
-        self.cards_changed()
 
     # ------------------------------------------------------------ cards from Obsidian (card_library)
-    def cards_changed(self) -> None:
-        """The Layouts tab's From Obsidian: the cards planned (Project + Date in their notes) for the shown
-        December Daily day, else the selected photo's week, in the shown album (a label view's, else Project Life)."""
-        from photo_manager.ui.grid import album_week
-
-        from .day_plan import short_date
-        from .layouts_panel import small_pictures
-
-        if getattr(self, "card_library", None) is None:
-            return
-        tab = self.layouts_tab
-        strip = self.photo_views.strip
-        day = strip.current_day() if strip.wanted() else None
-        if day is not None:
-            first = last = day
-            when = short_date(day)
-        else:
-            photos = self.photos
-            paths = photos.grid.selected_paths()
-            item = photos.model.item(paths[0]) if paths else None
-            taken = item.meta.date_taken if item is not None and item.meta else None
-            if taken is None:
-                tab.obsidian_card.setVisible(False)
-                return
-            _y, number, first, last = album_week(taken.date(), getattr(photos.settings, "week_start", "sunday"))
-            when = f"Week {number}"
-        view = self.photo_views.active
-        album = card_library.album_of(None if card_library.is_card_view(view) else view)
-        found = self.card_library.planned_for(album, first, last)
-        tab.obsidian_card.setVisible(bool(found))
-        tab.obsidian_card.header.setText(f"{when} from Obsidian")
-        tab.obsidian_count.setText(f"{len(found)} · {album}")
-        paths = [c.path for c in found]
-        tab.obsidian_strip.setToolTip("Planned in Obsidian (Project and Date). Double-click one to edit it.")
-        key = tuple(paths)
-        self._planned_key = key
-        if not paths:
-            tab.obsidian_strip.set_pictures([])
-            return
-        self.templates.bg.run(lambda: small_pictures(paths),
-                              lambda pics, _e: tab.obsidian_strip.set_pictures(pics) if pics is not None
-                              and self._planned_key == key else None)
-
-    def _edit_card(self, path: str) -> None:
-        if os.path.isfile(path):
-            self.edit.enter(path)
-
     def choose_card_folder(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 

@@ -398,9 +398,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.135: `photos.showing_cards` (True while Card library is shown) → LayoutsPanel.selected_group returns None, so
   its cards aren't taken as a mini album's prints (the user saw 16,332 "Waiting in Project Life").
   Read at FIRST_READ_MS, every 30 min, on show, right-click "Read the card notes again" / "Card notes folder…".
-  Layouts tab: LayoutsTab.obsidian_card ("Week N / <day> from Obsidian", ThumbStrip; double-click = Edit) filled by
-  shell `cards_changed` = `planned_for(album_of(view), first, last)` (`same_album`: [[December Daily]] matches
-  the view "December Daily 2026"). Card images aren't marked missing-data (MISSING_SKIP).
+  0.7.136 (the user's request): Layouts' "From Obsidian" card (obsidian_card, cards_changed, planned_for) removed.
+  Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes folder (Images = the untouched cards) is ever written, renamed,
   moved, recycled, tagged, nor any new file put there: `protect.py` (folders = card_library's; install() wraps
   fileops recycle/move/copy/rename/move_one, ExifTool.write, main_window's convert_file/save_crop; save_edit and
