@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QSplitter,
     QStackedWidget,
     QSystemTrayIcon,
     QToolButton,
@@ -41,7 +42,19 @@ from music_manager.ui.main_window import MainWindow as MusicWindow
 from photo_manager.ui.folders import dropped_files, wants_copy
 from photo_manager.ui.main_window import MainWindow as PhotoWindow
 
-from . import __version__, bars, cards, icons, meta_batch, photo_library, photo_views, scrub, song_notes_window, trim
+from . import (
+    __version__,
+    bars,
+    card_library,
+    cards,
+    icons,
+    meta_batch,
+    photo_library,
+    photo_views,
+    scrub,
+    song_notes_window,
+    trim,
+)
 from .books.window import BooksWindow
 from .cards import Segmented
 from .movies import watch
@@ -422,7 +435,11 @@ class MediaWindow(QMainWindow):
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         self.list.setMinimumWidth(190)
-        self.folders_dock = self._dock("Folders", "media-folders", self.list)
+        # (the Folders list, and under it the cards' Filter while a card entry is shown: card_library)
+        self.folders_split = QSplitter(Qt.Orientation.Vertical)
+        self.folders_split.setChildrenCollapsible(False)
+        self.folders_split.addWidget(self.list)
+        self.folders_dock = self._dock("Folders", "media-folders", self.folders_split)
         self.keep_width = _KeepWidth(self)
 
         from .music_details import MusicDetails, art_card
@@ -514,6 +531,12 @@ class MediaWindow(QMainWindow):
 
         self.fill_mode = FillMode(self)  # a Photo Template filled with photos (in Photos' photo area, like Edit)
         self.templates.fill_requested.connect(self.fill_mode.start)
+        # Cards from Obsidian (0.7.133): Card library + Planned cards in the Folders list, From Obsidian in Layouts
+        self.card_library = card_library.CardLibrary(self)
+        self.folders_split.addWidget(self.card_library.panel)
+        self.folders_split.setStretchFactor(0, 1)
+        self.folders_split.setStretchFactor(1, 2)
+        self.layouts_tab.obsidian_strip.opened = self._edit_card
         self._chosen_timer = QTimer(self)  # the photos selected → the Photo Templates tab (what fits)
         self._chosen_timer.setSingleShot(True)
         self._chosen_timer.setInterval(300)
@@ -578,6 +601,7 @@ class MediaWindow(QMainWindow):
         where = library or "(choose a folder: ⚙ › Library folder…)"
         photos = [(photo_library.KEY, name(photo_library.KEY, "Library"),
                    f"Every photo and video in {where} and all its folders, by year, then month")]
+        photos += self.card_library.entries() if getattr(self, "card_library", None) is not None else []
         photos += [("fav:" + f, name("fav:" + f, os.path.basename(os.path.normpath(f)) or f), f)
                    for f in self.photos.settings.favorites]
         photos += self.photo_views.entries()  # label views (Mini album…)
@@ -837,6 +861,8 @@ class MediaWindow(QMainWindow):
         self.media.last_kind, self.media.last_key = kind, key
         if kind == "photos" and key == photo_library.KEY:
             self.photo_views.show_library()
+        elif kind == "photos" and key in card_library.KEYS:
+            self.card_library.show(key)
         elif kind == "photos" and key.startswith("fav:"):
             self.photo_views.leave()  # (the same folder as a view: its own Filter, grouping and sort again)
             self.photos.open_folder(key[4:])
@@ -943,12 +969,74 @@ class MediaWindow(QMainWindow):
         taken = item.meta.date_taken if item is not None and item.meta else None
         self.templates.set_selection(paths, taken.date() if taken else None,
                                      getattr(photos.settings, "week_start", "sunday"))
+        self.cards_changed()
 
     def _day_changed(self) -> None:
         strip = self.photo_views.strip
         day = strip.current_day() if strip.wanted() else None
         self.templates.set_day(day, strip.fill_of(day) if day else None)
         self._layouts_timer.start()
+        self.cards_changed()
+
+    # ------------------------------------------------------------ cards from Obsidian (card_library)
+    def cards_changed(self) -> None:
+        """The Layouts tab's From Obsidian: the cards planned (Project + Date in their notes) for the shown
+        December Daily day, else the selected photo's week, in the shown album (a label view's, else Project Life)."""
+        from photo_manager.ui.grid import album_week
+
+        from .day_plan import short_date
+        from .layouts_panel import small_pictures
+
+        if getattr(self, "card_library", None) is None:
+            return
+        tab = self.layouts_tab
+        strip = self.photo_views.strip
+        day = strip.current_day() if strip.wanted() else None
+        if day is not None:
+            first = last = day
+            when = short_date(day)
+        else:
+            photos = self.photos
+            paths = photos.grid.selected_paths()
+            item = photos.model.item(paths[0]) if paths else None
+            taken = item.meta.date_taken if item is not None and item.meta else None
+            if taken is None:
+                tab.obsidian_card.setVisible(False)
+                return
+            _y, number, first, last = album_week(taken.date(), getattr(photos.settings, "week_start", "sunday"))
+            when = f"Week {number}"
+        view = self.photo_views.active
+        album = card_library.album_of(None if card_library.is_card_view(view) else view)
+        found = self.card_library.planned_for(album, first, last)
+        tab.obsidian_card.setVisible(bool(found))
+        tab.obsidian_card.header.setText(f"{when} from Obsidian")
+        tab.obsidian_count.setText(f"{len(found)} · {album}")
+        paths = [c.path for c in found]
+        tab.obsidian_strip.setToolTip("Planned in Obsidian (Project and Date). Double-click one to edit it.")
+        key = tuple(paths)
+        self._planned_key = key
+        if not paths:
+            tab.obsidian_strip.set_pictures([])
+            return
+        self.templates.bg.run(lambda: small_pictures(paths),
+                              lambda pics, _e: tab.obsidian_strip.set_pictures(pics) if pics is not None
+                              and self._planned_key == key else None)
+
+    def _edit_card(self, path: str) -> None:
+        if os.path.isfile(path):
+            self.edit.enter(path)
+
+    def choose_card_folder(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        start = str(self.card_library.folder() or "")
+        folder = QFileDialog.getExistingDirectory(self, "The folder with your card notes", start)
+        if not folder:
+            return
+        self.media.card_notes_folder = os.path.normpath(folder)
+        self.media.save()
+        self.fill()
+        self.card_library.read()
 
     def _refresh_layouts(self) -> None:
         if self.layouts_shown():
@@ -1102,6 +1190,10 @@ class MediaWindow(QMainWindow):
             if key == photo_library.KEY:
                 menu.addAction("Library folder…", self.choose_library_folder)
                 menu.addSeparator()
+            if key in card_library.KEYS:
+                menu.addAction("Read the card notes again", self.card_library.read)
+                menu.addAction("Card notes folder…", self.choose_card_folder)
+                menu.addSeparator()
             if key.startswith("fav:"):
                 menu.addAction("Remove from Favorites", lambda: self.photos.toggle_favorite(key[4:]))
                 menu.addSeparator()
@@ -1166,7 +1258,7 @@ class MediaWindow(QMainWindow):
         # No "missing data" marks in the print folder (Print size copies, not the real photos)
         from photo_manager.ui import grid as photo_grid
 
-        photo_grid.MISSING_SKIP = lambda: [self.media.print_folder]
+        photo_grid.MISSING_SKIP = lambda: [self.media.print_folder, self.card_library.images_folder()]
         from .qr_window import make_qr
 
         self.photos.make_qr = lambda path: make_qr(self, path)  # Photos › right-click a video › QR code for print…

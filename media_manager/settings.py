@@ -57,6 +57,8 @@ class MediaSettings:
                                                         "leikkona", "pharos", "kirothia", "brooklyn", "rowan"])
     face_removed: list = field(default_factory=list)  # taken off People by the user: not added back from Obsidian
     obsidian_vault: str = ""  # the Obsidian vault (obsidian.py; "" = Documents\Dashboard)
+    card_notes_folder: str = ""  # the cards' notes (card_notes; "" = <vault>\Hobbies\Digital Craft Supplies)
+    card_views: dict = field(default_factory=dict)  # Card library / Planned cards: group, sort, reverse, filters
     song_notes_on: bool = False  # Keep → a note for the song in the vault (song_notes.py)
     song_notes_folder: str = ""  # where in the vault ("" = its top folder)
     song_notes_template: str = ""  # the template note, in the vault ("" = song_notes.DEFAULT_TEMPLATE)

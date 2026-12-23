@@ -545,6 +545,9 @@ def _add_photo_search(photos, search: QLineEdit) -> None:  # type: ignore[no-unt
 
     def passes_with_search(item) -> bool:  # type: ignore[no-untyped-def]
         name = item.name.casefold()
+        more = getattr(photos, "search_text", None)  # (cards: their notes' values too, card_library)
+        if more is not None:
+            name += " " + more(item)
         keywords = [k.casefold() for k in (item.meta.keywords if item.meta else [])]
         view = getattr(photos, "view_passes", None)  # a label view (photo_views): only its label's photos
         plain = getattr(photos, "hide_labelled", None)  # the Project Life folder: no labelled photos (photo_views)

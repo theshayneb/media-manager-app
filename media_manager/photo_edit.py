@@ -380,10 +380,17 @@ def apply(image: Image.Image, a: Adjustments, cache: dict | None = None) -> Imag
 
 
 def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Turn = Turn(),
-              steps: list | None = None, dpi: float = 300, blur=None) -> str:  # type: ignore[no-untyped-def]
+              steps: list | None = None, dpi: float = 300, blur=None,
+              copy_to: str = "") -> str:  # type: ignore[no-untyped-def]
     """Apply a (and the rotate/flip) to the photo; returns where it is now (a HEIC comes back as .jpg).
     With steps (Edit's Text and Fill, card_edit): they're done last, at full size, and the result is saved as a copy
-    ("<name> - journaled.jpg"): the blank card stays (the user's choice)."""
+    ("<name> - journaled.jpg"): the blank card stays (the user's choice).
+    copy_to (a card from the Obsidian notes, 0.7.133): never changed; the result is a copy in that folder."""
+    from . import protect
+
+    if not copy_to:
+        protect.check(path)  # (a card in the Obsidian vault is never changed: the user's rule)
+    protect.check(copy_to)
     src_path = Path(path)
     as_jpg = src_path.suffix.lower() in SAVED_AS_JPG
     with Image.open(path) as src:
@@ -409,7 +416,7 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
     if out_fmt == "JPEG":
         image = _flatten(image)
     ext = ".jpg" if as_jpg else src_path.suffix
-    tmp = src_path.with_name(f"{src_path.stem}.editing{ext}")
+    tmp = (Path(copy_to) if copy_to else src_path.parent) / f"{src_path.stem}.editing{ext}"
     try:
         image.save(tmp, out_fmt, **params)
         if et is not None:
@@ -422,6 +429,12 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
             ])
             if error and "Nothing to do" not in error:
                 raise OSError(f"Couldn't copy the photo's details (dates, keywords, labels): {error}")
+        if copy_to:  # (a card in the vault: its picture stays as it is; the copy goes to the album's folder)
+            from .card_edit import COPY_SUFFIX, _free
+
+            dest = _free(Path(copy_to) / f"{src_path.stem}{COPY_SUFFIX if steps else ' - edited'}{ext}")
+            os.replace(tmp, dest)
+            return str(dest)
         if steps:  # a copy: the original stays as it is
             from .card_edit import copy_path
 
@@ -456,11 +469,24 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
 
     et = photos.et
     photos.status.setText("Saving the edited photo…")
+    keep = getattr(photos, "copy_edits_to", None)  # (Media Manager: a card from Obsidian → card_library)
+    try:
+        copy_to = keep(path) if keep is not None else ""
+    except OSError as exc:
+        QMessageBox.information(photos, "Edit", str(exc))
+        photos.status.setText("Edit not saved.")
+        return
 
     def done(new_path, error: str | None) -> None:  # type: ignore[no-untyped-def]
         if error:
             QMessageBox.warning(photos, "Edit", f"The edit wasn't saved:\n{error}")
             photos.status.setText("Edit not saved.")
+            return
+        if copy_to:  # the card's picture is as it was; the copy is in the album's folder (not in this list)
+            photos.status.setText(f"Saved a copy in {os.path.basename(os.path.normpath(copy_to))}: "
+                                  f"{os.path.basename(new_path)}. The card in Obsidian is as it was.")
+            if then is not None:
+                then(new_path)
             return
         if steps:  # the journaled copy, beside the blank card (selected)
             photos.model.add_path(new_path)
@@ -493,4 +519,4 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
         if then is not None:
             then(new_path)
 
-    photos.bg.run(lambda: save_edit(path, adjustments, et, turn, steps, dpi, blur), done)
+    photos.bg.run(lambda: save_edit(path, adjustments, et, turn, steps, dpi, blur, copy_to), done)

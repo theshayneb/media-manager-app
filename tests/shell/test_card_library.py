@@ -1,0 +1,208 @@
+"""Cards from Obsidian (0.7.133, the user's approved mock-up, options A and B): the cards' notes read (only their
+properties, cached), the Card library with its Filter, Planned cards, and the Layouts tab's From Obsidian."""
+
+import os
+import time
+from datetime import date
+
+from PIL import Image
+from PySide6.QtWidgets import QApplication
+
+NOTE = """---
+Image: "[[{image}]]"
+Type:
+  - journaling
+Size:
+  - 3x4
+Colors:
+  - blue
+  - white
+Themes: [winter, "weather & sky"]
+Brand: Paper Co
+Kit: Frosty
+Project: {project}
+Date: {date}
+---
+**Item:** `VIEW[{{Image}}][link]`
+"""
+
+
+def _note(folder, name, image, project="", day="", colors=None):
+    text = NOTE.format(image=image, project=f'"[[{project}]]"' if project else "", date=day)
+    if colors:
+        text = text.replace("  - blue\n  - white\n", "".join(f"  - {c}\n" for c in colors))
+    (folder / f"{name}.md").write_text(text, encoding="utf-8")
+
+
+def _vault(tmp_path):
+    folder = tmp_path / "Dashboard" / "Hobbies" / "Digital Craft Supplies"
+    images = folder / "Images"
+    images.mkdir(parents=True)
+    for n, colour in enumerate(("#7fa7d6", "#c0392b", "#3c6e4f")):
+        Image.new("RGB", (30, 40), colour).save(images / f"card{n}.png")
+    _note(folder, "Snow day journal", "card0.png", "Project Life", "2026-12-22")
+    _note(folder, "Day 20 number", "card1.png", "December Daily", "2026-12-20", colors=["red"])
+    _note(folder, "Pine filler", "card2.png", colors=["green"])
+    (folder / "Not a card.md").write_text("# just text\n", encoding="utf-8")
+    return tmp_path / "Dashboard", folder
+
+
+def test_a_note_s_properties():
+    from media_manager import card_notes
+
+    card = card_notes.card_from("x/Snow.md", NOTE.format(image="Images/card0.png|Snow", project='"[[Project Life]]"',
+                                                         date="2026-12-22"))
+    assert card is not None and card.image == "card0.png" and card.title == "Snow"
+    assert card.type == ["journaling"] and card.size == ["3x4"] and card.colors == ["blue", "white"]
+    assert card.themes == ["winter", "weather & sky"] and card.brand == "Paper Co" and card.kit == "Frosty"
+    assert card.project == ["Project Life"] and card.day == date(2026, 12, 22)
+    assert card_notes.card_from("y.md", "---\nType: sticker\n---\n") is None  # no Image: not a card note
+    assert card_notes.properties("no front matter") == {}
+
+
+def test_the_folder_is_read_once_then_only_changes(tmp_path, monkeypatch):
+    from media_manager import card_notes
+
+    _v, folder = _vault(tmp_path)
+    cache = tmp_path / "cache" / "card-notes.json"
+    cards = card_notes.Cards(cache).read(folder)
+    assert sorted(c.title for c in cards) == ["Day 20 number", "Pine filler", "Snow day journal"]
+    assert all(c.path and os.path.isfile(c.path) for c in cards)
+    opened = []
+    real_open = open
+
+    def counting(path, *a, **k):  # type: ignore[no-untyped-def]
+        if str(path).endswith(".md"):
+            opened.append(path)
+        return real_open(path, *a, **k)
+
+    monkeypatch.setattr("builtins.open", counting)
+    again = card_notes.Cards(cache)  # (a new start: from the cache)
+    assert len(again.read(folder)) == 3 and opened == []
+    time.sleep(0.01)
+    _note(folder, "Pine filler", "card2.png", "Project Life", "2026-12-24", colors=["green"])
+    found = {c.title: c for c in again.read(folder)}
+    assert len(opened) == 1 and found["Pine filler"].day == date(2026, 12, 24)
+    picked = {"colors": {"Blue", "green"}, "size": {"3x4"}}
+    assert sorted(c.title for c in found.values() if card_notes.passes(c, picked)) == ["Pine filler",
+                                                                                     "Snow day journal"]
+    assert [c.title for c in found.values() if card_notes.passes(c, {}, "day number")] == ["Day 20 number"]
+    assert dict(card_notes.facets(list(found.values()), "project")) == {"Project Life": 2, "December Daily": 1}
+
+
+def _wait(cond, seconds=10.0):
+    end = time.time() + seconds
+    while time.time() < end:
+        QApplication.processEvents()
+        if cond():
+            return True
+        time.sleep(0.02)
+    return cond()
+
+
+def test_card_library_planned_cards_and_layouts(tmp_path):
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager import card_library
+    from media_manager.app import build_window
+
+    vault, folder = _vault(tmp_path)
+    win = build_window()
+    win.media.obsidian_vault = str(vault)
+    lib = win.card_library
+    lib.read()
+    assert _wait(lambda: lib.read_once and not lib.reading)
+    win.fill()
+    item = win._item("photos", card_library.LIBRARY)
+    assert item is not None and win._item("photos", card_library.PLANNED) is not None
+    photos = win.photos
+    win._clicked(item)
+    assert _wait(lambda: len(photos.model.items) == 3)
+    assert lib.panel.isVisible() or lib.panel.isVisibleTo(win.folders_split)
+    colours = {b.property("value"): b for b in lib.panel.chips["colors"]}
+    colours["red"].setChecked(True)
+    assert [i.name for i in photos.model.items] == ["card1.png"]
+    assert lib.panel.count.text() == "1 of 3"
+    lib.panel._clear()
+    assert len(photos.model.items) == 3
+    photos.search_box.setText("frosty pine")  # the top bar's search looks in the notes
+    assert [i.name for i in photos.model.items] == ["card2.png"]
+    photos.search_box.setText("")
+    meta = photos._read_meta([str(folder / "Images" / "card0.png")])
+    assert meta[str(folder / "Images" / "card0.png")].date_taken.date() == date(2026, 12, 22)  # the note's Date
+    win._clicked(win._item("photos", card_library.PLANNED))
+    assert _wait(lambda: sorted(i.name for i in photos.model.items) == ["card0.png", "card1.png"])
+    assert photos.model.group_by == "week"
+    planned = lib.planned_for("Project Life", date(2026, 12, 20), date(2026, 12, 26))
+    assert [c.title for c in planned] == ["Snow day journal"]
+    assert [c.title for c in lib.planned_for("December Daily 2026", date(2026, 12, 20), date(2026, 12, 20))] == [
+        "Day 20 number"]
+    photos.grid.select_paths([str(folder / "Images" / "card0.png")])
+    win.cards_changed()
+    tab = win.layouts_tab
+    from photo_manager.ui.grid import album_week
+
+    week = album_week(date(2026, 12, 22), photos.settings.week_start)[1]
+    assert not tab.obsidian_card.isHidden() and tab.obsidian_card.header.text() == f"Week {week} from Obsidian"
+    assert tab.obsidian_count.text() == "1 · Project Life"
+    pics = tmp_path / "Pics"
+    pics.mkdir()
+    win.media.photo_library_folder = str(pics)
+    win._clicked(win._item("photos", "photo-library"))  # straight to the Library: not cards any more
+    assert lib.active == "" and lib.panel.isHidden() and photos.search_text is None
+    win._clicked(win._item("photos", card_library.LIBRARY))
+    assert lib.active == card_library.LIBRARY and not lib.panel.isHidden()
+    other = tmp_path / "Other"
+    other.mkdir()
+    photos.open_folder(str(other))  # somewhere else: the same
+    assert lib.active == "" and lib.panel.isHidden() and photos.model.listing is None
+    win.close()
+
+
+def test_nothing_in_the_vault_is_ever_changed(tmp_path):
+    """The user's rule: the notes folder (and its Images) holds the untouched cards. No write, rename, move,
+    delete, tag or new file there; Edit's Save makes a copy in the Project Life (print) folder."""
+    import pytest
+
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager import photo_edit, protect
+    from media_manager.app import build_window
+    from photo_manager.core import fileops
+    from photo_manager.core.exiftool import ExifTool
+
+    vault, folder = _vault(tmp_path)
+    prints = tmp_path / "Project Life"
+    prints.mkdir()
+    win = build_window()
+    win.media.obsidian_vault = str(vault)
+    win.media.print_folder = str(prints)
+    card = folder / "Images" / "card0.png"
+    before = card.read_bytes()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    assert protect.protected(str(card)) and not protect.protected(str(prints / "x.jpg"))
+    assert fileops.recycle([str(card)])[0][1] == protect.MESSAGE
+    moved, failed = fileops.move([str(card)], str(elsewhere))
+    assert moved == {} and failed
+    assert fileops.rename({str(card): str(card.with_name("renamed.png"))})[0] == {}
+    copied, failed = fileops.copy([str(prints)], str(folder / "Images"))  # nothing new put in there either
+    assert copied == {} and failed
+    assert ExifTool.write(None, str(card), ["-XMP:Label=Red"]) == protect.MESSAGE
+    with pytest.raises(PermissionError):
+        photo_edit.save_edit(str(card), photo_edit.Adjustments())
+    with pytest.raises(PermissionError):
+        from photo_manager.ui import main_window  # (Crop and Convert go through the same checks)
+        main_window.save_crop(str(card), (0, 0, 10, 10))
+    adj = photo_edit.Adjustments()
+    adj.brightness = 30
+    out = photo_edit.save_edit(str(card), adj, copy_to=win.card_library.copy_edits_to(str(card)))
+    assert os.path.dirname(out) == str(prints) and os.path.basename(out) == "card0 - edited.png"
+    assert card.read_bytes() == before and sorted(p.name for p in (folder / "Images").iterdir()) == [
+        "card0.png", "card1.png", "card2.png"]
+    assert win.card_library.copy_edits_to(str(prints / "other.jpg")) == ""  # (any other photo: as before)
+    win.close()

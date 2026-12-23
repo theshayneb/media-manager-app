@@ -376,6 +376,28 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   obsidian.people skips online-only notes, notes > BIGGEST, stops after MOST_NOTES, skips node_modules. Only the vault's
   Reference/People folder is read when it's there (`people_folder`, PEOPLE_FOLDER; the user's).
   0.7.132 (the user's request): PeopleWindow._update lists face_people A to Z (casefold); the setting keeps its order.
+- Cards from Obsidian (0.7.133, the user's approved mock-up, A + B): `card_notes.py` (no Qt: the vault's
+  Hobbies/Digital Craft Supplies notes (~17,000; media.card_notes_folder else `folder_of`), only front matter
+  (`properties`, HEAD bytes): Image = wikilink to a picture found by name anywhere under the folder (Images),
+  Type/Size/Colors/Themes/Project lists, Brand, Kit, Project = [[album]], Date = the day (a week: any day in it);
+  `Cards.read` = os.scandir (stats free on Windows, kept in .stats for the grid's listing: no stat on the window's
+  thread), cache_dir()/card-notes.json by size+mtime, online-only notes skipped; `passes` (OR within a property,
+  AND across; words in title + values), `facets`). `card_library.py`: CardLibrary = Folders entries LIBRARY
+  "Card library" / PLANNED "Planned cards" (Project + Date, group week) shown through PhotoViews like the Library
+  (views `_start`/`leave` wrapped; view dicts media.card_views with "cards"/"library", their filters); grid
+  listing from the cards, skip_reading = online-only pictures; `photos._read_meta` wrapped: a card's Meta = the
+  note's Date only (pictures never read by ExifTool; that Meta lands in Photos' meta cache); view_passes +
+  `photos.search_text` (hook added in bars' search) = the notes' values. FilterPanel (Card "Filter": chips CHIPS,
+  drop-downs DROPS, Clear) under the Folders list in shell.folders_split, shown only while a card entry is.
+  Read at FIRST_READ_MS, every 30 min, on show, right-click "Read the card notes again" / "Card notes folder…".
+  Layouts tab: LayoutsTab.obsidian_card ("Week N / <day> from Obsidian", ThumbStrip; double-click = Edit) filled by
+  shell `cards_changed` = `planned_for(album_of(view), first, last)` (`same_album`: [[December Daily]] matches
+  the view "December Daily 2026"). Card images aren't marked missing-data (MISSING_SKIP).
+  The user's rule (NEVER break it): nothing in the notes folder (Images = the untouched cards) is ever written, renamed,
+  moved, recycled, tagged, nor any new file put there: `protect.py` (folders = card_library's; install() wraps
+  fileops recycle/move/copy/rename/move_one, ExifTool.write, main_window's convert_file/save_crop; save_edit and
+  save_print check). Edit's Save on a card = `photos.copy_edits_to` (card_library) → a copy in the print folder
+  ("<name> - edited"/" - journaled"; no print folder: not saved), photo_edit.save_edit(copy_to=).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

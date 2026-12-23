@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.133
+
+- Cards from Obsidian: two new entries under Photos in the Folders list.
+  - **Card library**: every card that has a note in your vault's Hobbies › Digital Craft Supplies, shown from its
+    Image property. A Filter card under the Folders list has chips made from your notes' own values (Type, Size,
+    Colors, Project, Themes) and Brand/Kit drop-downs; the top bar's search looks in the notes too.
+  - **Planned cards**: the cards whose note has a Project and a Date, grouped by week.
+  - The Layouts tab shows "Week N from Obsidian" (December Daily: the day) for the shown album; double-click one
+    to edit it.
+  - Edit, Fill, the Print basket and Details work on cards like on any photo. Only the notes' properties are read,
+    in the background, and kept so later starts read only changed notes. Notes only in OneDrive are skipped.
+  - Nothing in your card notes folder (and its Images) is ever changed: no saving over, renaming, moving, deleting,
+    tagging or new files there. Edit's Save on a card makes a copy in your Project Life (print) folder; Print size
+    works as before.
+
 ## 0.7.132
 
 - People: the list of names is sorted A to Z (ignoring capitals).

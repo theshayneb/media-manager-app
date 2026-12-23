@@ -148,8 +148,10 @@ def save_print(path: str, a: "Adjustments", turn: "Turn", box: tuple, size: Prin
                blur=None) -> str:  # type: ignore[no-untyped-def]
     """Write the print copy into folder; returns its path. box: on the photo as shown (edited and turned),
     in its full-size pixels. taken: its date taken (the scrapbook week it's for). blur: Edit's Blur background."""
+    from . import protect
     from .photo_edit import apply
 
+    protect.check(folder)  # (never into the Obsidian vault)
     with Image.open(path) as src:
         src.seek(0)
         upright = ImageOps.exif_transpose(src)

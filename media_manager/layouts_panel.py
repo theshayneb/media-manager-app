@@ -1445,6 +1445,14 @@ class LayoutsTab(QWidget):
         self.cards_lines.setWordWrap(True)
         self.cards_card.add(self.cards_lines)
         box.addWidget(self.cards_card)
+        # From Obsidian (0.7.133, the user's approved mock-up A): the cards whose note plans them for this week
+        # (December Daily: day) and album; the shell fills it (card_library). Double-click = Edit.
+        self.obsidian_count = QLabel("")
+        self.obsidian_card = Card("From Obsidian", self.obsidian_count)
+        self.obsidian_strip = ThumbStrip(lambda _path: None)
+        self.obsidian_card.add(self.obsidian_strip)
+        self.obsidian_card.setVisible(False)
+        box.addWidget(self.obsidian_card)
         chosen = QFrame()
         chosen.setObjectName("chosen")
         chosen.setStyleSheet("QFrame#chosen { background: rgba(74, 158, 152, 40); border: 1px solid #4a9e98;"
