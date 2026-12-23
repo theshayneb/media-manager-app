@@ -395,6 +395,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   any option); a chip finds every card with ANY of its `pieces` (split at "/" and "&", "n/a" whole; `chip_pieces` ∩
   `card_pieces`, SPLIT keys; Project/Brand/Kit whole: the user's rule); 0 = disabled; notes tagged
   #archive (obsidian.tagged) left out (Card.archived; cache VERSION 2).
+  0.7.135: `photos.showing_cards` (True while Card library is shown) → LayoutsPanel.selected_group returns None, so
+  its cards aren't taken as a mini album's prints (the user saw 16,332 "Waiting in Project Life").
   Read at FIRST_READ_MS, every 30 min, on show, right-click "Read the card notes again" / "Card notes folder…".
   Layouts tab: LayoutsTab.obsidian_card ("Week N / <day> from Obsidian", ThumbStrip; double-click = Edit) filled by
   shell `cards_changed` = `planned_for(album_of(view), first, last)` (`same_album`: [[December Daily]] matches

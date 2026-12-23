@@ -673,6 +673,8 @@ class LayoutsPanel(QWidget):
         folder when it isn't grouped). Elsewhere None (the week's print copies count instead)."""
         model = self.photos.model
         folder = getattr(model, "folder", "")
+        if getattr(self.photos, "showing_cards", False):  # (Card library: blank cards, not prints; 0.7.135)
+            return None
         view = getattr(self.photos, "view_passes", None) is not None  # a label view: its own photos (a mini album)
         if not view and not layouts.is_inside(folder, self.media.print_folder):
             return None

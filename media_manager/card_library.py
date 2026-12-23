@@ -84,6 +84,7 @@ class CardLibrary:
         QTimer.singleShot(FIRST_READ_MS, self.read)
         self.panel = FilterPanel(self)
         self.photos.search_text = None  # bars' search: more text to look in for an item
+        self.photos.showing_cards = False  # (Layouts: the grid's cards aren't Project Life's prints)
         self.photos.copy_edits_to = self.copy_edits_to  # (Edit's Save: a card's picture is never changed)
         from . import protect
 
@@ -112,6 +113,7 @@ class CardLibrary:
         def leaving() -> None:
             self.active = ""
             self.photos.search_text = None
+            self.photos.showing_cards = False
             self.shell.cards_side(False)
             leave()
 
@@ -122,6 +124,7 @@ class CardLibrary:
             if not is_card_view(view) and self.active:
                 self.active = ""
                 self.photos.search_text = None
+                self.photos.showing_cards = False
                 self.shell.cards_side(False)
             start(view)
 
@@ -247,6 +250,7 @@ class CardLibrary:
         photos.model.skip_reading = lambda path: os.path.normcase(path) in online  # (no thumbnail: not downloaded)
         photos.view_passes = self.passes
         photos.search_text = self.search_text
+        photos.showing_cards = True
         views.where = str(folder)
         self.panel.refill()
         self.shell.cards_side(True)

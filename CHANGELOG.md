@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.135
+
+- The Layouts tab no longer counts Card library's cards as Project Life prints (it showed thousands "Waiting").
+
 ## 0.7.134
 
 - Card library: the Filter is in the right-hand panel, in the Layouts tab's place (Details | Filter) while Card library

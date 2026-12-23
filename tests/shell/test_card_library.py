@@ -133,6 +133,7 @@ def test_card_library_filter_and_layouts(tmp_path):
     win._clicked(item)
     assert _wait(lambda: len(photos.model.items) == 3)  # (the #archive one isn't there)
     assert win.side.currentWidget() is lib.panel and win.side_switch.buttons[1].text() == "Filter"
+    assert win.layouts.selected_group() is None  # (cards aren't Project Life's prints: none "waiting")
     notes = card_library.card_notes
     themes = dict(notes.facets(lib.cards, "themes"))
     assert list(themes) == notes.OPTIONS["themes"]  # (the user's list, whole: "insects / garden" is under insects)
