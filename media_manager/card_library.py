@@ -1,11 +1,12 @@
 """Photos' cards from Obsidian (0.7.133, the user's request and approved mock-up, options A and B).
 
-Two Folders-list entries under Photos, shown in Photos' own grid like the Library (photo_views), so Edit (recolour,
-type on it), Fill, the Print basket and Details work on a card as on any photo:
-- "Card library" (B): every card that has a note (card_notes), with a Filter card under the Folders list made of the
-  notes' own values (Type, Size, Colors, Themes, Project, Brand, Kit). The top bar's search looks in the notes too.
-- "Planned cards" (A): the cards whose note has a Project and a Date (the user fills them in in Obsidian), by week.
-  The Layouts tab shows the ones planned for the shown week (December Daily: day) and album: "From Obsidian".
+"Card library" in the Folders list under Photos, shown in Photos' own grid like the Library (photo_views), so Edit
+(recolour, type on it), Fill, the Print basket and Details work on a card as on any photo: every card that has a note
+(card_notes; not #archive), and a Filter in the right-hand panel in the Layouts tab's place (Details | Filter; 0.7.134,
+the user's request) with chips of the pieces of the notes' values ("Vacation / exploration" = Vacation, Exploration),
+Brand and Kit drop-downs. The top bar's search looks in the notes too. (0.7.133's Planned cards entry is gone: the
+finished cards are in the Project Life folder's weeks and days, the user's way.) The Layouts tab shows the cards a
+note plans (Project + Date) for the shown week (December Daily: day) and album: "From Obsidian".
 The cards' details come from their notes, not from the pictures (17,000 pictures aren't read): their date taken in
 the grid is the note's Date. The notes are read in the background (at start, every 30 minutes, when shown)."""
 from __future__ import annotations
@@ -28,9 +29,8 @@ from PySide6.QtWidgets import (
 from . import card_notes, obsidian, photo_library
 
 LIBRARY = "card-library"
-PLANNED = "card-planned"
-KEYS = (LIBRARY, PLANNED)
-NAMES = {LIBRARY: "Card library", PLANNED: "Planned cards"}
+KEYS = (LIBRARY,)
+NAMES = {LIBRARY: "Card library"}
 CHIPS = ("type", "size", "colors", "project", "themes")  # chips; Brand and Kit are drop-downs (too many values)
 DROPS = ("brand", "kit")
 READ_AGAIN_MS = 30 * 60_000
@@ -73,7 +73,7 @@ class CardLibrary:
         self.read_once = False
         self.reading = False
         self._again = False
-        self.active = ""  # LIBRARY / PLANNED while shown
+        self.active = ""  # LIBRARY while shown
         self.online: set[str] = set()
         self._relay = _Relay()
         self._relay.progress.connect(self._progress)
@@ -83,7 +83,6 @@ class CardLibrary:
         self.timer.start(READ_AGAIN_MS)
         QTimer.singleShot(FIRST_READ_MS, self.read)
         self.panel = FilterPanel(self)
-        self.panel.hide()
         self.photos.search_text = None  # bars' search: more text to look in for an item
         self.photos.copy_edits_to = self.copy_edits_to  # (Edit's Save: a card's picture is never changed)
         from . import protect
@@ -113,7 +112,7 @@ class CardLibrary:
         def leaving() -> None:
             self.active = ""
             self.photos.search_text = None
-            self.panel.hide()
+            self.shell.cards_side(False)
             leave()
 
         self.views.leave = leaving
@@ -123,7 +122,7 @@ class CardLibrary:
             if not is_card_view(view) and self.active:
                 self.active = ""
                 self.photos.search_text = None
-                self.panel.hide()
+                self.shell.cards_side(False)
             start(view)
 
         self.views._start = starting
@@ -137,9 +136,7 @@ class CardLibrary:
         if folder is None:
             return []
         name = self.shell.display_name
-        return [(LIBRARY, name(LIBRARY, NAMES[LIBRARY]), f"Every card with a note in {folder}"),
-                (PLANNED, name(PLANNED, NAMES[PLANNED]),
-                 "The cards whose note has a Project and a Date (filled in in Obsidian), by week")]
+        return [(LIBRARY, name(LIBRARY, NAMES[LIBRARY]), f"Every card with a note in {folder}")]
 
     # ---------------------------------------------------------------- reading the notes (in the background)
     def read(self) -> None:
@@ -191,10 +188,9 @@ class CardLibrary:
         if not isinstance(kept, dict):
             kept = {}
             self.media.card_views[key] = kept
-        planned = key == PLANNED
-        kept.setdefault("group", "week" if planned else "none")
-        kept.setdefault("sort", "date" if planned else "name")
-        kept.setdefault("reverse", planned)
+        kept.setdefault("group", "none")
+        kept.setdefault("sort", "name")
+        kept.setdefault("reverse", False)
         kept.setdefault("filters", {})
         kept.update(id=key, cards=True, library=True, name=NAMES[key])
         return kept
@@ -214,9 +210,6 @@ class CardLibrary:
         self.panel.show_counts()
 
     def shown_cards(self) -> list[card_notes.Card]:
-        """The cards of the entry shown (Planned: those with a Project and a Date)."""
-        if self.active == PLANNED:
-            return [c for c in self.cards if c.project and c.day is not None]
         return self.cards
 
     def show(self, key: str) -> None:
@@ -256,7 +249,7 @@ class CardLibrary:
         photos.search_text = self.search_text
         views.where = str(folder)
         self.panel.refill()
-        self.panel.show()
+        self.shell.cards_side(True)
         if not self.read_once:
             photos.status.setText("Reading card notes…")
         self.read()
@@ -275,8 +268,6 @@ class CardLibrary:
     def passes(self, item) -> bool:  # type: ignore[no-untyped-def]
         card = self.by_path.get(os.path.normcase(item.path))
         if card is None:
-            return False
-        if self.active == PLANNED and not (card.project and card.day):
             return False
         return card_notes.passes(card, self.chosen())
 
@@ -392,6 +383,7 @@ class FilterPanel(QWidget):
                 b = QPushButton(f"{value}  {n}".replace("&", "&&"))  # (& alone would underline the next letter)
                 b.setCheckable(True)
                 b.setChecked(value.casefold() in picked)
+                b.setEnabled(bool(n) or b.isChecked())  # (none with it: nothing to show)
                 b.setStyleSheet(CHIP_STYLE)
                 b.setProperty("value", value)
                 b.setCursor(Qt.CursorShape.PointingHandCursor)

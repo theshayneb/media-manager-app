@@ -382,13 +382,19 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   Type/Size/Colors/Themes/Project lists, Brand, Kit, Project = [[album]], Date = the day (a week: any day in it);
   `Cards.read` = os.scandir (stats free on Windows, kept in .stats for the grid's listing: no stat on the window's
   thread), cache_dir()/card-notes.json by size+mtime, online-only notes skipped; `passes` (OR within a property,
-  AND across; words in title + values), `facets`). `card_library.py`: CardLibrary = Folders entries LIBRARY
-  "Card library" / PLANNED "Planned cards" (Project + Date, group week) shown through PhotoViews like the Library
+  AND across; words in title + values), `facets`). `card_library.py`: CardLibrary = Folders entry LIBRARY
+  "Card library" shown through PhotoViews like the Library
   (views `_start`/`leave` wrapped; view dicts media.card_views with "cards"/"library", their filters); grid
   listing from the cards, skip_reading = online-only pictures; `photos._read_meta` wrapped: a card's Meta = the
   note's Date only (pictures never read by ExifTool; that Meta lands in Photos' meta cache); view_passes +
   `photos.search_text` (hook added in bars' search) = the notes' values. FilterPanel (Card "Filter": chips CHIPS,
-  drop-downs DROPS, Clear) under the Folders list in shell.folders_split, shown only while a card entry is.
+  drop-downs DROPS, Clear) = shell.side's page 2: while Card library is shown the switch reads Details | Filter
+  (shell `cards_side`, `_cards_side`, show_side(1) → the panel; media.details_page untouched).
+  0.7.134 (the user's requests): no PLANNED entry (finished cards live in Project Life's weeks/days); chips =
+  card_notes.OPTIONS (the user's Meta Bind lists), one per option, whole, in order (+ values sharing no piece with
+  any option); a chip finds every card with ANY of its `pieces` (split at "/" and "&", "n/a" whole; `chip_pieces` ∩
+  `card_pieces`, SPLIT keys; Project/Brand/Kit whole: the user's rule); 0 = disabled; notes tagged
+  #archive (obsidian.tagged) left out (Card.archived; cache VERSION 2).
   Read at FIRST_READ_MS, every 30 min, on show, right-click "Read the card notes again" / "Card notes folder…".
   Layouts tab: LayoutsTab.obsidian_card ("Week N / <day> from Obsidian", ThumbStrip; double-click = Edit) filled by
   shell `cards_changed` = `planned_for(album_of(view), first, last)` (`same_album`: [[December Daily]] matches

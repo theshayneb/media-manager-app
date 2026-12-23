@@ -42,7 +42,18 @@ def _vault(tmp_path):
         Image.new("RGB", (30, 40), colour).save(images / f"card{n}.png")
     _note(folder, "Snow day journal", "card0.png", "Project Life", "2026-12-22")
     _note(folder, "Day 20 number", "card1.png", "December Daily", "2026-12-20", colors=["red"])
+    day = folder / "Day 20 number.md"
+    day.write_text(day.read_text(encoding="utf-8").replace('"weather & sky"]', '"weather & sky", "insects / garden"]'),
+                   encoding="utf-8")
     _note(folder, "Pine filler", "card2.png", colors=["green"])
+    text = (folder / "Pine filler.md").read_text(encoding="utf-8")
+    (folder / "Pine filler.md").write_text(text.replace('"weather & sky"]', '"weather & sky", "vacation & relaxation",'
+                                                        ' "exploration"]'), encoding="utf-8")
+    Image.new("RGB", (30, 40)).save(images / "old.png")
+    _note(folder, "Old card", "old.png", colors=["blue"])
+    old = folder / "Old card.md"
+    old.write_text(old.read_text(encoding="utf-8").replace("Kit: Frosty", "Kit: Frosty\ntags:\n  - archive"),
+                   encoding="utf-8")  # #archive: never shown
     (folder / "Not a card.md").write_text("# just text\n", encoding="utf-8")
     return tmp_path / "Dashboard", folder
 
@@ -100,7 +111,7 @@ def _wait(cond, seconds=10.0):
     return cond()
 
 
-def test_card_library_planned_cards_and_layouts(tmp_path):
+def test_card_library_filter_and_layouts(tmp_path):
     QApplication.instance() or QApplication([])
     from tests.shell.test_window import _music_folders
 
@@ -116,11 +127,26 @@ def test_card_library_planned_cards_and_layouts(tmp_path):
     assert _wait(lambda: lib.read_once and not lib.reading)
     win.fill()
     item = win._item("photos", card_library.LIBRARY)
-    assert item is not None and win._item("photos", card_library.PLANNED) is not None
+    assert item is not None and [k for k, _l, _t in win.entries()["photos"] if k.startswith("card-")] == [
+        card_library.LIBRARY]  # (no Planned cards since 0.7.134: they're in Project Life's weeks)
     photos = win.photos
     win._clicked(item)
-    assert _wait(lambda: len(photos.model.items) == 3)
-    assert lib.panel.isVisible() or lib.panel.isVisibleTo(win.folders_split)
+    assert _wait(lambda: len(photos.model.items) == 3)  # (the #archive one isn't there)
+    assert win.side.currentWidget() is lib.panel and win.side_switch.buttons[1].text() == "Filter"
+    notes = card_library.card_notes
+    themes = dict(notes.facets(lib.cards, "themes"))
+    assert list(themes) == notes.OPTIONS["themes"]  # (the user's list, whole: "insects / garden" is under insects)
+    assert themes["weather & sky"] == 3 and themes["vacation & relaxation"] == 1 and themes["winter"] == 3
+    assert themes["animals & insects"] == 1  # "insects / garden" holds insects
+    chips = {b.property("value"): b for b in lib.panel.chips["themes"]}
+    assert not chips["halloween"].isEnabled()  # (no card has it)
+    chips["animals & insects"].setChecked(True)  # any card with animals OR insects in a Theme
+    assert [i.name for i in photos.model.items] == ["card1.png"]
+    lib.panel._clear()
+    chips = {b.property("value"): b for b in lib.panel.chips["themes"]}
+    chips["travel & exploration"].setChecked(True)
+    assert [i.name for i in photos.model.items] == ["card2.png"]
+    lib.panel._clear()
     colours = {b.property("value"): b for b in lib.panel.chips["colors"]}
     colours["red"].setChecked(True)
     assert [i.name for i in photos.model.items] == ["card1.png"]
@@ -132,9 +158,6 @@ def test_card_library_planned_cards_and_layouts(tmp_path):
     photos.search_box.setText("")
     meta = photos._read_meta([str(folder / "Images" / "card0.png")])
     assert meta[str(folder / "Images" / "card0.png")].date_taken.date() == date(2026, 12, 22)  # the note's Date
-    win._clicked(win._item("photos", card_library.PLANNED))
-    assert _wait(lambda: sorted(i.name for i in photos.model.items) == ["card0.png", "card1.png"])
-    assert photos.model.group_by == "week"
     planned = lib.planned_for("Project Life", date(2026, 12, 20), date(2026, 12, 26))
     assert [c.title for c in planned] == ["Snow day journal"]
     assert [c.title for c in lib.planned_for("December Daily 2026", date(2026, 12, 20), date(2026, 12, 20))] == [
@@ -151,13 +174,18 @@ def test_card_library_planned_cards_and_layouts(tmp_path):
     pics.mkdir()
     win.media.photo_library_folder = str(pics)
     win._clicked(win._item("photos", "photo-library"))  # straight to the Library: not cards any more
-    assert lib.active == "" and lib.panel.isHidden() and photos.search_text is None
+    assert lib.active == "" and win.side.currentWidget() is not lib.panel and photos.search_text is None
+    assert win.side_switch.buttons[1].text() == "Layouts"
     win._clicked(win._item("photos", card_library.LIBRARY))
-    assert lib.active == card_library.LIBRARY and not lib.panel.isHidden()
+    assert lib.active == card_library.LIBRARY and win.side.currentWidget() is lib.panel
+    win.show_side(0)  # Details while in Card library: then Filter again
+    assert win.side.currentWidget() is win.details_scroll
+    win.show_side(1)
+    assert win.side.currentWidget() is lib.panel
     other = tmp_path / "Other"
     other.mkdir()
     photos.open_folder(str(other))  # somewhere else: the same
-    assert lib.active == "" and lib.panel.isHidden() and photos.model.listing is None
+    assert lib.active == "" and win.side.currentWidget() is not lib.panel and photos.model.listing is None
     win.close()
 
 
@@ -203,6 +231,6 @@ def test_nothing_in_the_vault_is_ever_changed(tmp_path):
     out = photo_edit.save_edit(str(card), adj, copy_to=win.card_library.copy_edits_to(str(card)))
     assert os.path.dirname(out) == str(prints) and os.path.basename(out) == "card0 - edited.png"
     assert card.read_bytes() == before and sorted(p.name for p in (folder / "Images").iterdir()) == [
-        "card0.png", "card1.png", "card2.png"]
+        "card0.png", "card1.png", "card2.png", "old.png"]
     assert win.card_library.copy_edits_to(str(prints / "other.jpg")) == ""  # (any other photo: as before)
     win.close()

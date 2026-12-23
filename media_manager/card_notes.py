@@ -16,14 +16,32 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 
-from .obsidian import _online_only
+from .obsidian import _online_only, tagged
 
 FOLDER = "Hobbies/Digital Craft Supplies"  # inside the vault (the user's)
 IMAGES = "Images"
-VERSION = 1
+VERSION = 2  # (2: #archive notes marked)
 HEAD = 16 * 1024  # the properties are at the top: no more of a note is read
 LISTS = ("type", "size", "colors", "themes", "project")  # (properties that can hold more than one value)
 FIELDS = ("type", "size", "colors", "themes", "brand", "kit", "project")
+# The user's Meta Bind options (in their order): the chips are their pieces, split at "/" and "&" (0.7.134, the
+# user's request: "Vacation / exploration" = Vacation and Exploration, like a Base's "contains"); a value not in the
+# list still gets its pieces' chips, after these.
+OPTIONS = {
+    "type": ["filler", "journaling", "sticker", "stamp", "paper"],
+    "size": ["3x4", "6x4", "3x8", "6x8", "12x12", "square", "circle", "label", "tag", "tab / flag", "n/a"],
+    "colors": ["white", "pink", "red", "brown", "orange", "yellow", "green", "teal", "blue", "purple", "grey",
+               "black", "multi", "n/a"],
+    "themes": ["4th of july", "alphas & numbers", "animals & insects", "arrows & stars", "birthday & celebrations",
+               "books & comics", "christmas", "culture & hobbies", "disney", "easter", "fall", "fill-in / frame",
+               "floral & botanical", "food & drink", "friends & family", "games & fun", "halloween", "harry potter",
+               "home & local", "movies / tv / theatre", "music", "negative", "nyc", "new year", "politics & news",
+               "positive / happy", "quotes / inspiration", "spring", "st. patrick", "summer", "thanksgiving",
+               "timelines", "travel & exploration", "vacation & relaxation", "valentine / hearts & love",
+               "weather & sky", "winter"],
+}
+SPLIT = tuple(OPTIONS)  # (Project, Brand and Kit are whole names)
+ARCHIVE = "archive"  # notes tagged #archive aren't shown (the user's rule)
 TITLES = {"type": "Type", "size": "Size", "colors": "Colors", "themes": "Themes", "brand": "Brand", "kit": "Kit",
           "project": "Project"}
 _LINK = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
@@ -43,6 +61,7 @@ class Card:
     project: list[str] = field(default_factory=list)  # album names, without [[ ]]
     date: str = ""                  # ISO date ("" = none)
     path: str = ""                  # the picture on this PC ("" = not found); filled by Cards.read
+    archived: bool = False          # tagged #archive: not shown
 
     @property
     def title(self) -> str:
@@ -153,6 +172,7 @@ def card_from(note: str, text: str) -> Card | None:
     card.kit = next((_unlink(v) for v in props.get("kit", []) if v), "")
     m = next((_DATE.search(v) for v in props.get("date", []) if _DATE.search(v)), None)
     card.date = f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
+    card.archived = tagged(text, ARCHIVE)
     return card
 
 
@@ -245,7 +265,8 @@ class Cards:
                 if found is not None:
                     card.path = found[0]
                     stats[os.path.normcase(found[0])] = found[1]
-                cards.append(card)
+                if not card.archived:
+                    cards.append(card)
         if changed or len(kept) != len(self._kept):
             self._kept = kept
             self._save()
@@ -256,11 +277,31 @@ class Cards:
 
 
 # ------------------------------------------------------------------ filtering
+def pieces(value: str) -> list[str]:
+    """A value's pieces, lower case: "valentine / hearts & love" → valentine, hearts, love ("n/a" stays whole)."""
+    value = value.strip().casefold()
+    if value == "n/a":
+        return [value]
+    return [p for p in (x.strip() for x in re.split(r"[/&]", value)) if p]
+
+
+def card_pieces(card: Card, key: str) -> set[str]:
+    if key in SPLIT:
+        return {p for v in card.values(key) for p in pieces(v)}
+    return {v.casefold() for v in card.values(key)}
+
+
+def chip_pieces(key: str, chip: str) -> set[str]:
+    """What a chip finds: its pieces ("animals & insects" → animals, insects) for the split properties."""
+    return set(pieces(chip)) if key in SPLIT else {chip.casefold()}
+
+
 def passes(card: Card, chosen: dict[str, set[str]], words: str = "") -> bool:
-    """Within a property any chosen value will do; every property with a choice must match. Words: each one in the
-    note's name or any value."""
+    """Within a property any chosen chip will do; every property with a choice must match. A chip finds every card
+    with ANY of its pieces in a value ("animals & insects": a Theme with animals or insects, e.g. "insects / garden").
+    Words: each one in the note's name or any value."""
     for key, wanted in chosen.items():
-        if wanted and not {v.casefold() for v in card.values(key)} & {w.casefold() for w in wanted}:
+        if wanted and not card_pieces(card, key) & {p for w in wanted for p in chip_pieces(key, w)}:
             return False
     if words:
         text = " ".join([card.title, *(v for k in FIELDS for v in card.values(k))]).casefold()
@@ -269,12 +310,20 @@ def passes(card: Card, chosen: dict[str, set[str]], words: str = "") -> bool:
 
 
 def facets(cards: list[Card], key: str) -> list[tuple[str, int]]:
-    """A property's values with how many cards have each, most first (same counts: A to Z)."""
-    counts: Counter = Counter()
-    shown: dict[str, str] = {}
-    for card in cards:
-        for v in card.values(key):
-            counts[v.casefold()] += 1
-            shown.setdefault(v.casefold(), v)
-    return sorted(((shown[k], n) for k, n in counts.items()), key=lambda c: (-c[1], c[0].casefold()))
-
+    """A property's chips with how many cards each finds. Split properties: the user's options, whole, in their
+    order (every one, even at 0), then any value whose pieces are in none of them, A to Z. Others: values, most
+    first."""
+    if key not in SPLIT:
+        counts: Counter = Counter()
+        shown: dict[str, str] = {}
+        for card in cards:
+            for v in card.values(key):
+                counts[v.casefold()] += 1
+                shown.setdefault(v.casefold(), v)
+        return sorted(((shown[k], n) for k, n in counts.items()), key=lambda c: (-c[1], c[0].casefold()))
+    known = {p for option in OPTIONS[key] for p in pieces(option)}
+    extras = sorted({v.strip().casefold() for card in cards for v in card.values(key)
+                     if not set(pieces(v)) & known})
+    chips = OPTIONS[key] + extras
+    found = [card_pieces(card, key) for card in cards]
+    return [(chip, sum(1 for have in found if have & chip_pieces(key, chip))) for chip in chips]

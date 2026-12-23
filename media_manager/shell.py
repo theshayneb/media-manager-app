@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QSplitter,
     QStackedWidget,
     QSystemTrayIcon,
     QToolButton,
@@ -435,11 +434,7 @@ class MediaWindow(QMainWindow):
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         self.list.setMinimumWidth(190)
-        # (the Folders list, and under it the cards' Filter while a card entry is shown: card_library)
-        self.folders_split = QSplitter(Qt.Orientation.Vertical)
-        self.folders_split.setChildrenCollapsible(False)
-        self.folders_split.addWidget(self.list)
-        self.folders_dock = self._dock("Folders", "media-folders", self.folders_split)
+        self.folders_dock = self._dock("Folders", "media-folders", self.list)
         self.keep_width = _KeepWidth(self)
 
         from .music_details import MusicDetails, art_card
@@ -533,9 +528,7 @@ class MediaWindow(QMainWindow):
         self.templates.fill_requested.connect(self.fill_mode.start)
         # Cards from Obsidian (0.7.133): Card library + Planned cards in the Folders list, From Obsidian in Layouts
         self.card_library = card_library.CardLibrary(self)
-        self.folders_split.addWidget(self.card_library.panel)
-        self.folders_split.setStretchFactor(0, 1)
-        self.folders_split.setStretchFactor(1, 2)
+        self.side.addWidget(self.card_library.panel)  # (page 2: Card library's Filter, in the Layouts tab's place)
         self.layouts_tab.obsidian_strip.opened = self._edit_card
         self._chosen_timer = QTimer(self)  # the photos selected → the Photo Templates tab (what fits)
         self._chosen_timer.setSingleShot(True)
@@ -914,14 +907,35 @@ class MediaWindow(QMainWindow):
             self.folders_dock.show()
 
     def show_side(self, index: int) -> None:
-        """Details (0) or Layouts (1) in the right-hand panel (K): the switch at its top."""
-        self.side.setCurrentIndex(index)
+        """Details (0) or Layouts (1) in the right-hand panel (K): the switch at its top. In Card library the second
+        is its Filter instead (cards_side)."""
         self.side_switch.set_current(index)
+        if index == 1 and self._cards_side:
+            self.side.setCurrentWidget(self.card_library.panel)
+            return
+        self.side.setCurrentIndex(index)
         page = "layouts" if index == 1 else "details"
         if page != self.media.details_page:
             self.media.details_page = page
         if index == 1:
             self.layouts.refresh()
+
+    _cards_side = False
+
+    def cards_side(self, on: bool) -> None:
+        """Card library shown (on) or left: the right-hand panel's Layouts becomes its Filter, and shows (the user's
+        request, 0.7.134); back to Layouts, as it was, when it's left."""
+        if on == self._cards_side:
+            if on:
+                self.show_side(1)
+            return
+        self._cards_side = on
+        self.side_switch.set_text(1, "Filter" if on else "Layouts")
+        if on:
+            self.details_dock.show()
+            self.show_side(1)
+        else:
+            self.show_side(1 if self.media.details_page == "layouts" else 0)
 
     def layouts_shown(self) -> bool:
         return self.details_dock.isVisible() and self.side.currentWidget() is self.layouts_tab

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.134
+
+- Card library: the Filter is in the right-hand panel, in the Layouts tab's place (Details | Filter) while Card library
+  is shown.
+- Its chips are your Meta Bind options, one chip each (Type, Size, Colors, Themes, in your order; ones no card has
+  are greyed). A chip finds every card with ANY of its terms, like a Base's "contains": "animals & insects" finds
+  a Theme with animals or insects ("animals", "insects / garden"…).
+- Cards whose note is tagged #archive aren't shown.
+- No "Planned cards" entry: finished cards are in Project Life's weeks and December Daily's days.
+
 ## 0.7.133
 
 - Cards from Obsidian: two new entries under Photos in the Folders list.
