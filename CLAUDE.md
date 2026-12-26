@@ -418,6 +418,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   stand-ins, "card note" = Card library) are never put in the meta cache (set_meta) and ignored when found there
   (load_folder). Not done: skipping the re-read of known files — Photo Manager writes tags with -P (mtime kept), so
   size+mtime can't prove a file unchanged (another PC's change via OneDrive would never be read).
+  0.7.142: the user still saw it. `open_log.py` (OpenLog, installed by the shell after Card library: wraps
+  photos.open_folder, model.load_folder/regroup, photos._meta_loaded) writes cache_dir()/open.log for SEEN_S after an
+  open: known/not known (why), each regroup + caller, each changed date/label. Diagnostic only.
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps

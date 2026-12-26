@@ -529,6 +529,9 @@ class MediaWindow(QMainWindow):
         # Cards from Obsidian (0.7.133): Card library in the Folders list
         self.card_library = card_library.CardLibrary(self)
         self.side.addWidget(self.card_library.panel)  # (page 2: Card library's Filter, in the Layouts tab's place)
+        from .open_log import OpenLog
+
+        self.open_log = OpenLog(self.photos)  # Bug 53: what happens when a folder opens, in cache_dir()/open.log
         self._chosen_timer = QTimer(self)  # the photos selected → the Photo Templates tab (what fits)
         self._chosen_timer.setSingleShot(True)
         self._chosen_timer.setInterval(300)

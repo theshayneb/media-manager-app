@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.142
+
+- **Bug 53 (still open):** Project Life can still open grouped wrongly, then regroup a couple of seconds later.
+  - Status: not fixed yet; it doesn't happen on the test PC.
+  - Cause: not known yet.
+  - Fix: none yet. For 20 seconds after a Photos folder opens, the app now writes what happens to
+    `%LOCALAPPDATA%\MediaManager\open.log`: which photos' dates were already known (and why the others weren't),
+    each regroup, and each photo whose date or label changed when its tags were read. Nothing else changes.
+  - Test: test_open_log_notes_what_happens.
+
 ## 0.7.141
 
 - **Bug 53:** a folder (e.g. Project Life) could open grouped wrongly, then regroup a couple of seconds later.

@@ -62,3 +62,33 @@ def test_a_folder_opens_grouped_by_what_was_read(tmp_path):
     kept = model.meta_cache.get(path, st.st_size, st.st_mtime)
     assert kept is not None and kept.date_source != "name"
     win.close()
+
+
+def test_open_log_notes_what_happens(tmp_path, monkeypatch):
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager import settings
+    from media_manager.app import build_window
+
+    monkeypatch.setattr(settings, "cache_dir", lambda: tmp_path / "cache")
+    pl = tmp_path / "PL"
+    pl.mkdir()
+    ex = Image.Exif()
+    ex.get_ifd(0x8769)[0x9003] = "2026:03:10 10:00:00"
+    Image.new("RGB", (60, 80)).save(pl / "a.jpg", exif=ex.tobytes())
+    win = build_window()
+    win.show()
+    _wait(lambda: False, 2)
+    photos = win.photos
+    photos.open_folder(str(pl))
+    photos.set_group("month")
+    log = tmp_path / "cache" / "open.log"
+    assert _wait(lambda: log.exists() and "changed 1" in log.read_text(encoding="utf-8"))
+    text = log.read_text(encoding="utf-8")
+    assert f"=== open {pl}" in text and "a.jpg (not in the cache)" in text
+    assert "unread → 2026-03-10 10:00 (EXIF)" in text
+    photos.open_folder(str(pl))
+    assert "listed 1, known 1" in log.read_text(encoding="utf-8")
+    win.close()
