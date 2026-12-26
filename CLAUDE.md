@@ -425,6 +425,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   under the notes folder had become a copy); `journal_folder` (photos.journal_folder) = the print folder: Edit's
   steps (text/picture) on any photo → a " - journaled" copy there (save_in_photos; none set: beside it, as before).
   print_sheet.looks_like_sheet (name, else a JPG of PAPER pixels) for open_print_sheet's saved-sheet reprint.
+  0.7.144 (the user's request): saved sheets open PrintSheetWindow(saved=True) (print_saved_sheets gone):
+  print_sheet.saved_sheet = Sheet(saved=True) with one full-page Placed (render: the picture + coloured/fixes only;
+  crop_marks/week_labels none); no arrange/turn/save/📌/paper used; _colour_of starts at 0; print_to marks nothing.
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps

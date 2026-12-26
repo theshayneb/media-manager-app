@@ -275,9 +275,10 @@ class SheetView(QWidget):
 
 
 class PrintSheetWindow(QDialog):
-    def __init__(self, photos, media, paths: list[str]):  # type: ignore[no-untyped-def]
+    def __init__(self, photos, media, paths: list[str], saved: bool = False):  # type: ignore[no-untyped-def]
         super().__init__(photos)
         self.setWindowTitle("Print sheet")
+        self.saved = saved  # saved sheets printed again as they are (0.7.144, the user's request: this window)
         self.photos, self.media = photos, media
         self.pieces: list[Piece] = []
         problems = []
@@ -417,6 +418,9 @@ class PrintSheetWindow(QDialog):
         layout.addLayout(foot)
         if problems:
             self.note.setText("Not added: " + "; ".join(problems))
+        if saved:  # (nothing to arrange or save: the sheets are as they were saved)
+            for w in (self.arrange_btn, self.turn_btn, self.save_btn, self.used_label):
+                w.hide()
         self._make_thumbs()
         self.arrange()
         if not problems:
@@ -439,6 +443,16 @@ class PrintSheetWindow(QDialog):
         if reset_turns:
             for piece in self.pieces:
                 piece.turn = None
+        if self.saved:
+            self.sheets = [print_sheet.saved_sheet(piece) for piece in self.pieces]
+            self.leftover = []
+            self.current = min(self.current, max(0, len(self.sheets) - 1))
+            one = len(self.sheets) == 1
+            self.note.setText(f"{'This saved sheet prints' if one else 'These saved sheets print'} again as "
+                              f"{'it was' if one else 'they were'} saved, with the colour for printing set here.")
+            self._previews()
+            self._show()
+            return
         # One sheet, filled as well as it can be (the user never prints a page that isn't full); the photos that
         # don't fit are left over, not printed (and not marked), for the next sheet.
         sheets, too_big = print_sheet.arrange(self.pieces)
@@ -474,8 +488,10 @@ class PrintSheetWindow(QDialog):
         left = len(self.leftover)
         self.page_label.setText(("One sheet" + (f" · {left} waiting for the next one" if left else ""))
                                 if n else "Nothing to print")
-        self.prev_btn.hide()
-        self.next_btn.hide()
+        for b in (self.prev_btn, self.next_btn):  # (saved sheets: one at a time on screen)
+            b.setVisible(self.saved and n > 1)
+        self.prev_btn.setEnabled(self.current > 0)
+        self.next_btn.setEnabled(self.current < n - 1)
         self.used_label.setText(f"   Paper used: {round(sheet.used() * 100)}%" if sheet else "")
         self.print_btn.setEnabled(bool(n))
         self.save_btn.setEnabled(bool(n))
@@ -527,9 +543,9 @@ class PrintSheetWindow(QDialog):
         self.names: dict[int, QLabel] = {}
         self.chips: dict[int, QLabel] = {}
         self.sliders: dict[str, QSlider] = {}
-        for sheet in self.sheets:
+        for sheet in (self.sheets[self.current:self.current + 1] if self.saved else self.sheets):
             n = len(sheet.placed)
-            card = Card("On this sheet", QLabel(f"{n} photo{'' if n == 1 else 's'}"))
+            card = Card("On this sheet", QLabel("saved sheet" if self.saved else f"{n} photo{'' if n == 1 else 's'}"))
             for p in sheet.placed:
                 card.body.addWidget(self._row(p.piece))
             self.side_layout.addWidget(card)
@@ -558,7 +574,8 @@ class PrintSheetWindow(QDialog):
         name.setCursor(Qt.CursorShape.PointingHandCursor)
         name.mousePressEvent = lambda _e: self.select(piece)  # type: ignore[method-assign]
         self.names[id(piece)] = name
-        h.addWidget(self._pin_button(piece, "📌"))
+        if not self.saved:  # (📌 is for arranging a new sheet)
+            h.addWidget(self._pin_button(piece, "📌"))
         h.addWidget(self._thumb(piece))
         chip = QLabel()
         chip.setToolTip("Its colour for printing (click the photo to change it)")
@@ -742,6 +759,8 @@ class PrintSheetWindow(QDialog):
         own = kept.get(os.path.normcase(path)) if isinstance(kept, dict) else None
         if isinstance(own, list) and len(own) == 4 and all(isinstance(v, int) for v in own):
             return tuple(own)  # type: ignore[return-value]
+        if self.saved:  # (a saved sheet has its photos' colour in it already: as it is, unless changed here)
+            return 0, 0, 0, 0
         return self._brighter_of(path), 0, 0, 0
 
     def _brighter_of(self, path: str) -> int:
@@ -886,6 +905,10 @@ class PrintSheetWindow(QDialog):
             if painter.isActive():
                 painter.end()
             self.unsetCursor()
+        if self.saved:
+            self.note.setText(f"Sent {len(self.sheets)} saved sheet{'s' if len(self.sheets) != 1 else ''} to the "
+                              "printer.")
+            return True
         self.mark_printed([p.piece.path for s in self.sheets for p in s.placed])
         self._out_of_basket()
         self.note.setText(f"Sent {len(self.sheets)} sheet{'s' if len(self.sheets) != 1 else ''} to the printer; "
@@ -1044,8 +1067,8 @@ class PrintSheetWindow(QDialog):
 
 def open_print_sheet(photos, media) -> None:  # type: ignore[no-untyped-def]
     """Photos' 🖨 Print sheet (Ctrl+P): the selected pictures (print copies). With none selected it opens all the
-    same (for the colour check and the printer settings), with nothing on the sheet. Saved sheets selected: printed
-    again as they are (print_saved_sheets)."""
+    same (for the colour check and the printer settings), with nothing on the sheet. Saved sheets selected: shown
+    here to print again as they are (with Colour for printing and the printer profile; the user's request)."""
     paths = [p for p in photos.grid.selected_paths() if photos.model.item(p) and photos.model.item(p).kind == "image"]
     sheets = [p for p in paths if print_sheet.looks_like_sheet(p)]
     basket = getattr(photos, "basket", None)
@@ -1058,48 +1081,12 @@ def open_print_sheet(photos, media) -> None:  # type: ignore[no-untyped-def]
             QMessageBox.information(photos, "Print sheet", "Select either saved sheets (to print them again) or "
                                     "print copies (to make a new sheet), not both.")
             return
-        print_saved_sheets(photos, media, sheets)
-        return
-    window = PrintSheetWindow(photos, media, paths)
+        paths = sheets
+    window = PrintSheetWindow(photos, media, paths, saved=bool(sheets))
     window.setWindowState(Qt.WindowState.WindowMaximized)
     window.exec()
 
 
-
-def print_saved_sheets(photos, media, paths: list[str]) -> bool:  # type: ignore[no-untyped-def]
-    """Saved sheets ("Week 46 - Sheet 1.jpg") printed again as they are: each its own page, the whole paper (so
-    every photo at its real size), with the printer profile chosen and the printer's Preferences kept."""
-    from PySide6.QtGui import QPageLayout
-    from PySide6.QtPrintSupport import QPrinter
-
-    printer = kept_printer("Print sheet", media)
-    if not ask_printer(printer, photos, media):
-        return False
-    painter = QPainter()
-    photos.setCursor(Qt.CursorShape.WaitCursor)
-    try:
-        for n, path in enumerate(paths):
-            with Image.open(path) as im:
-                image = print_sheet.to_printer(im.convert("RGB"), media.printer_profile)
-            printer.setPageOrientation(QPageLayout.Orientation.Landscape if image.width > image.height
-                                       else QPageLayout.Orientation.Portrait)
-            if n == 0:
-                if not painter.begin(printer):
-                    raise OSError("The printer couldn't start")
-            elif not printer.newPage():
-                raise OSError("The printer couldn't start a new page")
-            painter.drawImage(printer.paperRect(QPrinter.Unit.DevicePixel), _qimage(image))
-    except OSError as exc:
-        QMessageBox.warning(photos, "Print sheet", f"Not printed: {exc}")
-        return False
-    finally:
-        if painter.isActive():
-            painter.end()
-        photos.unsetCursor()
-    status = getattr(photos, "status", None)
-    if status is not None:
-        status.setText(f"Sent {len(paths)} saved sheet{'s' if len(paths) != 1 else ''} to the printer.")
-    return True
 
 def _letters(value: str, tip: str) -> QComboBox:
     box = QComboBox()

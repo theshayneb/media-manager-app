@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.144
+
+- Re-printing a saved Print sheet opens the Print sheet window (the user's request), not the printer straight away:
+  the sheet as it was saved, with Colour for printing (starting at 0: its colour is in it already), the printer
+  profile, Colours to check and Print. Nothing to arrange or save; ◀ ▶ when several saved sheets are selected.
+  Test: test_a_saved_sheet_prints_again_as_it_is.
+
 ## 0.7.143
 
 - **Bug 54:** Edit saved a copy of photos it should have saved over.

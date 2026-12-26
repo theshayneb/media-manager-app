@@ -81,6 +81,7 @@ class Placed:
 class Sheet:
     landscape: bool
     placed: list[Placed] = field(default_factory=list)
+    saved: bool = False  # a saved sheet printed again (0.7.144): one piece, the whole page; no marks or labels added
 
     @property
     def size(self) -> tuple[int, int]:
@@ -229,6 +230,8 @@ def crop_marks(sheet: Sheet) -> list[tuple[int, int, int, int]]:
     user's request: with marks on one side only, the first cut took them away). The lines run in the white
     round the photos or on the line between two touching prints (their white borders); a cut never crosses a
     photo, so neither does a mark."""
+    if sheet.saved:  # (its own marks are in it)
+        return []
     if not sheet.placed:
         return []
     width, height = sheet.size
@@ -261,6 +264,8 @@ def week_labels(sheet: Sheet) -> list[tuple[str, int, int, bool]]:
     """(text, centre x, centre y, upright?) of each photo's week label: in the white round the arrangement,
     beside the middle of the photo's outer edge (above it, below it, or turned along its left/right side),
     between the crop marks; none for a photo with no outer edge or no room (it never touches a photo)."""
+    if sheet.saved:
+        return []
     if not sheet.placed:
         return []
     left = min(p.x for p in sheet.placed)
@@ -336,6 +341,11 @@ def render(sheet: Sheet, images: dict[str, Image.Image] | None = None, grey: str
            brown: str = "D", picks: list | tuple = ()) -> Image.Image:
     """The sheet at 600 DPI: white paper, the photos at their own size (never scaled), the crop marks; with
     the printer's colour fix (grey, brown: the colour check's letters; "D" = none)."""
+    if sheet.saved:  # printed again as it is, with this print's colour (and the printer's fixes)
+        p = sheet.placed[0]
+        image = (images or {}).get(p.piece.path) or load(p.piece.path)
+        image = apply_fixes(coloured(image, p.piece), grey, brown, picks)
+        return image if image.size == sheet.size else image.resize(sheet.size, Image.Resampling.LANCZOS)
     page = Image.new("RGB", sheet.size, "white")
     for p in sheet.placed:
         image = (images or {}).get(p.piece.path) or load(p.piece.path)
@@ -806,3 +816,13 @@ def colour_check(paths: list[str], picks: list[Pick] | tuple = ()) -> Image.Imag
         y += side + gap
     draw.text((width // 2, height - 250), "D = as it is now", fill=(90, 90, 90), font=small, anchor="mm")
     return page
+
+
+def saved_sheet(piece: Piece) -> Sheet:
+    """A saved sheet as a Sheet: the whole page (its pixels scaled to the paper's, never cropped)."""
+    landscape = piece.width > piece.height
+    sheet = Sheet(landscape, saved=True)
+    w, h = sheet.size
+    piece.width, piece.height = w, h  # (shown and printed as the whole page)
+    sheet.placed.append(Placed(piece, 0, 0, False))
+    return sheet

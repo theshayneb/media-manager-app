@@ -513,8 +513,22 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
     monkeypatch.setattr(QPrintDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
     photos = QWidget()
     photos.status = QLabel()
-    assert print_sheet_window.print_saved_sheets(photos, SimpleNamespace(printer_profile=""), [str(sheet)])
-    assert pdf.exists() and pdf.stat().st_size > 1000 and "1 saved sheet" in photos.status.text()
+    photos.model = SimpleNamespace(item=lambda _p: None)
+    photos.settings = SimpleNamespace(week_start="sunday")
+    media = SimpleNamespace(printer_profile="", check_colours=[], print_colour={})
+    window = print_sheet_window.PrintSheetWindow(photos, media, [str(sheet)], saved=True)  # (0.7.144: this window)
+    assert window.save_btn.isHidden() and window.arrange_btn.isHidden()
+    assert len(window.sheets) == 1 and window.sheets[0].saved
+    assert window.pieces[0].colour == (0, 0, 0, 0)  # (its colour is in it already)
+    assert print_sheet.crop_marks(window.sheets[0]) == [] and print_sheet.week_labels(window.sheets[0]) == []
+    page = print_sheet.render(window.sheets[0])
+    plain = page.getpixel((10, 10))
+    assert page.size == print_sheet.PAPER and max(abs(a - b) for a, b in zip(plain, (200, 60, 60), strict=True)) <= 3
+    window.pieces[0].brighter = 40
+    assert sum(print_sheet.render(window.sheets[0]).getpixel((10, 10))) > sum(plain) + 20
+    assert window.print_to(printer)
+    assert pdf.exists() and pdf.stat().st_size > 1000 and "1 saved sheet" in window.note.text()
+    window.close()
     printer.setOutputFormat(QPrinter.OutputFormat.NativeFormat)
     printer.setOutputFileName("")
 
