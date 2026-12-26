@@ -223,3 +223,16 @@ def test_nothing_in_the_vault_is_ever_changed(tmp_path):
         "card0.png", "card1.png", "card2.png", "old.png"]
     assert win.card_library.copy_edits_to(str(prints / "other.jpg")) == ""  # (any other photo: as before)
     win.close()
+
+
+def test_comma_lists_are_separate_values():
+    """Bug 51: "christmas, disney" on one line was one chip of its own; an odd pasted space showed as "yellow,â"."""
+    from media_manager import card_notes
+
+    text = ('---\nImage: "[[a.png]]"\nColors: yellow,\u00e2\u20ac\u00af orange\n'
+            "Themes: christmas, fall & thanksgiving, winter\n---\n")
+    card = card_notes.card_from("n", text)
+    assert card.colors == ["yellow", "orange"] and card.themes == ["christmas", "fall & thanksgiving", "winter"]
+    themes = card_notes.facets([card], "themes")
+    assert [t for t, _n in themes] == card_notes.OPTIONS["themes"]  # no chip of its own
+    assert dict(themes)["thanksgiving"] == 1 and dict(themes)["christmas"] == 1

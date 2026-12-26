@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.137
+
+- **Bug 51:** Card library's Colors and Themes chips had duplicates ("christmas, disney", "yellow, orange"…).
+  - Status: fixed.
+  - Cause: a note with several values on one line (`Themes: christmas, disney`) was read as one value, and an odd
+    pasted space showed as "yellow,â orange".
+  - Fix: Type, Size, Colors and Themes values are split at commas and odd spaces cleaned, so each counts under your
+    own chips only. The notes are read again once.
+  - Test: test_comma_lists_are_separate_values.
+
 ## 0.7.136
 
 - The Layouts tab's "Week N from Obsidian" card is gone (your finished cards are already in the week).

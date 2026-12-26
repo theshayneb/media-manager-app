@@ -20,7 +20,7 @@ from .obsidian import _online_only, tagged
 
 FOLDER = "Hobbies/Digital Craft Supplies"  # inside the vault (the user's)
 IMAGES = "Images"
-VERSION = 2  # (2: #archive notes marked)
+VERSION = 3  # (2: #archive notes marked; 3: comma lists split)
 HEAD = 16 * 1024  # the properties are at the top: no more of a note is read
 LISTS = ("type", "size", "colors", "themes", "project")  # (properties that can hold more than one value)
 FIELDS = ("type", "size", "colors", "themes", "brand", "kit", "project")
@@ -158,6 +158,15 @@ def _split_inline(text: str) -> list[str]:
     return parts
 
 
+# odd spaces pasted into notes, and their mis-decoded forms ("yellow,â orange"): a plain space
+_ODD_SPACE = re.compile("(?:\u00e2\u20ac\u00af|\u00e2\u0080\u00af|\u00c2\u00a0|\u00c2|\u00e2(?=\\s)"
+                        "|[\u00a0\u2000-\u200b\u202f\u205f\u3000\ufeff\u0080-\u009f\ufffd])")
+
+
+def _clean(value: str) -> str:
+    return " ".join(_ODD_SPACE.sub(" ", value).split())
+
+
 def card_from(note: str, text: str) -> Card | None:
     """The card a note describes, or None (no Image property: not a card note)."""
     props = properties(text)
@@ -167,7 +176,9 @@ def card_from(note: str, text: str) -> Card | None:
     card = Card(note=note, image=os.path.basename(image.replace("\\", "/")))
     for key in LISTS:
         values = [_unlink(v) for v in props.get(key, [])]
-        setattr(card, key, [v for v in values if v])
+        if key in SPLIT:  # ("christmas, disney" on one line = two values; 0.7.137)
+            values = [_clean(p) for v in values for p in v.split(",")]
+        setattr(card, key, list(dict.fromkeys(v for v in values if v)))
     card.brand = next((_unlink(v) for v in props.get("brand", []) if v), "")
     card.kit = next((_unlink(v) for v in props.get("kit", []) if v), "")
     m = next((_DATE.search(v) for v in props.get("date", []) if _DATE.search(v)), None)
