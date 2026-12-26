@@ -191,7 +191,7 @@ def test_print_sheet_window_prints_and_marks(tmp_path):
     assert sheet.profile_box.itemText(0) == "None" and sheet.page_label.isHidden()
     cards = [sheet.side_layout.itemAt(i).widget() for i in range(sheet.side_layout.count())]
     titles = [c.header.text() for c in cards if c is not None and hasattr(c, "header")]
-    assert titles == ["On this sheet", "Colour for printing", "Colours to check", "Waiting"]
+    assert titles == ["On this sheet", "Adjustments", "Colours to check", "Waiting"]
     on_sheet = [p.piece.path for p in sheet.sheets[0].placed]
     left = [p.path for p in sheet.leftover]
     # Picking a photo on the sheet colours its name in the list (and a name picks the photo).
@@ -519,7 +519,7 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
     window = print_sheet_window.PrintSheetWindow(photos, media, [str(sheet)], saved=True)  # (0.7.144: this window)
     assert window.save_btn.isHidden() and window.arrange_btn.isHidden()
     assert len(window.sheets) == 1 and window.sheets[0].saved
-    assert window.pieces[0].colour == (0, 0, 0, 0)  # (its colour is in it already)
+    assert window.pieces[0].colour == (0, 0, 0, 0, 0)  # (its colour is in it already)
     assert print_sheet.crop_marks(window.sheets[0]) == [] and print_sheet.week_labels(window.sheets[0]) == []
     page = print_sheet.render(window.sheets[0])
     plain = page.getpixel((10, 10))
@@ -557,28 +557,28 @@ def test_colour_for_printing_remembered(tmp_path):
     from media_manager import print_sheet as ps
 
     piece = sheet.pieces[0]
-    assert piece.colour == (ps.BRIGHTER, 0, 0, 0)  # never set: brighter at the usual amount
+    assert piece.colour == (ps.BRIGHTER, 0, 0, 0, 0)  # never set: brighter at the usual amount
     assert not sheet.sliders["warmth"].isEnabled()  # nothing picked yet
     sheet.select(piece)
     assert sheet.sliders["brightness"].value() == ps.BRIGHTER and sheet.sliders["warmth"].isEnabled()
     sheet.sliders["brightness"].setValue(30)
     sheet.sliders["warmth"].setValue(8)
-    assert piece.colour == (30, 8, 0, 0)
+    assert piece.colour == (30, 8, 0, 0, 0)
     assert sheet.chips[id(piece)].text() == "☀ 30 · warmer"
     warm = ps.coloured(Image.new("RGB", (4, 4), (128, 128, 128)), piece).getpixel((0, 0))
     assert warm[0] > warm[2]  # yellower: more red/green than blue
     sheet.close()  # (saved at once on close)
     again = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a), str(b)])
     by = {p.path: p for p in again.pieces}
-    assert by[str(a)].colour == (30, 8, 0, 0) and by[str(b)].colour == (40, 0, 0, 0)
+    assert by[str(a)].colour == (30, 8, 0, 0, 0) and by[str(b)].colour == (40, 0, 0, 0, 0)
     again.select(by[str(a)])
     again.colour_all.click()
-    assert by[str(b)].colour == (30, 8, 0, 0)
+    assert by[str(b)].colour == (30, 8, 0, 0, 0)
     again.colour_reset.click()
-    assert by[str(a)].colour == (0, 0, 0, 0) and again.sliders["brightness"].value() == 0
+    assert by[str(a)].colour == (0, 0, 0, 0, 0) and again.sliders["brightness"].value() == 0
     again.close()
     third = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a)])
-    assert third.pieces[0].colour == (0, 0, 0, 0)  # reset kept: as it is
+    assert third.pieces[0].colour == (0, 0, 0, 0, 0)  # reset kept: as it is
     third.close()
     win.close()
 

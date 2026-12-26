@@ -36,15 +36,18 @@ WAITING_MIME = "application/x-media-manager-waiting"  # a waiting photo dragged 
 PIN_COLOUR = "#e8a33d"  # 📌 Must print (the approved mock-up)
 PIN_STYLE = ("QToolButton { padding: 1px 6px; } QToolButton:checked { background: #5a4320; color: #f2c27a; "
              f"border: 1px solid {PIN_COLOUR}; border-radius: 3px; }}")
-COLOUR_KEYS = ("brightness", "warmth", "tint", "contrast")
+COLOUR_KEYS = ("brightness", "warmth", "tint", "contrast", "saturation")
 # (key, name, lowest, highest, the slider's track, the words under its ends)
 COLOUR_SLIDERS = (
-    ("brightness", "☀ Brightness", -50, 80, "stop:0 #222, stop:1 #fff", ()),
+    ("brightness", "Brightness", -50, 80, "stop:0 #222, stop:1 #fff", ()),
     ("warmth", "Warmth", -50, 50, "stop:0 #4f8fe0, stop:0.5 #ddd, stop:1 #e8b040",
      ("cooler (bluer)", "warmer (yellower)")),
     ("tint", "Tint", -50, 50, "stop:0 #4caf50, stop:0.5 #ddd, stop:1 #c04cc0", ("greener", "pinker")),
     ("contrast", "Contrast", -50, 50, "stop:0 #777, stop:0.5 #999, stop:1 #ddd", ()),
+    ("saturation", "Saturation", -50, 50, "stop:0 #8a8a8a, stop:0.5 #b88a8a, stop:1 #e8406a",
+     ("less colour", "more colour")),
 )
+SLIDER_GAP = 12  # between one slider (with its end words) and the next
 SLIDER_STYLE = ("QSlider::groove:horizontal { height: 6px; border-radius: 3px;"
                 " background: qlineargradient(x1:0, y1:0, x2:1, y2:0, %s); }"
                 " QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px;"
@@ -457,7 +460,7 @@ class PrintSheetWindow(QDialog):
             self.current = min(self.current, max(0, len(self.sheets) - 1))
             one = len(self.sheets) == 1
             self.note.setText(f"{'This saved sheet prints' if one else 'These saved sheets print'} again as "
-                              f"{'it was' if one else 'they were'} saved, with the colour for printing set here.")
+                              f"{'it was' if one else 'they were'} saved, with the adjustments set here.")
             self._previews()
             self._show()
             return
@@ -647,7 +650,7 @@ class PrintSheetWindow(QDialog):
             return
         words = print_sheet.colour_words(piece)
         chip.setText(words or "as it is")
-        changed = bool(piece.warmth or piece.tint or piece.contrast)
+        changed = bool(piece.warmth or piece.tint or piece.contrast or piece.saturation)
         chip.setStyleSheet(CHIP_CHANGED if changed else CHIP_STYLE)
 
     def _colour_box(self) -> QFrame:
@@ -655,11 +658,12 @@ class PrintSheetWindow(QDialog):
         head_row = QWidget()
         head = QHBoxLayout(head_row)
         head.setContentsMargins(0, 0, 0, 0)
-        box = Card("Colour for printing", head_row)
+        box = Card("Adjustments", head_row)  # (was "Colour for printing": the user's request, 0.7.146)
         box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # (never wider than the panel)
         box.top.layout().setStretch(1, 1)
         v = box.body
-        v.setSpacing(4)
+        v.setSpacing(2)
+        first = True
         self.colour_name = QLabel("")
         self.colour_name.setStyleSheet(DIM_STYLE)
         self.colour_name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -667,10 +671,13 @@ class PrintSheetWindow(QDialog):
         self.colour_reset = QPushButton("Reset")
         self.colour_reset.setStyleSheet(RESET_STYLE)
         self.colour_reset.setToolTip("Back to the photo as it is (no change on the sheet)")
-        self.colour_reset.clicked.connect(lambda: self._set_colour((0, 0, 0, 0)))
+        self.colour_reset.clicked.connect(lambda: self._set_colour((0, 0, 0, 0, 0)))
         head.addWidget(self.colour_name, 1)
         head.addWidget(self.colour_reset)
         for key, label, low, high, track, ends in COLOUR_SLIDERS:
+            if not first:
+                v.addSpacing(SLIDER_GAP)  # (each slider apart from the next: the user's request, 0.7.146)
+            first = False
             line = QHBoxLayout()
             name = QLabel(label)
             name.setFixedWidth(84)
@@ -696,7 +703,7 @@ class PrintSheetWindow(QDialog):
                     words.addWidget(w, 1, Qt.AlignmentFlag.AlignRight if n else Qt.AlignmentFlag.AlignLeft)
                 v.addLayout(words)
             self.sliders[key] = slider
-        v.addSpacing(4)
+        v.addSpacing(SLIDER_GAP)
         self.colour_all = QPushButton("Same for every photo on this sheet")
         self.colour_all.clicked.connect(self._colour_for_all)
         v.addWidget(self.colour_all, 0, Qt.AlignmentFlag.AlignLeft)
@@ -713,7 +720,7 @@ class PrintSheetWindow(QDialog):
             return
         piece = self._colour_piece()
         self._quiet = True
-        for key, value in zip(COLOUR_KEYS, piece.colour if piece else (0, 0, 0, 0), strict=True):
+        for key, value in zip(COLOUR_KEYS, piece.colour if piece else (0, 0, 0, 0, 0), strict=True):
             slider = self.sliders[key]
             slider.setValue(value)
             slider.setEnabled(piece is not None)
@@ -736,7 +743,7 @@ class PrintSheetWindow(QDialog):
         piece.colour = tuple(values)  # type: ignore[assignment]
         self._colour_changed([piece])
 
-    def _set_colour(self, values: tuple[int, int, int, int]) -> None:
+    def _set_colour(self, values: tuple[int, ...]) -> None:
         piece = self._colour_piece()
         if piece is not None:
             piece.colour = values
@@ -760,16 +767,16 @@ class PrintSheetWindow(QDialog):
         self.view.update()
         self._save_soon.start()
 
-    def _colour_of(self, path: str) -> tuple[int, int, int, int]:
+    def _colour_of(self, path: str) -> tuple[int, ...]:
         """This photo's colour for printing: its own, if set; else brightness as before (every photo starts brighter,
         the user's request: the printer prints dark): its own ☀ amount, else the last used (else BRIGHTER)."""
         kept = getattr(self.media, "print_colour", None)
         own = kept.get(os.path.normcase(path)) if isinstance(kept, dict) else None
-        if isinstance(own, list) and len(own) == 4 and all(isinstance(v, int) for v in own):
-            return tuple(own)  # type: ignore[return-value]
+        if isinstance(own, list) and len(own) in (4, 5) and all(isinstance(v, int) for v in own):
+            return (*own, 0)[:5] if len(own) == 4 else tuple(own)  # (four before 0.7.146: no saturation)
         if self.saved:  # (a saved sheet has its photos' colour in it already: as it is, unless changed here)
-            return 0, 0, 0, 0
-        return self._brighter_of(path), 0, 0, 0
+            return 0, 0, 0, 0, 0
+        return self._brighter_of(path), 0, 0, 0, 0
 
     def _brighter_of(self, path: str) -> int:
         kept = getattr(self.media, "print_brighter", None)  # (before 0.7.97: the ☀ box's amount)

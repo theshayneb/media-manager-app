@@ -46,15 +46,17 @@ class Piece:
     warmth: int = 0    # cooler/bluer (-) <-> warmer/yellower (+)
     tint: int = 0      # greener (-) <-> pinker (+)
     contrast: int = 0  # less (-) <-> more (+)
+    saturation: int = 0  # less colour (-) <-> more colour (+) (0.7.146, the user's request)
 
     @property
-    def colour(self) -> tuple[int, int, int, int]:
-        """(brightness, warmth, tint, contrast)."""
-        return self.brighter, self.warmth, self.tint, self.contrast
+    def colour(self) -> tuple[int, int, int, int, int]:
+        """(brightness, warmth, tint, contrast, saturation)."""
+        return self.brighter, self.warmth, self.tint, self.contrast, self.saturation
 
     @colour.setter
-    def colour(self, values: tuple[int, int, int, int]) -> None:
-        self.brighter, self.warmth, self.tint, self.contrast = (int(v) for v in values)
+    def colour(self, values) -> None:  # type: ignore[no-untyped-def]
+        values = [int(v) for v in values] + [0] * (5 - len(values))  # (kept before 0.7.146: four)
+        self.brighter, self.warmth, self.tint, self.contrast, self.saturation = values[:5]
 
     @property
     def area(self) -> int:
@@ -315,7 +317,7 @@ def brighter(image: Image.Image, amount: int) -> Image.Image:
 
 
 def coloured(image: Image.Image, piece: Piece) -> Image.Image:
-    """The photo as it goes on the sheet: its Colour for printing (brightness, warmth, tint, contrast)."""
+    """The photo as it goes on the sheet: its Adjustments (brightness, warmth, tint, contrast, saturation)."""
     if not any(piece.colour):
         return image
     from .photo_edit import Adjustments, apply
@@ -324,14 +326,15 @@ def coloured(image: Image.Image, piece: Piece) -> Image.Image:
         return max(-100, min(100, v))
 
     return apply(image, Adjustments(brightness=cap(piece.brighter), yellow=cap(piece.warmth), red=cap(piece.tint),
-                                    contrast=cap(piece.contrast)))
+                                    contrast=cap(piece.contrast), sat_all=cap(piece.saturation)))
 
 
 def colour_words(piece: Piece) -> str:
     """What a photo gets, short: "☀ 25 · warmer" ("" = as it is)."""
     words = [f"☀ {piece.brighter}"] if piece.brighter else []
     for value, less, more in ((piece.warmth, "cooler", "warmer"), (piece.tint, "greener", "pinker"),
-                              (piece.contrast, "less contrast", "more contrast")):
+                              (piece.contrast, "less contrast", "more contrast"),
+                              (piece.saturation, "less colour", "more colour")):
         if value:
             words.append(more if value > 0 else less)
     return " · ".join(words)
