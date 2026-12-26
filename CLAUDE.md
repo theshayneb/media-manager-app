@@ -444,6 +444,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   up). Colour labels allowed on cards (the user's request): protect.label_only(args) (Label= alone, + Labels' None
   clears) → safe_write writes it and calls protect.labelled → CardLibrary._labelled = media.card_labels (picture name
   lower case → label; synced); CardLibrary._meta gives it to the card's Meta.
+  0.7.150 (the user's request): bars' `photos.note_action` "Note" (icon "note") right after Open, visible only while Card
+  library is shown (CardLibrary._note_button in show/leaving/starting) → photos.open_card_note = CardLibrary.open_note
+  (note_of(selected picture) → QDesktopServices obsidian://open?path=<the .md>).
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52; a colour label is the

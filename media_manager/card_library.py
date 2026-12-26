@@ -80,6 +80,7 @@ class CardLibrary:
 
         protect.folders = self.protected_folders
         protect.labelled = self._labelled
+        self.photos.open_card_note = self.open_note
         protect.install()  # (no untouched card is ever written, renamed, moved, deleted or tagged)
         read = self.photos._read_meta
 
@@ -103,6 +104,7 @@ class CardLibrary:
 
         def leaving() -> None:
             self.active = ""
+            self._note_button(False)
             self.photos.search_text = None
             self.photos.showing_cards = False
             self.shell.cards_side(False)
@@ -115,6 +117,7 @@ class CardLibrary:
         def starting(view: dict) -> None:  # (another view shown straight from this one: not cards any more)
             if not is_card_view(view) and self.active:
                 self.active = ""
+                self._note_button(False)
                 self.photos.search_text = None
                 self.photos.showing_cards = False
                 self.shell.cards_side(False)
@@ -250,6 +253,7 @@ class CardLibrary:
         photos.view_passes = self.passes
         photos.search_text = self.search_text
         photos.showing_cards = True
+        self._note_button(True)
         views.where = str(folder)
         self.panel.refill()
         self.shell.cards_side(True)
@@ -346,6 +350,35 @@ class CardLibrary:
         label = self.media.card_labels.get(os.path.basename(card.path).lower(), "") if card.path else ""
         return Meta(date_taken=datetime(d.year, d.month, d.day, 12) if d else None, date_source="card note",
                     label=label)
+
+    def _note_button(self, on: bool) -> None:
+        action = getattr(self.photos, "note_action", None)  # (bars' "Note": only while Card library is shown)
+        if action is not None:
+            action.setVisible(on)
+
+    def note_of(self, path: str) -> str:
+        """The note (.md) a shown card's picture belongs to ("" = none)."""
+        key = os.path.normcase(path)
+        return next((c.note for c in self.cards if c.path and os.path.normcase(c.path) == key), "")
+
+    def open_note(self) -> None:
+        """The selected card's note in Obsidian (0.7.150, the user's request): obsidian://open?path=…, which
+        Obsidian opens in the vault holding it."""
+        from urllib.parse import quote
+
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        paths = self.photos.grid.selected_paths()
+        note = self.note_of(paths[0]) if paths else ""
+        if not note:
+            self.photos.status.setText("Select a card to open its note in Obsidian")
+            return
+        url = "obsidian://open?path=" + quote(os.path.abspath(note), safe="")
+        if not QDesktopServices.openUrl(QUrl(url)):
+            self.photos.status.setText("Couldn't open Obsidian (is it installed?)")
+            return
+        self.photos.status.setText(f"Opened {os.path.basename(note)} in Obsidian")
 
     def _labelled(self, path: str, label: str) -> None:
         """A card's colour label, written into its picture (protect: the one change allowed), noted here so Card

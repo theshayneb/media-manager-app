@@ -467,6 +467,13 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     photos.grid.selectionModel().selectionChanged.connect(lambda *_: qr.setEnabled(bool(one_video())))
     qr.setEnabled(False)
     photos.qr_action = qr
+    # Card library's card → its note in Obsidian (0.7.150, the user's request); shown only in Card library
+    note = QAction("Open note in Obsidian", photos)
+    note.setToolTip("Open the selected card's note (the .md file, not the picture) in Obsidian")
+    label_as(note, "Open note in Obsidian", "note", "Note")
+    note.triggered.connect(lambda: getattr(photos, "open_card_note", lambda: None)())
+    note.setVisible(False)
+    photos.note_action = note
     fav = photos.fav_action  # ☆/★ → a line star, filled when this folder is in the Folders list
     label_as(fav, "Folders list", "star", "")
 
@@ -485,9 +492,11 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
         large = QLabel()
         large.setToolTip("Thumbnail size")
         icons.put(large, "large", 16)
-    # The user's order (0.7.110): View, Edit, Convert, Open | Combine, QR code, Steam | People | Print; the shared
+    # The user's order (0.7.110): View, Edit, Convert, Open (+ Note in Card library, 0.7.150) |
+    # Combine, QR code, Steam | People | Print; the shared
     # icons and everything after them over on the right, up against the folder button
-    items = [texts.get("View"), edit, texts.get("Convert"), texts.get("Open"), "|", combine, qr, steam, "|", people,
+    items = [texts.get("View"), edit, texts.get("Convert"), texts.get("Open"), note, "|", combine, qr, steam, "|",
+             people,
              "|", sheet, spacer(), rename, texts.get("Move to"), texts.get("Delete"), texts.get("Show in Explorer"),
              "|", search, label("Sort:"), photos.sort_combo,
              getattr(photos, "reverse_button", None), label("Group:"), photos.group_combo, photos.filter_btn,

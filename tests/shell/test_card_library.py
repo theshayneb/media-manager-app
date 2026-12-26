@@ -6,7 +6,7 @@ import time
 from datetime import date
 
 from PIL import Image
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QToolBar
 
 NOTE = """---
 Image: "[[{image}]]"
@@ -311,6 +311,25 @@ def test_cards_sorted_and_grouped_by_their_notes(tmp_path):
     # 0.7.149: the user picked Photos' file "Size" thinking it was the card's: no two entries share a name
     names = [sort.itemText(i) for i in range(sort.count())]
     assert len(names) == len(set(names)) and sort.itemText(sort.findData("card:size")) == "Card size"
+    # 0.7.150 (the user's request): Note, right after Open, opens the selected card's note in Obsidian
+    bar_actions = [a.iconText() for a in photos.findChildren(QToolBar)[0].actions()] if photos.findChildren(
+        QToolBar) else []
+    note = photos.note_action
+    assert note.isVisible() and note.iconText() == "Note"
+    if "Open" in bar_actions:
+        assert bar_actions[bar_actions.index("Open") + 1] == "Note"
+    opened = []
+    from PySide6.QtGui import QDesktopServices
+
+    real = QDesktopServices.openUrl
+    QDesktopServices.openUrl = lambda url: opened.append(url.toString()) or True
+    try:
+        photos.grid.select_paths([str(folder / "Images" / "card1.png")])
+        note.trigger()
+    finally:
+        QDesktopServices.openUrl = real
+    assert len(opened) == 1 and opened[0].startswith("obsidian://open?path=")
+    assert opened[0].endswith("Day%2020%20number.md") or opened[0].endswith("Day 20 number.md")
     group.setCurrentIndex(group.findData("card:colors"))
     model = photos.model
     heads = [r.title for r in model.rows if isinstance(r, GroupHeader)]
@@ -334,6 +353,7 @@ def test_cards_sorted_and_grouped_by_their_notes(tmp_path):
     photos.open_folder(str(other))  # left: the boxes are Photos' own again
     assert group.findData("card:themes") < 0 and sort.findData("card:brand") < 0
     assert not str(model.group_by).startswith("card:") and not str(model.sort_by).startswith("card:")
+    assert not photos.note_action.isVisible()  # (Note: only in Card library)
 
 
 def test_where_edits_are_saved(tmp_path):

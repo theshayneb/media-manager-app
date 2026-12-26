@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.150
+
+- Card library (the user's request): a Note button on Photos' top bar, right after Open, shown only while Card
+  library is open. It opens the selected card's note (the .md, not the picture) in Obsidian.
+- Test: test_cards_sorted_and_grouped_by_their_notes (Note after Open, the obsidian:// link, hidden after leaving).
+
 ## 0.7.149
 
 - Card library: the Sort and Group boxes say "Card size" for the size in the card's note. Photos' own "Size" (the
