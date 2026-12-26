@@ -38,14 +38,14 @@ PIN_STYLE = ("QToolButton { padding: 1px 6px; } QToolButton:checked { background
              f"border: 1px solid {PIN_COLOUR}; border-radius: 3px; }}")
 COLOUR_KEYS = ("brightness", "warmth", "tint", "contrast", "saturation")
 # (key, name, lowest, highest, the slider's track, the words under its ends)
-COLOUR_SLIDERS = (
+COLOUR_SLIDERS = (  # (shown in this order: the user's, 0.7.146)
     ("brightness", "Brightness", -50, 80, "stop:0 #222, stop:1 #fff", ()),
-    ("warmth", "Warmth", -50, 50, "stop:0 #4f8fe0, stop:0.5 #ddd, stop:1 #e8b040",
-     ("cooler (bluer)", "warmer (yellower)")),
-    ("tint", "Tint", -50, 50, "stop:0 #4caf50, stop:0.5 #ddd, stop:1 #c04cc0", ("greener", "pinker")),
     ("contrast", "Contrast", -50, 50, "stop:0 #777, stop:0.5 #999, stop:1 #ddd", ()),
     ("saturation", "Saturation", -50, 50, "stop:0 #8a8a8a, stop:0.5 #b88a8a, stop:1 #e8406a",
      ("less colour", "more colour")),
+    ("warmth", "Warmth", -50, 50, "stop:0 #4f8fe0, stop:0.5 #ddd, stop:1 #e8b040",
+     ("cooler (bluer)", "warmer (yellower)")),
+    ("tint", "Tint", -50, 50, "stop:0 #4caf50, stop:0.5 #ddd, stop:1 #c04cc0", ("greener", "pinker")),
 )
 SLIDER_GAP = 10  # between one slider and the next
 SLIDER_STYLE = ("QSlider::groove:horizontal { height: 6px; border-radius: 3px;"
