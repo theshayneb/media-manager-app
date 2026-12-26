@@ -92,3 +92,49 @@ def test_open_log_notes_what_happens(tmp_path, monkeypatch):
     photos.open_folder(str(pl))
     assert "listed 1, known 1" in log.read_text(encoding="utf-8")
     win.close()
+
+
+def test_edit_panel_not_back_at_start(tmp_path):
+    """Bug 55 (0.7.147): the window's layout saved while editing brought the Edit panel back at the next start."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager.app import build_window
+
+    win = build_window()
+    win.show()
+    win.edit.dock.show()  # (as if saved while editing)
+    win.folders_dock.hide()
+    win.close()
+    again = build_window()
+    again.show()
+    _wait(lambda: False, 0.5)
+    assert not again.edit.dock.isVisible() and not again.combine.dock.isVisible()
+    assert again.media.window_state  # (a layout was saved and read back)
+    again.close()
+
+
+def test_edit_panel_goes_with_the_grid(tmp_path):
+    """Bug 55 (0.7.147): the grid shown while Edit still thought it was open left its panel under Folders."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    pics = tmp_path / "pics"
+    pics.mkdir()
+    Image.new("RGB", (300, 400), "white").save(pics / "a.jpg")
+    from media_manager.app import build_window
+
+    win = build_window()
+    win.show()
+    _wait(lambda: False, 0.5)
+    win.show_kind("photos")
+    win.photos.open_folder(str(pics))
+    _wait(lambda: win.photos.model.item(str(pics / "a.jpg")) is not None, 5)
+    win.edit.enter(str(pics / "a.jpg"))
+    assert win.edit.dock.isVisible() and not win.folders_dock.isVisible()
+    win.photos.stack.setCurrentWidget(win.photos.grid)  # (back to the grid some other way than Edit's buttons)
+    assert not win.edit.active
+    assert not win.edit.dock.isVisible() and win.folders_dock.isVisible()
+    win.close()

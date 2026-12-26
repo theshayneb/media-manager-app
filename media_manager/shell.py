@@ -551,6 +551,11 @@ class MediaWindow(QMainWindow):
             self.restoreGeometry(QByteArray.fromBase64(media.window_geometry.encode()))
         if media.window_state:
             self.restoreState(QByteArray.fromBase64(media.window_state.encode()))
+        # Bug 55 (0.7.147): a layout saved while editing (closed, or restarted for an update, in Edit) brought the Edit
+        # panel back at start, under Folders. Edit's and Combine's panels show only while they're in use.
+        for dock in (self.edit.dock, self.combine.dock):
+            dock.hide()
+        self.folders_dock.show()
         self.folders_dock.installEventFilter(self.keep_width)
         media.dock_sizes.setdefault(self.folders_dock.objectName(), 240)  # (D: its one width, till it's dragged)
         for dock in (self.details_dock, self.tags_dock):  # Details: one width in Photos and Music too
@@ -903,6 +908,15 @@ class MediaWindow(QMainWindow):
 
     def _photo_page(self) -> None:
         """The Folders panel shows only with Photos' list (not in Edit or the big preview)."""
+        if self.kind == "photos" and self.photos.stack.currentWidget() is self.photos.grid and hasattr(self, "combine"):
+            # Bug 55 (0.7.147): the grid back while Edit (or Combine) still thought it was open left its panel
+            # showing under Folders. The grid showing = they're closed.
+            if self.edit.active:
+                self.edit.leave()
+            if self.combine.active:
+                self.combine.leave(back_to_grid=False)
+            self.edit.dock.hide()
+            self.combine.dock.hide()
         if self.kind == "photos":
             self.folders_dock.setVisible(self.photos.stack.currentWidget() is self.photos.grid)
         elif not self.folders_dock.isVisible():

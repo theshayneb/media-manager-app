@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.147
+
+- **Bug 55:** Status: fixed. The Edit panel stayed open under Folders with the photo grid showing (the user saw it in
+  December Daily). Cause: the grid came back while Edit still counted itself open (the exact way wasn't found here),
+  and a window layout saved like that would show the panel again at the next start. Fix: whenever the grid shows,
+  Edit (and Combine) are closed properly — their panel hidden, Folders back; at start both panels are hidden.
+  Test: test_edit_panel_goes_with_the_grid, test_edit_panel_not_back_at_start.
+
 ## 0.7.146
 
 - Print sheet (the user's approved mock-up): the slider card is "Adjustments": Brightness, Contrast, Saturation (new),

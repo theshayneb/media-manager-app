@@ -435,6 +435,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   edit_view.SLIDERS = brightness, shadows, highlights, contrast, sat_all ("Saturation"), yellow ("Warmth"), red
   ("Tint"); panel = cards.Cards with Card "Light & colour" (+ Pick white/Same as last edit), "Detail", "Saturation by
   colour" (sat_red…sat_pink); `_big_rows` = one grid line per slider (tick, name, slider, value, ↺, A; no A for sat_all).
+  Bug 55 (0.7.147): Edit's panel stayed under Folders with the grid shown: shell `_photo_page` (photos.stack
+  currentChanged) closes Edit/Combine whenever the grid shows (edit.leave / combine.leave(back_to_grid=False), docks
+  hidden); after restoreState both docks are hidden and Folders shown. The route the user hit wasn't found.
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps
