@@ -32,6 +32,7 @@ from photo_manager.core.thumbs import open_image
 from photo_manager.ui.preview import CropCanvas
 
 from . import icons, print_size
+from .cards import Card, Cards
 from .photo_edit import SATURATION, SAVED_AS_JPG, Adjustments, Turn, apply, auto, white_balance_at
 from .scrub import make_scrubbable
 from .zoom import Zoom, notches
@@ -99,14 +100,16 @@ def button_row(items: list) -> QWidget:
 ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
 PREVIEW_PIXELS = 2400  # sharp enough for a maximized window
 # (attribute, name, left end, right end, groove colours left -> right)
-SLIDERS = [
-    ("yellow", "Blue ↔ Yellow", "Bluer", "Yellower", ("#3b78d8", "#777777", "#d8b83b")),
-    ("red", "Green ↔ Red", "Greener", "Redder", ("#3bb85a", "#777777", "#d84a3b")),
-    ("contrast", "Contrast", "Less", "More", ("#555555", "#999999")),
-    ("brightness", "Brightness", "Darker", "Brighter", ("#222222", "#dddddd")),  # under Contrast (user's request)
+SLIDERS = [  # (in this order: the user's, 0.7.146)
+    ("brightness", "Brightness", "Darker", "Brighter", ("#222222", "#dddddd")),
     ("shadows", "Shadows", "Darker", "Lighter", ("#111111", "#888888")),
     ("highlights", "Highlights", "Darker", "Brighter", ("#666666", "#eeeeee")),
+    ("contrast", "Contrast", "Less", "More", ("#555555", "#999999")),
+    ("sat_all", "Saturation", "Less colour", "More colour", ("#8a8a8a", "#e8406a")),  # (all colours)
+    ("yellow", "Warmth", "Bluer", "Yellower", ("#3b78d8", "#777777", "#d8b83b")),
+    ("red", "Tint", "Greener", "Redder", ("#3bb85a", "#777777", "#d84a3b")),
 ]
+SLIDER_GAP = 10  # between two slider lines in a card
 DETAIL = [
     ("sharpness", "Sharpness", "None", "More", ("#555555", "#bbbbbb")),
     ("clarity", "Clarity", "Softer", "More punch", ("#666666", "#cccccc")),
@@ -326,15 +329,14 @@ class EditView(QWidget):
         self._last: dict | None = None
         self._result = 0
 
-        sliders = QWidget()
-        sv = QVBoxLayout(sliders)
-        sv.setContentsMargins(0, 0, 8, 0)
+        sliders = Cards()
+        sv = sliders.box
         self.pick_btn = QPushButton("Pick white")
         icons.put(self.pick_btn, "pick")
         self.pick_btn.setCheckable(True)
         self.pick_btn.setAutoDefault(False)
         self.pick_btn.setToolTip("White balance: then click something in the photo that should be white or grey "
-                                 "(a wall, a shirt, clouds). Sets Blue ↔ Yellow and Green ↔ Red.")
+                                 "(a wall, a shirt, clouds). Sets Warmth and Tint.")
         self.pick_btn.toggled.connect(self._picking)
         self.same_btn = QPushButton("Same as last edit")
         self.same_btn.setAutoDefault(False)
@@ -343,21 +345,27 @@ class EditView(QWidget):
         self.same_btn.setEnabled(False)
         self.view.picked.connect(self._picked)
 
-        for heading, rows in (("LIGHT & COLOUR", SLIDERS), ("DETAIL", DETAIL)):
-            sv.addWidget(_heading(heading))
-            self._big_rows(sv, rows)
-        buttons = QHBoxLayout()  # between the adjustments and the colours (the user's layout)
+        # Cards like the Print sheet's (0.7.146, the user's request): Light & colour (Pick white, Same as last
+        # edit at its foot), Detail, Saturation by colour; one line per slider, no end words under it.
+        light = Card("Light & colour")
+        self._big_rows(light.body, SLIDERS)
+        buttons = QHBoxLayout()
         buttons.addWidget(self.pick_btn)
         buttons.addWidget(self.same_btn)
-        sv.addLayout(buttons)
+        buttons.addStretch(1)
+        light.body.addSpacing(4)
+        light.body.addLayout(buttons)
         self.pick_hint = QLabel("Click something white or grey in the photo")
         self.pick_hint.setStyleSheet("color: #e0a040; font-size: 11px;")
         self.pick_hint.setVisible(False)
-        sv.addWidget(self.pick_hint)
+        light.body.addWidget(self.pick_hint)
+        sv.addWidget(light)
+        detail = Card("Detail")
+        self._big_rows(detail.body, DETAIL)
+        sv.addWidget(detail)
 
-        sv.addWidget(_heading("SATURATION", "(less colour ← → more colour)"))
-        rows = [("sat_all", "All colours", "#c8c8c8")] + [
-            (key, name, colour) for (key, name, _h, _r), colour in zip(SATURATION, SAT_COLOURS, strict=True)]
+        colours = Card("Saturation by colour")
+        rows = [(key, name, colour) for (key, name, _h, _r), colour in zip(SATURATION, SAT_COLOURS, strict=True)]
         grid = QGridLayout()
         grid.setHorizontalSpacing(4)
         grid.setVerticalSpacing(6)
@@ -372,7 +380,8 @@ class EditView(QWidget):
             self.values[key], self.numbers[key], self.resets[key] = slider, number, reset
             self.parts[key] = [title, number, slider, reset]
         grid.setColumnStretch(2, 1)
-        sv.addLayout(grid)
+        colours.body.addLayout(grid)
+        sv.addWidget(colours)
         sv.addStretch(1)
 
         self.panel = QScrollArea()  # the sliders: edit_mode puts them in a side panel
@@ -662,13 +671,14 @@ class EditView(QWidget):
 
     # ---------------------------------------------------------------- building
     def _big_rows(self, sv: QVBoxLayout, rows: list) -> None:
-        """Light & colour and Detail: checkbox, name, value; slider with ↺ and A; its two ends below."""
-        for key, name, left, right, colours in rows:
-            grid = QGridLayout()
-            grid.setVerticalSpacing(2)
-            grid.setHorizontalSpacing(4)
+        """Light & colour and Detail: one line each (0.7.146, the user's request): tick, name, slider, value, ↺, A."""
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(4)
+        grid.setVerticalSpacing(SLIDER_GAP)
+        for row, (key, name, _left, _right, colours) in enumerate(rows):
             check = self._check(key, name)
             title, number = QLabel(name), self._number()
+            title.setMinimumWidth(78)
             slider = self._slider(key, name, colours)
             if key in ("sharpness", "noise"):
                 slider.setRange(0, 100)  # no "less sharp" / "noisier" end
@@ -677,27 +687,13 @@ class EditView(QWidget):
             auto_btn.setAutoRaise(True)
             auto_btn.setToolTip(f"Auto: set {name} from the photo")
             auto_btn.clicked.connect(lambda _c=False, key=key: self.set_auto(key))
-            ends = QHBoxLayout()
-            labels = []
-            for text, align in ((left, Qt.AlignmentFlag.AlignLeft), (right, Qt.AlignmentFlag.AlignRight)):
-                label = QLabel(text)
-                label.setStyleSheet("QLabel { color: palette(placeholder-text); font-size: 11px; }"
-                                    "QLabel:disabled { color: #55585e; }")
-                label.setAlignment(align)
-                ends.addWidget(label)
-                labels.append(label)
-            grid.addWidget(check, 0, 0)
-            grid.addWidget(title, 0, 1)
-            grid.addWidget(number, 0, 2)
-            grid.addWidget(slider, 1, 1, 1, 2)
-            grid.addWidget(reset, 1, 3)
-            grid.addWidget(auto_btn, 1, 4)
-            grid.addLayout(ends, 2, 1, 1, 2)
-            grid.setColumnStretch(1, 1)
-            sv.addLayout(grid)
-            sv.addSpacing(8)
+            auto_btn.setVisible(key != "sat_all")  # (Auto doesn't set saturation)
+            for col, w in enumerate((check, title, slider, number, reset, auto_btn)):
+                grid.addWidget(w, row, col)
             self.values[key], self.numbers[key], self.resets[key] = slider, number, reset
-            self.parts[key] = [title, number, slider, reset, auto_btn, *labels]
+            self.parts[key] = [title, number, slider, reset, auto_btn]
+        grid.setColumnStretch(2, 1)
+        sv.addLayout(grid)
 
     def _check(self, key: str, name: str) -> QCheckBox:
         check = QCheckBox()
