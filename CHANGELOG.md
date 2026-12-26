@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.146
+
+- Print sheet (the user's approved mock-up): the slider card is "Adjustments": Brightness, Contrast, Saturation (new),
+  Warmth, Tint; no icon on Brightness, no words under the sliders (they're the tooltips), more room between them.
+  Saturation is kept per photo like the others (older four-value settings still read).
+- Edit (the user's approved mock-up): the sliders in cards like the Print sheet's: Light & colour (Brightness,
+  Shadows, Highlights, Contrast, Saturation, Warmth, Tint; Pick white and Same as last edit at its foot), Detail,
+  Saturation by colour; one line per slider, no words under them. "Blue ↔ Yellow" / "Green ↔ Red" are now Warmth /
+  Tint; Saturation is the old "All colours".
+- Test: test_adjustments_order_and_saturation.
+
 ## 0.7.145
 
 - Print sheet: the small colour notes on a photo ("☀ 20 · warmer", on screen only, never printed) are white on a dark

@@ -429,6 +429,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   print_sheet.saved_sheet = Sheet(saved=True) with one full-page Placed (render: the picture + coloured/fixes only;
   crop_marks/week_labels none); no arrange/turn/save/📌/paper used; _colour_of starts at 0; print_to marks nothing.
   0.7.145 (the user couldn't see them): SheetView's colour_words badge = white text on a dark pill (black 170 alpha).
+  0.7.146 (approved mock-ups): Print sheet card "Adjustments", COLOUR_SLIDERS shown brightness, contrast, saturation,
+  warmth, tint (COLOUR_KEYS = Piece.colour's order: brightness, warmth, tint, contrast, saturation); Piece.saturation
+  → coloured(sat_all); colour setter takes 4 or 5 (old settings); no end words (tooltips), SLIDER_GAP. Edit:
+  edit_view.SLIDERS = brightness, shadows, highlights, contrast, sat_all ("Saturation"), yellow ("Warmth"), red
+  ("Tint"); panel = cards.Cards with Card "Light & colour" (+ Pick white/Same as last edit), "Detail", "Saturation by
+  colour" (sat_red…sat_pink); `_big_rows` = one grid line per slider (tick, name, slider, value, ↺, A; no A for sat_all).
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps

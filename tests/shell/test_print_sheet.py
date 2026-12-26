@@ -655,3 +655,44 @@ def test_a_renamed_saved_sheet_still_prints_again(tmp_path):
     assert print_sheet.looks_like_sheet(str(renamed)) and not print_sheet.is_sheet(str(renamed))
     assert not print_sheet.looks_like_sheet(str(copy))
     assert print_sheet.looks_like_sheet(str(tmp_path / "Week 46 - Sheet 1 (2).jpg"))
+
+
+def test_adjustments_order_and_saturation(tmp_path):
+    """0.7.146 (the user's request): Print sheet's Adjustments = Brightness, Contrast, Saturation, Warmth, Tint;
+    Saturation changes the sheet; Edit's Light & colour = Brightness, Shadows, Highlights, Contrast, Saturation,
+    Warmth, Tint, in cards."""
+    import os
+    from types import SimpleNamespace
+
+    from PIL import Image
+    from PySide6.QtWidgets import QApplication, QLabel, QWidget
+
+    from media_manager import edit_view, print_sheet_window
+
+    QApplication.instance() or QApplication([])
+    assert [k for k, *_ in print_sheet_window.COLOUR_SLIDERS] == [
+        "brightness", "contrast", "saturation", "warmth", "tint"]
+    assert [name for _k, name, *_ in edit_view.SLIDERS] == [
+        "Brightness", "Shadows", "Highlights", "Contrast", "Saturation", "Warmth", "Tint"]
+    piece = print_sheet.Piece("x", 10, 10)
+    piece.colour = (0, 0, 0, 0)  # (kept before 0.7.146: four values)
+    assert piece.colour == (0, 0, 0, 0, 0)
+    image = Image.new("RGB", (20, 20), (150, 110, 100))
+    piece.saturation = 50
+    more = print_sheet.coloured(image, piece).getpixel((5, 5))
+    assert more[0] - more[2] > 50 and "more colour" in print_sheet.colour_words(piece)
+    path = tmp_path / "4x6 Border - p.jpg"
+    image.resize((2400, 3600)).save(path)
+    photos = QWidget()
+    photos.status = QLabel()
+    photos.model = SimpleNamespace(item=lambda _p: None)
+    photos.settings = SimpleNamespace(week_start="sunday")
+    kept = {os.path.normcase(str(path)): [5, 0, 0, 0]}
+    media = SimpleNamespace(printer_profile="", check_colours=[], print_colour=kept, print_brighter={},
+                            print_brighter_last=0, photo_views=[])
+    window = print_sheet_window.PrintSheetWindow(photos, media, [str(path)])
+    assert window.pieces[0].colour == (5, 0, 0, 0, 0)  # an old four-value setting still read
+    window.select(window.pieces[0])
+    window.sliders["saturation"].setValue(20)
+    assert window.pieces[0].saturation == 20
+    window.close()
