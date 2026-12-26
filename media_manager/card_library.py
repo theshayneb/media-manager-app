@@ -31,6 +31,8 @@ LIBRARY = "card-library"
 KEYS = (LIBRARY,)
 NAMES = {LIBRARY: "Card library"}
 CHIPS = ("type", "size", "colors", "themes", "project")  # chips; Brand and Kit are drop-downs (too many values)
+ARRANGE = ("type", "size", "colors", "themes", "brand", "kit")  # Sort by / Group by these (0.7.139, the user's request)
+ARRANGE_KEY = "card:"  # (the Sort / Group boxes' data: "card:themes"…)
 DROPS = ("brand", "kit")
 READ_AGAIN_MS = 30 * 60_000
 FIRST_READ_MS = 45_000  # (not while the app is starting)
@@ -102,6 +104,7 @@ class CardLibrary:
             self.photos.showing_cards = False
             self.shell.cards_side(False)
             leave()
+            self._arrange_items(False)
 
         self.views.leave = leaving
         start = self.views._start
@@ -113,8 +116,14 @@ class CardLibrary:
                 self.photos.showing_cards = False
                 self.shell.cards_side(False)
             start(view)
+            if not is_card_view(view):
+                self._arrange_items(False)
 
         self.views._start = starting
+        self.photos.model.group_fn = self._group_of
+        self.photos.model.sort_fn = self._sort_of
+        self._orders: dict[str, list[str]] = {}
+        self._orders_of: int | None = None
 
     # ---------------------------------------------------------------- where
     def folder(self):  # type: ignore[no-untyped-def]
@@ -163,6 +172,7 @@ class CardLibrary:
                 if c.path:
                     self.by_path.setdefault(os.path.normcase(c.path), c)
             self.read_once = True
+            self._orders_of = None  # (the groups' order made again)
             self.panel.refill()
             if self.active:
                 self._reshow()
@@ -211,6 +221,7 @@ class CardLibrary:
         self.active = key
         photos.model.every_day = None
         photos.hide_labelled = None
+        self._arrange_items(True)
         views._show_sort(view.get("sort") or "name")
         views._show_reverse(view.get("reverse", False))
         online = self.online
@@ -254,6 +265,65 @@ class CardLibrary:
         photos.status.setText(f"{len(self.shown_cards()):,} cards" + (
             f"  ·  {skipped:,} notes are only in OneDrive (not on this PC), so they weren't read" if skipped else ""))
 
+    # ---------------------------------------------------------------- Sort by / Group by a note's values
+    def _arrange_items(self, on: bool) -> None:
+        """Type, Size, Colors, Themes, Brand and Kit in the Sort and Group boxes while Card library is shown."""
+        photos = self.photos
+        for combo in (photos.sort_combo, photos.group_combo):
+            combo.blockSignals(True)
+            for i in reversed(range(combo.count())):
+                if str(combo.itemData(i) or "").startswith(ARRANGE_KEY):
+                    combo.removeItem(i)
+            if on:
+                for key in ARRANGE:
+                    combo.addItem(card_notes.TITLES[key], ARRANGE_KEY + key)
+            now = photos.model.sort_by if combo is photos.sort_combo else photos.model.group_by
+            combo.setCurrentIndex(max(0, combo.findData(now)))
+            combo.blockSignals(False)
+        if not on:
+            model = photos.model
+            if str(model.group_by).startswith(ARRANGE_KEY):
+                model.group_by = "none"
+            if str(model.sort_by).startswith(ARRANGE_KEY):
+                model.sort_by = photos.settings.sort_by if not str(photos.settings.sort_by).startswith(
+                    ARRANGE_KEY) else "name"
+
+    def _order(self, key: str) -> list[str]:
+        if self._orders_of != id(self.cards):
+            self._orders, self._orders_of = {}, id(self.cards)
+        if key not in self._orders:
+            self._orders[key] = card_notes.chip_order(self.cards, key)
+        return self._orders[key]
+
+    def _group_of(self, item, group_by: str) -> list[tuple[tuple, str]]:  # type: ignore[no-untyped-def]
+        """A card's groups for "card:<key>": one per chip that finds it (the Filter's order), else "No <key>"."""
+        if not str(group_by).startswith(ARRANGE_KEY):
+            return []
+        key = group_by[len(ARRANGE_KEY):]
+        card = self.by_path.get(os.path.normcase(item.path))
+        title = card_notes.TITLES.get(key, key)
+        if card is None:
+            return [((2,), f"No {title}")]
+        if key in card_notes.SPLIT:
+            order = self._order(key)
+            chips = card_notes.chips_of(card, key, order)
+            return [((0, order.index(c)), _shown(c)) for c in chips] or [((1,), f"No {title}")]
+        values = card_notes.chips_of(card, key, [])
+        return [((0, v.casefold()), v) for v in values] or [((1,), f"No {title}")]
+
+    def _sort_of(self, item, sort_by: str) -> tuple:  # type: ignore[no-untyped-def]
+        """Sorted by a card's first chip (the Filter's order) or its Brand/Kit; none last."""
+        key = str(sort_by)[len(ARRANGE_KEY):]
+        card = self.by_path.get(os.path.normcase(item.path))
+        if card is None or not str(sort_by).startswith(ARRANGE_KEY):
+            return (2,)
+        if key in card_notes.SPLIT:
+            order = self._order(key)
+            chips = card_notes.chips_of(card, key, order)
+            return (0, order.index(chips[0])) if chips else (1,)
+        values = card_notes.chips_of(card, key, [])
+        return (0, values[0].casefold()) if values else (1,)
+
     def passes(self, item) -> bool:  # type: ignore[no-untyped-def]
         card = self.by_path.get(os.path.normcase(item.path))
         if card is None:
@@ -289,6 +359,11 @@ class CardLibrary:
     def images_folder(self) -> str:
         folder = self.folder()
         return str(folder / card_notes.IMAGES) if folder is not None else ""
+
+def _shown(chip: str) -> str:
+    """A group's heading: the chip with a capital ("christmas" → "Christmas"; "n/a" stays)."""
+    return chip if chip == "n/a" else chip[:1].upper() + chip[1:]
+
 
 def _empty(layout) -> None:  # type: ignore[no-untyped-def]
     while layout.count():

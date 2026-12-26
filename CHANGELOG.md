@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.139
+
+- Card library: Sort and Group by Type, Size, Colors, Themes, Brand or Kit (in the Sort and Group boxes while Card
+  library is shown). A card is in every group its note gives it: a blue and white card is under White and Blue.
+  Groups follow the Filter's order (Themes A to Z); folding one group leaves the card showing in its others.
+
 ## 0.7.138
 
 - Card library's Filter is a card per property: Type, Size, Colors, Themes, Project, and Brand & Kit together.

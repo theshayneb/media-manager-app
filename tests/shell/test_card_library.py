@@ -244,3 +244,51 @@ def test_comma_lists_are_separate_values():
     themes = card_notes.facets([card], "themes")
     assert [t for t, _n in themes] == card_notes.OPTIONS["themes"]  # no chip of its own
     assert dict(themes)["thanksgiving"] == 1 and dict(themes)["christmas"] == 1
+
+
+def test_cards_sorted_and_grouped_by_their_notes(tmp_path):
+    """0.7.139 (the user's request): Sort by / Group by Type, Size, Colors, Themes, Brand, Kit; a card with two colours
+    is in both groups."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager import card_library
+    from media_manager.app import build_window
+    from photo_manager.ui.grid import GroupHeader
+
+    vault, folder = _vault(tmp_path)
+    win = build_window()
+    win.media.obsidian_vault = str(vault)
+    lib = win.card_library
+    lib.read()
+    assert _wait(lambda: lib.read_once and not lib.reading)
+    win.fill()
+    win._clicked(win._item("photos", card_library.LIBRARY))
+    photos = win.photos
+    assert _wait(lambda: len(photos.model.items) == 3)
+    group, sort = photos.group_combo, photos.sort_combo
+    assert group.findData("card:themes") >= 0 and sort.findData("card:brand") >= 0
+    group.setCurrentIndex(group.findData("card:colors"))
+    model = photos.model
+    heads = [r.title for r in model.rows if isinstance(r, GroupHeader)]
+    assert heads == ["White", "Red", "Green", "Blue"]  # (the Filter's order: the user's list)
+    card0 = str(folder / "Images" / "card0.png")
+    assert len(model.rows_of(card0)) == 2 and len(model.items) == 3  # in White and Blue; still 3 cards
+    assert lib.view(card_library.LIBRARY)["group"] == "card:colors"  # kept with Card library
+    photos.grid.toggle_group("White")  # folded: its copy hidden, Blue's still shown
+    first, second = model.rows_of(card0)
+    assert photos.grid.isRowHidden(first) and not photos.grid.isRowHidden(second)
+    photos.grid.selectAll()
+    assert photos.grid.selected_paths().count(card0) == 1
+    photos.grid.toggle_group("White")
+    sort.setCurrentIndex(sort.findData("card:colors"))
+    group.setCurrentIndex(group.findData("none"))
+    assert [i.name for i in model.items] == ["card0.png", "card1.png", "card2.png"]  # white, red, green
+    group.setCurrentIndex(group.findData("card:kit"))
+    assert [r.title for r in model.rows if isinstance(r, GroupHeader)] == ["Frosty"]
+    other = tmp_path / "Other"
+    other.mkdir()
+    photos.open_folder(str(other))  # left: the boxes are Photos' own again
+    assert group.findData("card:themes") < 0 and sort.findData("card:brand") < 0
+    assert not str(model.group_by).startswith("card:") and not str(model.sort_by).startswith("card:")

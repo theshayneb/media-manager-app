@@ -274,6 +274,12 @@ class PhotoModel(QAbstractListModel):
         # Media Manager: what was read from each photo, kept between folders and runs (see meta_cache)
         self.listing = None  # Media Manager: a label view's own list of photos (see scan)
         self.skip_reading = None  # Media Manager (the Library): path -> True for a file not to be read (only online)
+        # Media Manager (Card library): groupings/sorts of its own — group_fn(item, group_by) -> [(key, title)…] for a
+        # group_by not in GROUPS (an item may be in several groups: shown once in each), sort_fn(item, sort_by) -> key
+        self.group_fn = None
+        self.sort_fn = None
+        self._rows_of: dict[str, list[int]] = {}
+        self.row_groups: list[str] = []
         self.meta_cache = MetaCache(cache_dir.parent / "photo-meta.json" if cache_dir is not None else None)
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
@@ -318,9 +324,15 @@ class PhotoModel(QAbstractListModel):
         self.items = [i for i in self.all_items if self.filter_fn is None or self.filter_fn(i)]
         self._sort_items()
         rows: list[Item | GroupHeader] = []
-        if self.group_by in GROUPS and self.group_by != "none":
+        row_groups: list[str] = []
+        custom = self.group_fn is not None and self.group_by not in GROUPS and self.group_by != "none"
+        if custom or (self.group_by in GROUPS and self.group_by != "none"):
             groups: dict[tuple, tuple[str, list[Item]]] = {}
             for item in self.items:
+                if custom:
+                    for key, title in self.group_fn(item, self.group_by) or []:
+                        groups.setdefault(key, (title, []))[1].append(item)
+                    continue
                 if self.group_by == "folder":
                     try:
                         sub = os.path.relpath(os.path.dirname(item.path), self.folder) if self.folder else "."
@@ -334,6 +346,7 @@ class PhotoModel(QAbstractListModel):
                     key = (0, day.year, day.month, day.day)
                     groups.setdefault(key, (f"{day:%A, %B} {day.day}, {day.year}", []))
             ordered: list[Item] = []
+            placed: set[int] = set()
             keys = sorted(groups)
             if self.reverse:  # (groups too; "No date taken" stays last)
                 keys = [k for k in reversed(keys) if k != (1,) or self.group_by not in DATE_GROUPS] + \
@@ -350,21 +363,41 @@ class PhotoModel(QAbstractListModel):
                 if years and year:
                     header.parent, header.shown = year, title.rsplit(" ", 1)[0]
                 rows.append(header)
+                row_groups.append("")
                 for m in members:
+                    if custom:  # (in several groups: the first is its own; all kept for is_hidden)
+                        if id(m) in placed:
+                            m.extra["groups"].append(title)
+                            continue
+                        placed.add(id(m))
+                        m.extra["groups"] = [title]
+                    else:
+                        m.extra.pop("groups", None)
                     m.extra["group"] = title
                     if years:
                         m.extra["year"] = year
                     else:
                         m.extra.pop("year", None)
                 rows.extend(members)
+                row_groups.extend([title] * len(members))
                 ordered.extend(members)
+            if custom:
+                seen_ids: set[int] = set()
+                ordered = [i for i in ordered if not (id(i) in seen_ids or seen_ids.add(id(i)))]
             self.items = ordered
         else:
             rows = list(self.items)
+            row_groups = [""] * len(rows)
             for item in self.items:
                 item.extra.pop("group", None)
+                item.extra.pop("groups", None)
         self.rows = rows
-        self._row_of = {os.path.normcase(r.path): n for n, r in enumerate(rows) if isinstance(r, Item)}
+        self.row_groups = row_groups
+        self._rows_of = {}
+        for n, r in enumerate(rows):
+            if isinstance(r, Item):
+                self._rows_of.setdefault(os.path.normcase(r.path), []).append(n)
+        self._row_of = {k: v[0] for k, v in self._rows_of.items()}
         self.endResetModel()
 
     def month_days(self) -> list[date]:
@@ -403,6 +436,8 @@ class PhotoModel(QAbstractListModel):
             self.items.sort(key=lambda i: (i.mtime, _natural_key(i.name)))
         elif self.sort_by == "size":
             self.items.sort(key=lambda i: (i.size, _natural_key(i.name)))
+        elif self.sort_fn is not None and self.sort_by not in ("name", "date", "modified", "size"):
+            self.items.sort(key=lambda i: (self.sort_fn(i, self.sort_by), _natural_key(i.name)))
         else:
             self.items.sort(key=lambda i: _natural_key(i.name))
         if self.reverse:  # Media Manager: reversed, but photos with no date taken stay at the end
@@ -461,8 +496,24 @@ class PhotoModel(QAbstractListModel):
             return r if isinstance(r, GroupHeader) else None
         return None
 
+    def rows_of(self, path: str) -> list[int]:
+        """Media Manager: every row showing this file (Card library's groupings show a card in each of its groups)."""
+        return self._rows_of.get(os.path.normcase(path), [])
+
+    def row_hidden(self, row: int) -> bool:
+        """Media Manager: this row is inside a collapsed group (by the row's own group)."""
+        r = self.rows[row] if 0 <= row < len(self.rows) else None
+        if not isinstance(r, Item):
+            return False
+        group = self.row_groups[row] if row < len(self.row_groups) else ""
+        if group and "groups" in r.extra:
+            return self.grouped and group in self.collapsed
+        return self.is_hidden(r)
+
     def is_hidden(self, item: Item) -> bool:
         """True when the item is inside a collapsed group."""
+        if "groups" in item.extra:  # (Media Manager: in several groups: hidden when all of them are collapsed)
+            return self.grouped and all(g in self.collapsed for g in item.extra["groups"])
         return self.grouped and (item.extra.get("group") in self.collapsed or
                                  (self.group_by == "yearmonth" and item.extra.get("year") in self.collapsed))
 
@@ -521,8 +572,7 @@ class PhotoModel(QAbstractListModel):
         else:
             item.thumb = QPixmap.fromImage(image)
             item.thumb_state = "done"
-        row = self.row_of(path)
-        if row >= 0:
+        for row in self.rows_of(path):
             self._changed(row)
 
     def set_meta(self, metas: dict[str, Meta]) -> bool:
@@ -537,8 +587,7 @@ class PhotoModel(QAbstractListModel):
                     continue
                 changed = True
                 item.meta = meta
-                row = self.row_of(path)
-                if row >= 0:
+                for row in self.rows_of(path):
                     self._changed(row)
         if self.meta_cache.dirty:
             self._save_timer.start()
@@ -580,8 +629,8 @@ class PhotoModel(QAbstractListModel):
         item = self.item(path)
         if item:
             item.thumb, item.thumb_state = None, "none"
-            if self.row_of(path) >= 0:
-                self._changed(self.row_of(path))
+            for row in self.rows_of(path):
+                self._changed(row)
 
     def remove_paths(self, paths: list[str]) -> None:
         gone = {os.path.normcase(p) for p in paths}
@@ -1025,7 +1074,7 @@ class ThumbGrid(QListView):
         model = self.photo_model()
         sel = self.selectionModel()
         for row, r in enumerate(model.rows):
-            hidden = (isinstance(r, Item) and model.is_hidden(r)) or \
+            hidden = (isinstance(r, Item) and model.row_hidden(row)) or \
                 (isinstance(r, GroupHeader) and bool(r.parent) and r.parent in model.collapsed)  # (its year folded)
             if self.isRowHidden(row) != hidden:
                 self.setRowHidden(row, hidden)
@@ -1146,12 +1195,12 @@ class ThumbGrid(QListView):
         if not add:
             sel.clearSelection()
         first = None
-        for path in paths:
-            row = model.row_of(path)
+        for path in paths:  # (Media Manager: the first shown row of a file that's in several groups)
+            row = next((r for r in model.rows_of(path) if not self.isRowHidden(r)), -1)
             if row >= 0 and not self.isRowHidden(row):
                 sel.select(model.index(row), sel.SelectionFlag.Select)
                 first = first if first is not None else row
-        target = model.row_of(current) if current else first
+        target = next((r for r in model.rows_of(current) if not self.isRowHidden(r)), -1) if current else first
         if target is not None and target >= 0 and self.isRowHidden(target):
             target = first
         if target is not None and target >= 0:
@@ -1160,7 +1209,8 @@ class ThumbGrid(QListView):
     def selected_paths(self) -> list[str]:
         model = self.photo_model()
         rows = sorted(i.row() for i in self.selectionModel().selectedIndexes())
-        return [item.path for item in (model.item_at(r) for r in rows) if item]
+        return list(dict.fromkeys(item.path for item in (model.item_at(r) for r in rows) if item))  # (Media Manager:
+        # a card shown in two groups is one file)
 
     def current_path(self) -> str | None:
         item = self.photo_model().item_at(self.currentIndex().row())

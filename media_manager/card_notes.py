@@ -338,3 +338,20 @@ def facets(cards: list[Card], key: str) -> list[tuple[str, int]]:
     chips = OPTIONS[key] + extras
     found = [card_pieces(card, key) for card in cards]
     return [(chip, sum(1 for have in found if have & chip_pieces(key, chip))) for chip in chips]
+
+
+def chip_order(cards: list[Card], key: str) -> list[str]:
+    """The chips in the Filter's order (Themes A to Z, n/a last), also the groups' order."""
+    chips = [c for c, _n in facets(cards, key)]
+    if key == "themes":
+        chips.sort(key=lambda c: (c.casefold() == "n/a", c.casefold()))
+    return chips
+
+
+def chips_of(card: Card, key: str, order: list[str]) -> list[str]:
+    """The chips that find this card (its groups), in order. Brand/Kit: its value."""
+    if key not in SPLIT:
+        return [v for v in card.values(key) if v]
+    have = card_pieces(card, key)
+    return [c for c in order if have & chip_pieces(key, c)]
+

@@ -404,6 +404,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.138 (approved mock-up, without its top Filter card): FilterPanel = one cards.Card per CHIPS key + one for DROPS
   ("Brand & Kit"), made by refill (`_card`); header Clear per card (`clears`, `_clear(keys)`, shown by show_counts);
   0-count chips hidden (kept while chosen); Themes A to Z, n/a last.
+  0.7.139 (the user's request; they chose "every group it has"): Sort/Group by ARRANGE (type, size, colors, themes,
+  brand, kit) = combo data "card:<key>" added to photos.sort_combo/group_combo by CardLibrary._arrange_items while
+  shown (taken out on leave); `_group_of`/`_sort_of` via hooks changed inside photo_manager's grid: PhotoModel.group_fn
+  (an item in several groups: rows repeat it, `rows_of`/`row_groups`/`row_hidden`, extra["groups"], items deduped),
+  sort_fn; apply_hidden by row, select_paths picks a shown row, selected_paths deduped, thumbs/meta repaint every row.
+  card_notes.chip_order (= the Filter's order) / chips_of; headings capitalised (`_shown`).
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes folder (Images = the untouched cards) is ever written, renamed,
   moved, recycled, tagged, nor any new file put there: `protect.py` (folders = card_library's; install() wraps
