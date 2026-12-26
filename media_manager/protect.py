@@ -1,5 +1,6 @@
 """Folders Media Manager never changes (no Qt; 0.7.133, the user's rule): the Obsidian notes' Images folder holds the
-"untouched" cards. Nothing in it is ever written, renamed, moved, sent to the Recycle Bin or tagged. A new copy
+"untouched" cards. Nothing in it is ever written, renamed, moved, sent to the Recycle Bin or tagged, except a colour
+label (0.7.149, the user's request). A new copy
 (Print size, Edit's copy) is always saved, wherever it goes, under a free name (0.7.140: never an existing file).
 Guarded where Photo Manager changes files (fileops, ExifTool's writes, Convert, Crop) and where Media Manager saves
 edits (photo_edit.save_edit), so no button can get round it."""
@@ -38,6 +39,20 @@ def check(*paths: str) -> None:
     """Raise OSError if any path is protected."""
     if any(protected(p) for p in paths if p):
         raise PermissionError(MESSAGE)
+
+
+LABEL = "-XMP-xmp:Label="
+CLEARS = {"-P", "-XMP-xmp:Rating=", "-XMP-xmpDM:Good="}  # (Labels' None also clears Star and Bookmark)
+labelled: Callable[[str, str], None] = lambda path, label: None  # noqa: E731 (set by card_library: noted)
+
+
+def label_only(args: list[str]) -> str | None:
+    """The colour label these ExifTool args write, if that's all they do (else None). The one change allowed on a card
+    (0.7.149, the user's request: "I'd like to be able to use the color labels on things in the Images folder")."""
+    labels = [a[len(LABEL):] for a in args if a.startswith(LABEL)]
+    if len(labels) != 1 or any(a not in CLEARS and not a.startswith(LABEL) for a in args):
+        return None
+    return labels[0]
 
 
 def install() -> None:
@@ -81,7 +96,13 @@ def install() -> None:
 
     def safe_write(self, path: str, args: list[str]) -> str | None:  # type: ignore[no-untyped-def]
         if protected(path):
-            return MESSAGE
+            label = label_only(args)
+            if label is None:
+                return MESSAGE
+            error = write(self, path, args)  # (colour labels are allowed on cards: the user's request, 0.7.149)
+            if error is None:
+                labelled(path, label)
+            return error
         return write(self, path, args)
 
     exiftool.ExifTool.write = safe_write

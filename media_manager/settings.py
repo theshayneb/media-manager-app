@@ -59,6 +59,7 @@ class MediaSettings:
     obsidian_vault: str = ""  # the Obsidian vault (obsidian.py; "" = Documents\Dashboard)
     card_notes_folder: str = ""  # the cards' notes (card_notes; "" = <vault>\Hobbies\Digital Craft Supplies)
     card_views: dict = field(default_factory=dict)  # Card library / Planned cards: group, sort, reverse, filters
+    card_labels: dict = field(default_factory=dict)  # card picture's name (lower case) → its colour label (0.7.149)
     song_notes_on: bool = False  # Keep → a note for the song in the vault (song_notes.py)
     song_notes_folder: str = ""  # where in the vault ("" = its top folder)
     song_notes_template: str = ""  # the template note, in the vault ("" = song_notes.DEFAULT_TEMPLATE)

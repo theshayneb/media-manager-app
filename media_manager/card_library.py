@@ -32,6 +32,7 @@ KEYS = (LIBRARY,)
 NAMES = {LIBRARY: "Card library"}
 CHIPS = ("type", "size", "colors", "themes", "project")  # chips; Brand and Kit are drop-downs (too many values)
 ARRANGE = ("type", "size", "colors", "themes", "brand", "kit")  # Sort by / Group by these (0.7.139, the user's request)
+ARRANGE_TITLES = {"size": "Card size"}  # (in the Sort/Group boxes, beside Photos' file "Size")
 ARRANGE_KEY = "card:"  # (the Sort / Group boxes' data: "card:themes"…)
 DROPS = ("brand", "kit")
 READ_AGAIN_MS = 30 * 60_000
@@ -78,6 +79,7 @@ class CardLibrary:
         from . import protect
 
         protect.folders = self.protected_folders
+        protect.labelled = self._labelled
         protect.install()  # (no untouched card is ever written, renamed, moved, deleted or tagged)
         read = self.photos._read_meta
 
@@ -276,8 +278,8 @@ class CardLibrary:
                 if str(combo.itemData(i) or "").startswith(ARRANGE_KEY):
                     combo.removeItem(i)
             if on:
-                for key in ARRANGE:
-                    combo.addItem(card_notes.TITLES[key], ARRANGE_KEY + key)
+                for key in ARRANGE:  # ("Card size": Photos' own "Size" = the file's bytes; 0.7.149)
+                    combo.addItem(ARRANGE_TITLES.get(key, card_notes.TITLES[key]), ARRANGE_KEY + key)
             now = photos.model.sort_by if combo is photos.sort_combo else photos.model.group_by
             combo.setCurrentIndex(max(0, combo.findData(now)))
             combo.blockSignals(False)
@@ -341,7 +343,20 @@ class CardLibrary:
         from photo_manager.core.metadata import Meta
 
         d = card.day
-        return Meta(date_taken=datetime(d.year, d.month, d.day, 12) if d else None, date_source="card note")
+        label = self.media.card_labels.get(os.path.basename(card.path).lower(), "") if card.path else ""
+        return Meta(date_taken=datetime(d.year, d.month, d.day, 12) if d else None, date_source="card note",
+                    label=label)
+
+    def _labelled(self, path: str, label: str) -> None:
+        """A card's colour label, written into its picture (protect: the one change allowed), noted here so Card
+        library shows it without reading every picture (0.7.149)."""
+        key = os.path.basename(path).lower()  # (by name, like the notes find their pictures: the same on every PC)
+        labels = dict(self.media.card_labels)
+        if label:
+            labels[key] = label
+        else:
+            labels.pop(key, None)
+        self.media.card_labels = labels
 
     def copy_edits_to(self, path: str) -> str:
         """Edit's Save on an untouched card (in the notes' Images folder, the user's rule): a copy in the Project Life

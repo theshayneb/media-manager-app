@@ -440,9 +440,14 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   hidden); after restoreState both docks are hidden and Folders shown. The route the user hit wasn't found.
   0.7.148 (the user saw no change on paper): print_sheet.STRENGTH = 2 (coloured: a notch = 2 of Edit's, capped ±100);
   Brightness slider −50…50; BRIGHTER 21 → 11 (the same look). test_sliders_change_the_printed_sheet.
+  0.7.149: Card library's Sort/Group "Card size" (ARRANGE_TITLES; Photos' own "Size" = file bytes, the user mixed them
+  up). Colour labels allowed on cards (the user's request): protect.label_only(args) (Label= alone, + Labels' None
+  clears) → safe_write writes it and calls protect.labelled → CardLibrary._labelled = media.card_labels (picture name
+  lower case → label; synced); CardLibrary._meta gives it to the card's Meta.
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
-  written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps
+  written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52; a colour label is the
+  one tag allowed, 0.7.149, the user's request): `protect.py` (folders = card_library's; install() wraps
   fileops recycle/move/copy/rename/move_one, ExifTool.write, main_window's convert_file/save_crop; save_edit and
   save_print check). Edit's Save on a card = `photos.copy_edits_to` (card_library) → a copy in the print folder
   ("<name> - edited"/" - journaled"; no print folder: not saved), photo_edit.save_edit(copy_to=).

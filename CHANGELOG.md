@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.149
+
+- Card library: the Sort and Group boxes say "Card size" for the size in the card's note. Photos' own "Size" (the
+  file's size in bytes) was beside it under the same name, and sorting by it mixed square and 3x4 cards.
+- Colour labels on cards (the user's request): a colour label (and Labels' None) is now the one change allowed on a
+  picture in the notes' Images folder. Nothing else is ever written there (no keywords, dates, Star, renames, moves,
+  edits). Card library shows the label at once: it's noted in media.card_labels by the picture's name.
+- Test: test_nothing_in_the_vault_is_ever_changed (labels allowed, everything else still refused),
+  test_cards_sorted_and_grouped_by_their_notes (no two Sort entries share a name).
+
 ## 0.7.148
 
 - Print sheet (the user's request: two sheets with different sliders looked the same on paper): checked — every

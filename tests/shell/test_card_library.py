@@ -217,7 +217,29 @@ def test_nothing_in_the_vault_is_ever_changed(tmp_path):
     assert fileops.rename({str(card): str(card.with_name("renamed.png"))})[0] == {}
     copied, failed = fileops.copy([str(prints)], str(folder / "Images"))  # nothing new put in there either
     assert copied == {} and failed
-    assert ExifTool.write(None, str(card), ["-XMP:Label=Red"]) == protect.MESSAGE
+    assert ExifTool.write(None, str(card), ["-XMP:Label=Red"]) == protect.MESSAGE  # (not Photos' label tag)
+    # 0.7.149 (the user's request): a colour label is the one thing a card may get; nothing else, not even with it
+    from photo_manager.core.metadata import flag_args, keyword_args, label_args
+
+    assert protect.label_only(label_args("Red")) == "Red" and protect.label_only(label_args("")) == ""
+    assert protect.label_only(label_args("") + flag_args("Star", False)[1:] + flag_args("Bookmark", False)[1:]) == ""
+    assert protect.label_only(flag_args("Star", True)) is None
+    assert protect.label_only(label_args("Red") + flag_args("Star", True)[1:]) is None
+    assert protect.label_only(label_args("Red") + keyword_args(str(card), ["x"])) is None
+    if win.photos.et is not None:
+        assert win.photos.et.write(str(card), label_args("Red")) is None
+        assert win.photos.et.read([str(card)], ["-XMP:Label"])[0].get("XMP:Label") == "Red"
+        assert win.media.card_labels == {"card0.png": "Red"}
+        assert win.photos.et.write(str(card), keyword_args(str(card), ["x"])) == protect.MESSAGE
+        assert win.photos.et.write(str(card), label_args("")) is None and win.media.card_labels == {}
+        card.write_bytes(before)
+    from media_manager import card_notes
+
+    win.card_library._labelled(str(card), "Green")  # (Card library shows it without reading the picture)
+    shown = card_notes.Card(note="Snow day journal.md", image="card0.png", path=str(card))
+    assert win.card_library._meta(shown).label == "Green"
+    win.card_library._labelled(str(card), "")
+    assert win.card_library._meta(shown).label == ""
     with pytest.raises(PermissionError):
         photo_edit.save_edit(str(card), photo_edit.Adjustments())
     with pytest.raises(PermissionError):
@@ -286,6 +308,9 @@ def test_cards_sorted_and_grouped_by_their_notes(tmp_path):
     assert _wait(lambda: len(photos.model.items) == 3)
     group, sort = photos.group_combo, photos.sort_combo
     assert group.findData("card:themes") >= 0 and sort.findData("card:brand") >= 0
+    # 0.7.149: the user picked Photos' file "Size" thinking it was the card's: no two entries share a name
+    names = [sort.itemText(i) for i in range(sort.count())]
+    assert len(names) == len(set(names)) and sort.itemText(sort.findData("card:size")) == "Card size"
     group.setCurrentIndex(group.findData("card:colors"))
     model = photos.model
     heads = [r.title for r in model.rows if isinstance(r, GroupHeader)]
