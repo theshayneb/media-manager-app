@@ -29,7 +29,7 @@ MARGIN = 75                   # 1/8 in kept clear at every edge (no printer prin
 MARK = 300                    # crop marks: 0.5 in long (the user's approved mock-up; were 0.15 in)
 MARK_GAP = 12                 # … starting this far from the photo
 MARK_COLOUR = (200, 200, 200)  # light grey
-BRIGHTER = 21                 # the user's External Editor brightness layer (21%)
+BRIGHTER = 11                 # the user's External Editor brightness layer (21%): 11 notches × STRENGTH 2 (0.7.148)
 
 
 @dataclass
@@ -316,14 +316,17 @@ def brighter(image: Image.Image, amount: int) -> Image.Image:
     return apply(image, Adjustments(brightness=max(-100, min(100, amount))))
 
 
+STRENGTH = 2  # a Print sheet slider's notch = this many of Edit's (its ±50 = Edit's ±100)
+
+
 def coloured(image: Image.Image, piece: Piece) -> Image.Image:
     """The photo as it goes on the sheet: its Adjustments (brightness, warmth, tint, contrast, saturation)."""
     if not any(piece.colour):
         return image
     from .photo_edit import Adjustments, apply
 
-    def cap(v: int) -> int:
-        return max(-100, min(100, v))
+    def cap(v: int) -> int:  # one notch = STRENGTH of Edit's (0.7.148: the user saw no change on paper)
+        return max(-100, min(100, v * STRENGTH))
 
     return apply(image, Adjustments(brightness=cap(piece.brighter), yellow=cap(piece.warmth), red=cap(piece.tint),
                                     contrast=cap(piece.contrast), sat_all=cap(piece.saturation)))

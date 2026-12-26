@@ -696,3 +696,27 @@ def test_adjustments_order_and_saturation(tmp_path):
     window.sliders["saturation"].setValue(20)
     assert window.pieces[0].saturation == 20
     window.close()
+
+
+def test_sliders_change_the_printed_sheet():
+    """0.7.148 (the user saw two sheets alike): each slider changes the rendered sheet clearly; a notch = STRENGTH of
+    Edit's."""
+    import numpy as np
+    from PIL import Image
+
+    from media_manager.photo_edit import Adjustments, apply
+
+    y, x = np.mgrid[0:60, 0:90]
+    rgb = np.stack([120 + 80 * x / 90, 90 + 60 * y / 60, 70 + 100 * (1 - x / 90)], axis=2)
+    image = Image.fromarray(rgb.astype("uint8"))
+    for key, edit_key in (("brighter", "brightness"), ("contrast", "contrast"), ("saturation", "sat_all")):
+        piece = print_sheet.Piece("x", 90, 60)
+        setattr(piece, key, 25)
+        out = print_sheet.coloured(image, piece)
+        assert np.array_equal(np.asarray(out), np.asarray(apply(image, Adjustments(**{edit_key: 50}))))
+        sheet = print_sheet.Sheet(False, [print_sheet.Placed(piece, 900, 900, False)])
+        plain = print_sheet.Piece("x", 90, 60)
+        before = print_sheet.Sheet(False, [print_sheet.Placed(plain, 900, 900, False)])
+        a = np.asarray(print_sheet.render(sheet, {"x": image})).astype(float)[900:960, 900:990]
+        b = np.asarray(print_sheet.render(before, {"x": image})).astype(float)[900:960, 900:990]
+        assert np.abs(a - b).mean() > 8, key  # (well over what a printer's paper could hide)

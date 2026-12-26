@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.148
+
+- Print sheet (the user's request: two sheets with different sliders looked the same on paper): checked — every
+  slider does change the printed sheet (render → to_printer), but gently. Each notch now counts double
+  (print_sheet.STRENGTH = 2: a slider's ±50 = Edit's strongest ±100); Brightness runs −50…+50 like the others. The
+  starting brightness is 11 (was 21), so an untouched photo prints as before.
+- Test: test_sliders_change_the_printed_sheet.
+
 ## 0.7.147
 
 - **Bug 55:** Status: fixed. The Edit panel stayed open under Folders with the photo grid showing (the user saw it in

@@ -39,7 +39,7 @@ PIN_STYLE = ("QToolButton { padding: 1px 6px; } QToolButton:checked { background
 COLOUR_KEYS = ("brightness", "warmth", "tint", "contrast", "saturation")
 # (key, name, lowest, highest, the slider's track, the words under its ends)
 COLOUR_SLIDERS = (  # (shown in this order: the user's, 0.7.146)
-    ("brightness", "Brightness", -50, 80, "stop:0 #222, stop:1 #fff", ()),
+    ("brightness", "Brightness", -50, 50, "stop:0 #222, stop:1 #fff", ()),
     ("contrast", "Contrast", -50, 50, "stop:0 #777, stop:0.5 #999, stop:1 #ddd", ()),
     ("saturation", "Saturation", -50, 50, "stop:0 #8a8a8a, stop:0.5 #b88a8a, stop:1 #e8406a",
      ("less colour", "more colour")),
