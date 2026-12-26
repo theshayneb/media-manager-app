@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.151
+
+- **Bug 56:** Status: fixed. Cards labelled red came and went in December Daily, or sat in "No date taken". Cause: a
+  label view looks for its photos only in Camera Roll and Project Life, so it never found cards; they showed only when
+  still loaded from Card library, dated by the picture (none) instead of their note. Fix: a label view also lists the
+  cards with its label (CardLibrary.labelled_files), and a labelled card's details always come from its note (its
+  Date, its label), even when a read of the picture is remembered; an open label view takes them in once the card
+  notes are read. Test: test_labelled_cards_in_december_daily.
+- December Daily's day boxes leave room for the grid's scrollbar (it covered day 31's box, the user's screenshot).
+
 ## 0.7.150
 
 - Card library (the user's request): a Note button on Photos' top bar, right after Open, shown only while Card

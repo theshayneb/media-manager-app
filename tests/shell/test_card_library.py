@@ -406,3 +406,47 @@ def test_where_edits_are_saved(tmp_path):
     out = save(card, text)
     assert os.path.dirname(out) == str(prints) and card.read_bytes() == before
     win.close()
+
+
+def test_labelled_cards_in_december_daily(tmp_path):
+    """0.7.151 (the user saw red cards come and go in December Daily, or sit in "No date taken"): a label view lists
+    the cards with its label (they're not in Camera Roll or Project Life), dated by their note, never by the picture
+    (even when a read of the picture, with no date, is remembered)."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager.app import build_window
+    from media_manager.photo_views import KEY
+    from photo_manager.core.metadata import Meta
+    from photo_manager.ui.grid import GroupHeader
+
+    vault, folder = _vault(tmp_path)
+    prints = tmp_path / "Project Life"
+    prints.mkdir()
+    win = build_window()
+    win.show()
+    win.media.obsidian_vault = str(vault)
+    win.media.print_folder = str(prints)
+    photos = win.photos
+    win.photo_views.look = lambda: None
+    lib = win.card_library
+    lib.read()
+    assert _wait(lambda: lib.read_once and not lib.reading)
+    card1 = folder / "Images" / "card1.png"  # (its note: Day 20 number, 2026-12-20)
+    lib._labelled(str(card1), "Red")
+    st = card1.stat()
+    photos.model.meta_cache.put(str(card1), st.st_size, st.st_mtime, Meta(label="Red"))  # (the picture, read once)
+    view = {"id": "dd", "name": "December Daily", "folder": str(prints), "label": "Red", "group": "none",
+            "sort": "date"}
+    win.media.photo_views.append(view)
+    win.fill()
+    win._clicked(win._item("photos", KEY + "dd"))
+    assert _wait(lambda: photos.model.item(str(card1)) is not None)
+    item = photos.model.item(str(card1))
+    assert item.meta.date_taken is not None and item.meta.date_taken.date().isoformat() == "2026-12-20"
+    photos.apply_filter()
+    heads = [r.title for r in photos.model.rows if isinstance(r, GroupHeader) and not r.empty]
+    assert heads == ["Sunday, December 20, 2026"]
+    assert photos.model.item(str(folder / "Images" / "card0.png")) is None  # (no label: not in it)
+    win.close()

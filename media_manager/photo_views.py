@@ -290,6 +290,8 @@ class PhotoViews:
 
         def listing() -> list:  # the photos with the label, from every folder (and the open one's, known now)
             found = {os.path.normcase(p): (p, k, st) for p, k, st in index.found(label)}
+            for p, k, st in getattr(photos, "labelled_cards", lambda _label: [])(label):  # (Card library's, 0.7.151)
+                found.setdefault(os.path.normcase(p), (p, k, st))
             for item in photos.model.all_items:
                 if item.meta and item.meta.label == label and os.path.normcase(item.path) not in found:
                     try:

@@ -226,12 +226,23 @@ class DayStrip(QWidget):
 
     def _place(self) -> None:
         r = self.grid.contentsRect()
-        rows, _boxes = self._layout(r.width())
+        width = r.width() - self.scrollbar_room()
+        rows, _boxes = self._layout(width)
         height = TOP + rows * (BOX + GAP) + 8
         if self.grid.viewportMargins().top() != height:
             self.grid.setViewportMargins(0, height, 0, 0)
-        self.setGeometry(r.left(), r.top(), r.width(), height)
+        self.setGeometry(r.left(), r.top(), width, height)
         self.raise_()
+
+    def scrollbar_room(self) -> int:
+        """The grid's scrollbar's width, always left free on the right (0.7.151: it covered day 31's box), so the
+        boxes don't jump as it comes and goes."""
+        from PySide6.QtWidgets import QStyle
+
+        if self.grid.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff:
+            return 0
+        bar = self.grid.verticalScrollBar()
+        return max(bar.sizeHint().width(), self.grid.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent))
 
     # ---------------------------------------------------------------- drawing
     def paintEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802

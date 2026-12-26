@@ -447,6 +447,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.150 (the user's request): bars' `photos.note_action` "Note" (icon "note") right after Open, visible only while Card
   library is shown (CardLibrary._note_button in show/leaving/starting) → photos.open_card_note = CardLibrary.open_note
   (note_of(selected picture) → QDesktopServices obsidian://open?path=<the .md>).
+  Bug 56 (0.7.151): label views (December Daily) list Card library's cards with their label (photos.labelled_cards =
+  CardLibrary.labelled_files, media.card_labels); `_from_note` (in Card library, or labelled) → read_meta gives the
+  note's Meta, and a model.regroup wrapper (`_note_metas`) puts it over any read/kept picture Meta; `_read_done`
+  syncs a shown label view. DayStrip.scrollbar_room: the strip is narrower by the scrollbar (it covered day 31).
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52; a colour label is the

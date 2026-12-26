@@ -141,6 +141,12 @@ def test_december_daily_shows_every_day(tmp_path):
     assert [h.title for h in headers if not h.empty] == ["Sunday, December 6, 2026", "Tuesday, December 8, 2026"]
     strip = next(w for w in photos.grid.children() if type(w).__name__ == "DayStrip")
     assert strip.isVisible() and len(strip.days) == 31 and strip.page == "6x4"
+    # 0.7.151 (the user's screenshot): the scrollbar covered day 31's box: the strip leaves its room free
+    room = strip.scrollbar_room()
+    assert room > 0 and strip.width() == photos.grid.contentsRect().width() - room
+    _rows, places = strip._layout(strip.width())
+    x, _row, w = places[-1]
+    assert x + w <= strip.width()
     assert photos.grid.viewportMargins().top() > 0
 
     # No pages chosen: a page = one 6x4 pocket. December 6: its 6x4 in one, the 3x4s in none → started (1 of 2).

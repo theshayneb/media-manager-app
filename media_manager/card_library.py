@@ -85,21 +85,29 @@ class CardLibrary:
         read = self.photos._read_meta
 
         def read_meta(paths: list[str], generation: int | None = None) -> dict:
-            """A card's details are its note's: its date taken = the note's Date. The picture isn't read."""
-            if not self.active:
-                return read(paths, generation)
-            mine = [p for p in paths if os.path.normcase(p) in self.by_path]
+            """A card's details are its note's: its date taken = the note's Date. The picture isn't read. Outside Card
+            library too for a labelled card (a label view, e.g. December Daily: 0.7.151)."""
+            mine = [p for p in paths if self._from_note(p)]
             if not mine:
                 return read(paths, generation)
             if generation is not None and generation != self.photos.model.generation:
                 return {}
-            others = [p for p in paths if os.path.normcase(p) not in self.by_path]
+            others = [p for p in paths if not self._from_note(p)]
             result = read(others, generation) if others else {}
             for p in mine:
                 result[p] = self._meta(self.by_path[os.path.normcase(p)])
             return result
 
         self.photos._read_meta = read_meta
+        model = self.photos.model
+        regroup = model.regroup
+
+        def regrouping(*args, **kwargs):  # type: ignore[no-untyped-def]
+            self._note_metas()  # (a labelled card's day is its note's, whatever was read or kept before)
+            return regroup(*args, **kwargs)
+
+        model.regroup = regrouping
+        self.photos.labelled_cards = self.labelled_files
         leave = self.views.leave
 
         def leaving() -> None:
@@ -182,6 +190,9 @@ class CardLibrary:
             self.panel.refill()
             if self.active:
                 self._reshow()
+            elif (shown := getattr(self.shell.photo_views, "active", None)) and shown.get("label") and \
+                    self.shell.kind == "photos":
+                self.photos.sync_folder()  # (a label view: its cards with that label come in now)
         if self._again:
             self._again = False
             self.read()
@@ -350,6 +361,49 @@ class CardLibrary:
         label = self.media.card_labels.get(os.path.basename(card.path).lower(), "") if card.path else ""
         return Meta(date_taken=datetime(d.year, d.month, d.day, 12) if d else None, date_source="card note",
                     label=label)
+
+    def _from_note(self, path: str) -> bool:
+        """path is a card whose details come from its note: every card in Card library, and a labelled card anywhere."""
+        card = self.by_path.get(os.path.normcase(path))
+        return card is not None and bool(self.active or self.media.card_labels.get(os.path.basename(path).lower()))
+
+    def _note_metas(self) -> None:
+        """Before a regroup: each card shown that takes its details from its note gets them (0.7.151: a red card in
+        December Daily sat in "No date taken", its picture read instead of its note)."""
+        if not self.by_path:
+            return
+        for item in self.photos.model.all_items:
+            if not self._from_note(item.path):
+                continue
+            card = self.by_path[os.path.normcase(item.path)]
+            meta = item.meta
+            want = self._meta(card)
+            if meta is None or meta.date_source != "card note" or meta.label != want.label or \
+                    meta.date_taken != want.date_taken:
+                item.meta = want
+
+    def labelled_files(self, label: str) -> list[tuple[str, str, os.stat_result]]:
+        """The cards with this colour label, for a label view's listing (0.7.151: December Daily lists its red cards;
+        it looked only in Camera Roll and Project Life)."""
+        if not label or not self.by_path:
+            return []
+        from photo_manager.core.media import kind
+
+        names = {n for n, lab in self.media.card_labels.items() if lab == label}
+        out = []
+        for key, card in self.by_path.items():
+            if os.path.basename(card.path).lower() not in names:
+                continue
+            st = self.index.stats.get(key)
+            if st is None:
+                try:
+                    st = os.stat(card.path)
+                except OSError:
+                    continue
+            k = kind(card.path)
+            if k is not None:
+                out.append((card.path, k, st))
+        return out
 
     def _note_button(self, on: bool) -> None:
         action = getattr(self.photos, "note_action", None)  # (bars' "Note": only while Card library is shown)
