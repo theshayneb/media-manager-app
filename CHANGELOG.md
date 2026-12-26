@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.143
+
+- **Bug 54:** Edit saved a copy of photos it should have saved over.
+  - Status: fixed.
+  - Cause: any photo anywhere under the Obsidian card notes folder was treated as an untouched card, not only the
+    cards in its Images folder.
+  - Fix: Edit follows the user's rules. An edit is saved over the photo (Camera Roll, Project Life, year folders).
+    Text or a picture added to a photo = a copy in Project Life, like Print size. A card in the Images folder is
+    never changed: its edit is a copy in Project Life; Print size and text/pictures on it go to Project Life too.
+  - Test: test_where_edits_are_saved.
+- A saved Print sheet that was renamed prints again as it is: Print knows a saved sheet by its size (a whole page)
+  as well as by its name. Test: test_a_renamed_saved_sheet_still_prints_again.
+
 ## 0.7.142
 
 - **Bug 53 (still open):** Project Life can still open grouped wrongly, then regroup a couple of seconds later.

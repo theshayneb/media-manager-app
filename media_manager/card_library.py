@@ -74,6 +74,7 @@ class CardLibrary:
         self.photos.search_text = None  # bars' search: more text to look in for an item
         self.photos.showing_cards = False  # (Layouts: the grid's cards aren't Project Life's prints)
         self.photos.copy_edits_to = self.copy_edits_to  # (Edit's Save: a card's picture is never changed)
+        self.photos.journal_folder = self.journal_folder  # (Edit's Text/Picture: the copy goes to Project Life)
         from . import protect
 
         protect.folders = self.protected_folders
@@ -343,18 +344,23 @@ class CardLibrary:
         return Meta(date_taken=datetime(d.year, d.month, d.day, 12) if d else None, date_source="card note")
 
     def copy_edits_to(self, path: str) -> str:
-        """Edit's Save on a card from the notes folder: a copy in the Project Life (print) folder, where the album
-        work goes on (the user's way); the vault's picture is never changed. "" for any other photo."""
-        from .layouts import is_inside
+        """Edit's Save on an untouched card (in the notes' Images folder, the user's rule): a copy in the Project Life
+        (print) folder; the card is never changed. "" for any other photo: its edit is saved over it (0.7.143: any
+        photo under the notes folder was taken for a card, so Project Life's edits became copies)."""
+        from . import protect
 
-        folder = self.folder()
-        if folder is None or not is_inside(os.path.dirname(path), str(folder)):
+        if not protect.protected(path):
             return ""
         target = self.media.print_folder
         if not target or not os.path.isdir(target):
             raise PermissionError("Choose your Project Life (print) folder first: a card's edit is saved there, "
                                   "never in your Obsidian vault")
         return target
+
+    def journal_folder(self) -> str:
+        """Where a photo with text or a picture added goes (the user's rule: into Project Life, like Print size)."""
+        target = self.media.print_folder
+        return target if target and os.path.isdir(target) else ""
 
     def protected_folders(self) -> list[str]:
         """The untouched cards' folder: the notes' Images (the user's rule), else the notes folder itself."""

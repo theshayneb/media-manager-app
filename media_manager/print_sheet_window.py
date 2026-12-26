@@ -1047,7 +1047,7 @@ def open_print_sheet(photos, media) -> None:  # type: ignore[no-untyped-def]
     same (for the colour check and the printer settings), with nothing on the sheet. Saved sheets selected: printed
     again as they are (print_saved_sheets)."""
     paths = [p for p in photos.grid.selected_paths() if photos.model.item(p) and photos.model.item(p).kind == "image"]
-    sheets = [p for p in paths if print_sheet.is_sheet(p)]
+    sheets = [p for p in paths if print_sheet.looks_like_sheet(p)]
     basket = getattr(photos, "basket", None)
     if basket is not None and not sheets:  # the Print sheet basket's photos, from any folder, then the selected
         waiting = [p for p in basket.paths() if not print_sheet.is_sheet(p)]

@@ -421,6 +421,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.142: the user still saw it. `open_log.py` (OpenLog, installed by the shell after Card library: wraps
   photos.open_folder, model.load_folder/regroup, photos._meta_loaded) writes cache_dir()/open.log for SEEN_S after an
   open: known/not known (why), each regroup + caller, each changed date/label. Diagnostic only.
+  Bug 54 (0.7.143, the user's rules): CardLibrary.copy_edits_to = protect.protected(path) only (Images; any photo
+  under the notes folder had become a copy); `journal_folder` (photos.journal_folder) = the print folder: Edit's
+  steps (text/picture) on any photo → a " - journaled" copy there (save_in_photos; none set: beside it, as before).
+  print_sheet.looks_like_sheet (name, else a JPG of PAPER pixels) for open_print_sheet's saved-sheet reprint.
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps

@@ -391,6 +391,20 @@ def is_sheet(path: str) -> bool:
     return bool(SHEET_FILE.match(os.path.basename(path)))
 
 
+def looks_like_sheet(path: str) -> bool:
+    """A saved sheet by its name, or (renamed: 0.7.143, the user's sheet didn't print again) by its size: a whole
+    page at DPI. Reads the picture's header, so only for the few files selected."""
+    if is_sheet(path):
+        return True
+    if not path.lower().endswith((".jpg", ".jpeg")):
+        return False
+    try:
+        with Image.open(path) as im:
+            return im.size in (PAPER, PAPER[::-1])
+    except OSError:
+        return False
+
+
 def save(sheet: Sheet, folder: str, name: str, grey: str = "D", brown: str = "D", picks: list | tuple = ()) -> str:
     from .print_size import free_path
 

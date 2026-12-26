@@ -626,3 +626,18 @@ def test_print_sheet_window_waiting_and_must_print(tmp_path):
     assert not sheet.note.text().startswith("📌")
     sheet.close()
     win.close()
+
+
+def test_a_renamed_saved_sheet_still_prints_again(tmp_path):
+    """0.7.143: a saved sheet is known by its name, or by its size (a whole page) when it was renamed."""
+    from PIL import Image
+
+    from media_manager import print_sheet
+
+    renamed = tmp_path / "12-23-2026 09-24-42 PM.jpg"
+    Image.new("RGB", print_sheet.PAPER, "white").save(renamed)
+    copy = tmp_path / "4x6 Border - photo.jpg"
+    Image.new("RGB", (2400, 3600), "white").save(copy)
+    assert print_sheet.looks_like_sheet(str(renamed)) and not print_sheet.is_sheet(str(renamed))
+    assert not print_sheet.looks_like_sheet(str(copy))
+    assert print_sheet.looks_like_sheet(str(tmp_path / "Week 46 - Sheet 1 (2).jpg"))

@@ -309,3 +309,55 @@ def test_cards_sorted_and_grouped_by_their_notes(tmp_path):
     photos.open_folder(str(other))  # left: the boxes are Photos' own again
     assert group.findData("card:themes") < 0 and sort.findData("card:brand") < 0
     assert not str(model.group_by).startswith("card:") and not str(model.sort_by).startswith("card:")
+
+
+def test_where_edits_are_saved(tmp_path):
+    """0.7.143 (the user's rules): an Edit is saved over the photo (Camera Roll, Project Life, a photo that's somewhere
+    under the notes folder but not in Images); text or a picture added = a copy in Project Life; a card in Images is
+    never changed: its Edit is a copy (in Project Life)."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager import card_edit, photo_edit
+    from media_manager.app import build_window
+
+    vault, folder = _vault(tmp_path)
+    prints = folder / "Project Life"  # (even inside the notes folder)
+    prints.mkdir()
+    roll = tmp_path / "Camera Roll"
+    roll.mkdir()
+    win = build_window()
+    win.media.obsidian_vault = str(vault)
+    win.media.print_folder = str(prints)
+    photos = win.photos
+    adj = photo_edit.Adjustments()
+    adj.brightness = 30
+
+    def save(path, steps=None):  # type: ignore[no-untyped-def]
+        saved: list[str] = []
+        photo_edit.save_in_photos(photos, str(path), adj, steps=steps, then=saved.append)
+        end = time.time() + 15
+        while not saved and time.time() < end:
+            QApplication.processEvents()
+            time.sleep(0.01)
+        assert saved, photos.status.text()
+        return saved[0]
+
+    for where in (roll, prints):
+        photo = where / "p.jpg"
+        Image.new("RGB", (40, 30), "#884422").save(photo)
+        assert save(photo) == str(photo)  # saved over it
+        assert sorted(p.name for p in where.iterdir()) == ["p.jpg"]
+    text = [card_edit.TextStep(box=(0.1, 0.1, 0.9, 0.5), text="Hello")]
+    photo = roll / "p.jpg"
+    out = save(photo, text)
+    assert os.path.dirname(out) == str(prints) and "journaled" in os.path.basename(out)
+    assert sorted(p.name for p in roll.iterdir()) == ["p.jpg"]
+    card = folder / "Images" / "card0.png"
+    before = card.read_bytes()
+    out = save(card)
+    assert os.path.dirname(out) == str(prints) and card.read_bytes() == before
+    out = save(card, text)
+    assert os.path.dirname(out) == str(prints) and card.read_bytes() == before
+    win.close()

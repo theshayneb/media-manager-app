@@ -477,25 +477,32 @@ def save_in_photos(photos, path: str, adjustments: Adjustments,  # type: ignore[
         QMessageBox.information(photos, "Edit", str(exc))
         photos.status.setText("Edit not saved.")
         return
+    card = bool(copy_to)
+    if steps and not copy_to:  # text or a picture added: a copy in Project Life (the user's rule), like Print size
+        journal = getattr(photos, "journal_folder", None)
+        copy_to = journal() if journal is not None else ""  # (no Project Life folder: beside the original)
 
     def done(new_path, error: str | None) -> None:  # type: ignore[no-untyped-def]
         if error:
             QMessageBox.warning(photos, "Edit", f"The edit wasn't saved:\n{error}")
             photos.status.setText("Edit not saved.")
             return
-        if copy_to:  # the card's picture is as it was; the copy is in the album's folder (not in this list)
+        here = bool(photos.model.folder) and \
+            os.path.normcase(os.path.dirname(new_path)) == os.path.normcase(os.path.normpath(photos.model.folder))
+        if copy_to and not here:  # a copy in Project Life (not in this list); the original is as it was
+            what = "The card in Obsidian" if card else "The original"
             photos.status.setText(f"Saved a copy in {os.path.basename(os.path.normpath(copy_to))}: "
-                                  f"{os.path.basename(new_path)}. The card in Obsidian is as it was.")
+                                  f"{os.path.basename(new_path)}. {what} is as it was.")
             if then is not None:
                 then(new_path)
             return
-        if steps:  # the journaled copy, beside the blank card (selected)
+        if steps or copy_to:  # the copy, in this folder (selected)
             photos.model.add_path(new_path)
             photos.regroup(select=[new_path], current=new_path)
             photos._show_count()
             photos._load_meta([new_path])
             photos.refresh_sidebar()
-            photos.status.setText(f"Saved {os.path.basename(new_path)}. The blank card is as it was.")
+            photos.status.setText(f"Saved {os.path.basename(new_path)}. The original is as it was.")
             if then is not None:
                 then(new_path)
             return
