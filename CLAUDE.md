@@ -401,6 +401,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.136 (the user's request): Layouts' "From Obsidian" card (obsidian_card, cards_changed, planned_for) removed.
   Bug 51 (0.7.137): one-line comma lists ("christmas, disney") were one value = duplicate chips: card_from splits
   SPLIT keys at commas, `_clean` (_ODD_SPACE: NBSP/narrow spaces and their mis-decoded "â€¯"/"Â"); cache VERSION 3.
+  0.7.138 (approved mock-up, without its top Filter card): FilterPanel = one cards.Card per CHIPS key + one for DROPS
+  ("Brand & Kit"), made by refill (`_card`); header Clear per card (`clears`, `_clear(keys)`, shown by show_counts);
+  0-count chips hidden (kept while chosen); Themes A to Z, n/a last.
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes folder (Images = the untouched cards) is ever written, renamed,
   moved, recycled, tagged, nor any new file put there: `protect.py` (folders = card_library's; install() wraps

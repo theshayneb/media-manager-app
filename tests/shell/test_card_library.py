@@ -140,7 +140,10 @@ def test_card_library_filter_and_layouts(tmp_path):
     assert themes["weather & sky"] == 3 and themes["vacation & relaxation"] == 1 and themes["winter"] == 3
     assert themes["animals & insects"] == 1  # "insects / garden" holds insects
     chips = {b.property("value"): b for b in lib.panel.chips["themes"]}
-    assert not chips["halloween"].isEnabled()  # (no card has it)
+    assert "halloween" not in chips  # (no card has it: not shown)
+    shown = [b.property("value") for b in lib.panel.chips["themes"]]
+    assert shown == sorted(shown, key=str.casefold)  # (A to Z; n/a would be last)
+    assert not lib.panel.clears[("themes",)].isVisibleTo(lib.panel)
     chips["animals & insects"].setChecked(True)  # any card with animals OR insects in a Theme
     assert [i.name for i in photos.model.items] == ["card1.png"]
     lib.panel._clear()
@@ -151,7 +154,12 @@ def test_card_library_filter_and_layouts(tmp_path):
     colours = {b.property("value"): b for b in lib.panel.chips["colors"]}
     colours["red"].setChecked(True)
     assert [i.name for i in photos.model.items] == ["card1.png"]
-    assert lib.panel.count.text() == "1 of 3"
+    assert lib.panel.clears[("colors",)].isVisibleTo(lib.panel)
+    assert not lib.panel.clears[("themes",)].isVisibleTo(lib.panel)
+    lib.panel.clears[("colors",)].click()  # one card's Clear
+    assert len(photos.model.items) == 3 and not lib.chosen().get("colors")
+    colours = {b.property("value"): b for b in lib.panel.chips["colors"]}
+    colours["red"].setChecked(True)
     lib.panel._clear()
     assert len(photos.model.items) == 3
     photos.search_box.setText("frosty pine")  # the top bar's search looks in the notes

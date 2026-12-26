@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.138
+
+- Card library's Filter is a card per property: Type, Size, Colors, Themes, Project, and Brand & Kit together.
+  Each card has its own Clear while something in it is chosen.
+- Chips no card has aren't shown. Themes are A to Z, with n/a last.
+
 ## 0.7.137
 
 - **Bug 51:** Card library's Colors and Themes chips had duplicates ("christmas, disney", "yellow, orange"…).

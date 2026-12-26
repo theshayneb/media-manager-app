@@ -30,7 +30,7 @@ from . import card_notes, obsidian, photo_library
 LIBRARY = "card-library"
 KEYS = (LIBRARY,)
 NAMES = {LIBRARY: "Card library"}
-CHIPS = ("type", "size", "colors", "project", "themes")  # chips; Brand and Kit are drop-downs (too many values)
+CHIPS = ("type", "size", "colors", "themes", "project")  # chips; Brand and Kit are drop-downs (too many values)
 DROPS = ("brand", "kit")
 READ_AGAIN_MS = 30 * 60_000
 FIRST_READ_MS = 45_000  # (not while the app is starting)
@@ -302,16 +302,19 @@ def _empty(layout) -> None:  # type: ignore[no-untyped-def]
 
 
 class FilterPanel(QWidget):
-    """The Filter card under the Folders list while a card entry is shown: chips of the notes' own values (several in
-    one property: any of them; several properties: all of them), Brand and Kit drop-downs, Clear."""
+    """Card library's Filter (in the right-hand panel, Layouts' place): one card per property (Type, Size, Colors,
+    Themes, Project: chips; Brand & Kit: drop-downs in one card; 0.7.138, the user's approved mock-up). Several chips in
+    a card: any of them; several cards: all of them. A chip no card has isn't shown; each card's Clear (header,
+    while it has a choice) clears it."""
 
     def __init__(self, library: CardLibrary) -> None:
         super().__init__()
-        from .cards import Card, Cards
+        from .cards import Cards
 
         self.library = library
         self.chips: dict[str, list[QPushButton]] = {}
         self.drops: dict[str, QComboBox] = {}
+        self.clears: dict[tuple[str, ...], QPushButton] = {}
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.scroll = QScrollArea()
@@ -320,28 +323,32 @@ class FilterPanel(QWidget):
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         outer.addWidget(self.scroll)
         content = Cards()
-        self.count = QLabel("")
-        self.count.setStyleSheet("color: palette(placeholder-text);")
-        self.card = Card("Filter", self.count)
-        content.box.addWidget(self.card)
+        self.body_box = QVBoxLayout()  # (the cards, made again by refill)
+        self.body_box.setContentsMargins(0, 0, 0, 0)
+        self.body_box.setSpacing(content.box.spacing())
+        content.box.addLayout(self.body_box)
         content.box.addStretch(1)
         self.scroll.setWidget(content)
-        self.body_box = QVBoxLayout()  # (straight in the card: no widget of its own to paint or squeeze)
-        self.body_box.setContentsMargins(0, 0, 0, 0)
-        self.body_box.setSpacing(4)
-        self.card.add(layout=self.body_box)
-        foot = QHBoxLayout()
-        foot.addStretch(1)
-        self.clear = QPushButton("Clear")
-        self.clear.clicked.connect(self._clear)
-        foot.addWidget(self.clear)
-        self.card.add(layout=foot)
+
+    def _card(self, title: str, keys: tuple[str, ...]):  # type: ignore[no-untyped-def]
+        from .cards import Card
+
+        clear = QPushButton("Clear")
+        clear.setFlat(True)
+        clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        clear.setStyleSheet("QPushButton { padding: 0 4px; border: none; color: palette(placeholder-text); }"
+                            "QPushButton:hover { color: palette(highlight); }")
+        clear.clicked.connect(lambda: self._clear(keys))
+        self.clears[keys] = clear
+        card = Card(title, clear)
+        self.body_box.addWidget(card)
+        return card
 
     def refill(self) -> None:
         from photo_manager.ui.flowlayout import FlowLayout
 
         _empty(self.body_box)
-        self.chips, self.drops = {}, {}
+        self.chips, self.drops, self.clears = {}, {}, {}
         lib = self.library
         cards = lib.shown_cards()
         chosen = lib.chosen()
@@ -349,23 +356,23 @@ class FilterPanel(QWidget):
             note = QLabel("Reading your card notes…")
             note.setStyleSheet("color: palette(placeholder-text);")
             self.body_box.addWidget(note)
-            self.count.setText("")
             return
         for key in CHIPS:
-            values = card_notes.facets(cards, key)
+            picked = {v.casefold() for v in chosen.get(key, set())}
+            values = [(v, n) for v, n in card_notes.facets(cards, key) if n or v.casefold() in picked]
+            if key == "themes":  # (A to Z, n/a last: the user's request)
+                values.sort(key=lambda c: (c[0].casefold() == "n/a", c[0].casefold()))
             if not values:
                 continue
-            self.body_box.addWidget(self._title(card_notes.TITLES[key]))
+            card = self._card(card_notes.TITLES[key], (key,))
             holder = QWidget()
             flow = FlowLayout(holder)
             flow.setContentsMargins(0, 0, 0, 0)
             buttons = []
-            picked = {v.casefold() for v in chosen.get(key, set())}
             for value, n in values:
                 b = QPushButton(f"{value}  {n}".replace("&", "&&"))  # (& alone would underline the next letter)
                 b.setCheckable(True)
                 b.setChecked(value.casefold() in picked)
-                b.setEnabled(bool(n) or b.isChecked())  # (none with it: nothing to show)
                 b.setStyleSheet(CHIP_STYLE)
                 b.setProperty("value", value)
                 b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -373,28 +380,29 @@ class FilterPanel(QWidget):
                 flow.addWidget(b)
                 buttons.append(b)
             self.chips[key] = buttons
-            self.body_box.addWidget(holder)
-        for key in DROPS:
-            values = card_notes.facets(cards, key)
-            if not values:
-                continue
-            row = QHBoxLayout()
-            label = self._title(card_notes.TITLES[key])
-            label.setMinimumWidth(40)
-            row.addWidget(label)
-            combo = QComboBox()
-            combo.addItem("Any", "")
-            for value, n in sorted(values, key=lambda v: v[0].casefold()):
-                combo.addItem(f"{value} ({n})", value)
-            now = next(iter(chosen.get(key, set())), "")
-            combo.setCurrentIndex(max(0, combo.findData(now)))
-            combo.currentIndexChanged.connect(lambda _i, k=key, c=combo: lib.set_chosen(k, {c.currentData()}
-                                                                                    if c.currentData() else set()))
-            combo.setMinimumContentsLength(6)
-            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            row.addWidget(combo, 1)
-            self.drops[key] = combo
-            self.body_box.addLayout(row)
+            card.add(holder)
+        drops = [(key, card_notes.facets(cards, key)) for key in DROPS]
+        drops = [(k, v) for k, v in drops if v]
+        if drops:
+            card = self._card(" & ".join(card_notes.TITLES[k] for k, _v in drops), tuple(k for k, _v in drops))
+            for key, values in drops:
+                row = QHBoxLayout()
+                label = self._title(card_notes.TITLES[key])
+                label.setMinimumWidth(40)
+                row.addWidget(label)
+                combo = QComboBox()
+                combo.addItem("Any", "")
+                for value, n in sorted(values, key=lambda v: v[0].casefold()):
+                    combo.addItem(f"{value} ({n})", value)
+                now = next(iter(chosen.get(key, set())), "")
+                combo.setCurrentIndex(max(0, combo.findData(now)))
+                combo.currentIndexChanged.connect(lambda _i, k=key, c=combo: lib.set_chosen(
+                    k, {c.currentData()} if c.currentData() else set()))
+                combo.setMinimumContentsLength(6)
+                combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+                row.addWidget(combo, 1)
+                self.drops[key] = combo
+                card.add(layout=row)
         self.show_counts()
 
     def _title(self, text: str) -> QLabel:
@@ -405,20 +413,20 @@ class FilterPanel(QWidget):
     def _chips_changed(self, key: str) -> None:
         self.library.set_chosen(key, {b.property("value") for b in self.chips.get(key, []) if b.isChecked()})
 
-    def _clear(self) -> None:
+    def _clear(self, keys: tuple[str, ...] | None = None) -> None:
+        """Clear one card's choices (keys), or all of them."""
         lib = self.library
         if not lib.active:
             return
-        lib.view(lib.active)["filters"] = {}
+        filters = lib.view(lib.active).setdefault("filters", {})
+        for key in keys if keys is not None else list(filters):
+            filters.pop(key, None)
         lib.media.save()
         self.refill()
         lib.photos.apply_filter()
 
     def show_counts(self) -> None:
-        lib = self.library
-        cards = lib.shown_cards()
-        chosen = lib.chosen()
-        n = sum(1 for c in cards if c.path and card_notes.passes(c, chosen))
-        self.count.setText(f"{n:,} of {sum(1 for c in cards if c.path):,}" if chosen else
-                           f"{sum(1 for c in cards if c.path):,} cards")
-        self.clear.setEnabled(bool(chosen))
+        """Each card's Clear shows while it has a choice."""
+        chosen = self.library.chosen()
+        for keys, clear in self.clears.items():
+            clear.setVisible(any(chosen.get(k) for k in keys))
