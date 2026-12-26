@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.145
+
+- Print sheet: the small colour notes on a photo ("☀ 20 · warmer", on screen only, never printed) are white on a dark
+  rounded backing, so they show on light photos too (they were plain white).
+
 ## 0.7.144
 
 - Re-printing a saved Print sheet opens the Print sheet window (the user's request), not the printer straight away:

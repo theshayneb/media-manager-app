@@ -202,10 +202,18 @@ class SheetView(QWidget):
             else:
                 painter.fillRect(r, QColor("#cccccc"))
             words = print_sheet.colour_words(p.piece)
-            if words:
+            if words:  # (on screen only; white words on a dark pill, so they show on light photos too: 0.7.145)
+                painter.save()
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                metrics = painter.fontMetrics()
+                pill = QRectF(0, 0, metrics.horizontalAdvance(words) + 10, metrics.height() + 4)
+                pill.moveTopRight(QPointF(r.right() - 4, r.top() + 4))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(0, 0, 0, 170))
+                painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
                 painter.setPen(QColor("white"))
-                painter.drawText(r.adjusted(4, 2, -4, -2), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight,
-                                 words)
+                painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, words)
+                painter.restore()
             if p.piece.must:  # 📌 Must print: an orange disc with a pin, top left
                 painter.save()
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
