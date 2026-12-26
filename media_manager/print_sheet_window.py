@@ -47,7 +47,7 @@ COLOUR_SLIDERS = (
     ("saturation", "Saturation", -50, 50, "stop:0 #8a8a8a, stop:0.5 #b88a8a, stop:1 #e8406a",
      ("less colour", "more colour")),
 )
-SLIDER_GAP = 12  # between one slider (with its end words) and the next
+SLIDER_GAP = 10  # between one slider and the next
 SLIDER_STYLE = ("QSlider::groove:horizontal { height: 6px; border-radius: 3px;"
                 " background: qlineargradient(x1:0, y1:0, x2:1, y2:0, %s); }"
                 " QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px;"
@@ -693,15 +693,7 @@ class PrintSheetWindow(QDialog):
             line.addWidget(name)
             line.addWidget(slider, 1)
             line.addWidget(value)
-            v.addLayout(line)
-            if ends:
-                words = QHBoxLayout()
-                words.setContentsMargins(88, 0, 38, 0)
-                for n, word in enumerate(ends):
-                    w = QLabel(word)
-                    w.setStyleSheet(DIM_STYLE + " font-size: 10px;")
-                    words.addWidget(w, 1, Qt.AlignmentFlag.AlignRight if n else Qt.AlignmentFlag.AlignLeft)
-                v.addLayout(words)
+            v.addLayout(line)  # (no end words under it: the user's request, 0.7.146; they're its tooltip)
             self.sliders[key] = slider
         v.addSpacing(SLIDER_GAP)
         self.colour_all = QPushButton("Same for every photo on this sheet")
