@@ -1,7 +1,8 @@
-"""Folders Media Manager never changes (no Qt; 0.7.133, the user's rule): the Obsidian card notes folder and its
-Images folder hold the "untouched" cards. Nothing in them is ever written, renamed, moved, sent to the Recycle Bin or
-tagged, and nothing new is put in them. Guarded where Photo Manager changes files (fileops, ExifTool's writes, Convert,
-Crop) and where Media Manager saves edits (photo_edit.save_edit), so no button can get round it."""
+"""Folders Media Manager never changes (no Qt; 0.7.133, the user's rule): the Obsidian notes' Images folder holds the
+"untouched" cards. Nothing in it is ever written, renamed, moved, sent to the Recycle Bin or tagged. A new copy
+(Print size, Edit's copy) is always saved, wherever it goes, under a free name (0.7.140: never an existing file).
+Guarded where Photo Manager changes files (fileops, ExifTool's writes, Convert, Crop) and where Media Manager saves
+edits (photo_edit.save_edit), so no button can get round it."""
 from __future__ import annotations
 
 import os
@@ -10,6 +11,12 @@ from collections.abc import Callable
 MESSAGE = "This card lives in your Obsidian vault: Media Manager never changes anything there"
 folders: Callable[[], list[str]] = lambda: []  # noqa: E731 (set by the shell: card_library's folder)
 _installed = False
+_made: set[str] = set()  # new copies Media Manager made (their tags may be written, wherever they are)
+
+
+def made(path: str) -> None:
+    """path is a new copy this app just made: not an untouched card."""
+    _made.add(os.path.normcase(os.path.abspath(path)))
 
 
 def protected(path: str) -> bool:
@@ -17,6 +24,8 @@ def protected(path: str) -> bool:
     if not path:
         return False
     p = os.path.normcase(os.path.abspath(path))
+    if p in _made:
+        return False
     for folder in folders():
         if folder:
             f = os.path.normcase(os.path.abspath(folder)).rstrip("\\/")

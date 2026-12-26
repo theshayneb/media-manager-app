@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.140
+
+- **Bug 52:** Print size said "The print copy wasn't saved: This card lives in your Obsidian vault" for a Camera
+  Roll photo.
+  - Status: fixed.
+  - Cause: it checked the copy's folder (your print folder) against the whole Obsidian card notes folder, and
+    refused a new copy there as if it were changing a card.
+  - Fix: only the notes' Images folder (the untouched cards) is protected, and a copy (Print size, Edit's copy of
+    a card) is always saved under a free name, never over a file that's there. The original is never touched.
+  - Test: test_nothing_in_the_vault_is_ever_changed.
+
 ## 0.7.139
 
 - Card library: Sort and Group by Type, Size, Colors, Themes, Brand or Kit (in the Sort and Group boxes while Card

@@ -151,7 +151,6 @@ def save_print(path: str, a: "Adjustments", turn: "Turn", box: tuple, size: Prin
     from . import protect
     from .photo_edit import apply
 
-    protect.check(folder)  # (never into the Obsidian vault)
     with Image.open(path) as src:
         src.seek(0)
         upright = ImageOps.exif_transpose(src)
@@ -161,7 +160,8 @@ def save_print(path: str, a: "Adjustments", turn: "Turn", box: tuple, size: Prin
         upright = apply_blur(upright, blur)
     image = make_print(turn.image(apply(upright, a)), box, size, border)
     os.makedirs(folder, exist_ok=True)
-    dest = free_path(Path(folder), copy_name(path, size, border))
+    dest = free_path(Path(folder), copy_name(path, size, border))  # (a new file: never one that's there)
+    protect.made(str(dest))  # (a copy: always saved, its tags too; the original isn't touched)
     exif = Image.Exif()
     if taken is not None:
         stamp = taken.strftime("%Y:%m:%d %H:%M:%S")

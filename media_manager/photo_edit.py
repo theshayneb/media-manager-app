@@ -390,7 +390,6 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
 
     if not copy_to:
         protect.check(path)  # (a card in the Obsidian vault is never changed: the user's rule)
-    protect.check(copy_to)
     src_path = Path(path)
     as_jpg = src_path.suffix.lower() in SAVED_AS_JPG
     with Image.open(path) as src:
@@ -417,6 +416,8 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
         image = _flatten(image)
     ext = ".jpg" if as_jpg else src_path.suffix
     tmp = (Path(copy_to) if copy_to else src_path.parent) / f"{src_path.stem}.editing{ext}"
+    if copy_to:  # (a new copy: always saved, under a free name; 0.7.140)
+        protect.made(str(tmp))
     try:
         image.save(tmp, out_fmt, **params)
         if et is not None:

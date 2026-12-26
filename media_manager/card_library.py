@@ -76,8 +76,8 @@ class CardLibrary:
         self.photos.copy_edits_to = self.copy_edits_to  # (Edit's Save: a card's picture is never changed)
         from . import protect
 
-        protect.folders = lambda: [str(f)] if (f := self.folder()) is not None else []
-        protect.install()  # (nothing in the notes folder is ever written, renamed, moved, deleted or tagged)
+        protect.folders = self.protected_folders
+        protect.install()  # (no untouched card is ever written, renamed, moved, deleted or tagged)
         read = self.photos._read_meta
 
         def read_meta(paths: list[str], generation: int | None = None) -> dict:
@@ -355,6 +355,14 @@ class CardLibrary:
             raise PermissionError("Choose your Project Life (print) folder first: a card's edit is saved there, "
                                   "never in your Obsidian vault")
         return target
+
+    def protected_folders(self) -> list[str]:
+        """The untouched cards' folder: the notes' Images (the user's rule), else the notes folder itself."""
+        images = self.images_folder()
+        if images and os.path.isdir(images):
+            return [images]
+        folder = self.folder()
+        return [str(folder)] if folder is not None else []
 
     def images_folder(self) -> str:
         folder = self.folder()

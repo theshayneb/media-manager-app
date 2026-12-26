@@ -230,6 +230,23 @@ def test_nothing_in_the_vault_is_ever_changed(tmp_path):
     assert card.read_bytes() == before and sorted(p.name for p in (folder / "Images").iterdir()) == [
         "card0.png", "card1.png", "card2.png", "old.png"]
     assert win.card_library.copy_edits_to(str(prints / "other.jpg")) == ""  # (any other photo: as before)
+    # 0.7.140 (the user saw "The print copy wasn't saved" for a Camera Roll photo): only Images is untouchable, and
+    # a Print size copy is always saved, wherever the print folder is, never over a file that's there
+    from media_manager import print_size
+
+    assert not protect.protected(str(folder / "Snow day journal.md"))
+    inside = folder / "Project Life"
+    inside.mkdir()
+    photo = elsewhere / "12-23-2026 09-24-42 PM.jpg"
+    Image.new("RGB", (900, 1200), "#884422").save(photo)
+    size = print_size.SIZES[0]
+    for target in (inside, folder / "Images"):
+        copy = print_size.save_print(str(photo), photo_edit.Adjustments(), photo_edit.Turn(), (0, 0, 900, 1200), size,
+                                     False, str(target))
+        assert os.path.dirname(copy) == str(target) and os.path.isfile(copy)
+    copy = print_size.save_print(str(card), photo_edit.Adjustments(), photo_edit.Turn(), (0, 0, 30, 40), size, False,
+                                 str(folder / "Images"))  # a card's print copy beside it: a new file
+    assert card.read_bytes() == before and os.path.basename(copy) != "card0.png"
     win.close()
 
 

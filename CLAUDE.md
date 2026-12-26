@@ -410,9 +410,13 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   (an item in several groups: rows repeat it, `rows_of`/`row_groups`/`row_hidden`, extra["groups"], items deduped),
   sort_fn; apply_hidden by row, select_paths picks a shown row, selected_paths deduped, thumbs/meta repaint every row.
   card_notes.chip_order (= the Filter's order) / chips_of; headings capitalised (`_shown`).
+  Bug 52 (0.7.140): Print size refused a Camera Roll photo's copy ("This card lives in your Obsidian vault": save_print
+  checked its folder). Now protect.folders = CardLibrary.protected_folders (the Images folder only, the user's rule;
+  else the notes folder), save_print/save_edit(copy_to) never check the destination: copies are new files under free
+  names (`protect.made`: their tags may be written wherever they are). The user: a copy should always be saved.
   Card images aren't marked missing-data (MISSING_SKIP).
-  The user's rule (NEVER break it): nothing in the notes folder (Images = the untouched cards) is ever written, renamed,
-  moved, recycled, tagged, nor any new file put there: `protect.py` (folders = card_library's; install() wraps
+  The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
+  written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps
   fileops recycle/move/copy/rename/move_one, ExifTool.write, main_window's convert_file/save_crop; save_edit and
   save_print check). Edit's Save on a card = `photos.copy_edits_to` (card_library) → a copy in the print folder
   ("<name> - edited"/" - journaled"; no print folder: not saved), photo_edit.save_edit(copy_to=).
