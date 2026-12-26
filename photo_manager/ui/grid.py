@@ -167,6 +167,9 @@ def _natural_key(name: str) -> list:
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", name.casefold())]
 
 
+# Media Manager: Meta made up without reading the file (the Library's online-only files dated by name, Card library's
+# cards dated by their note): never kept in the meta cache, so a folder never opens with them as if read
+NOT_KEPT = {"name", "card note"}
 DATE_GROUPS = ("day", "week", "month", "yearmonth")  # (their "No date taken" group stays last when reversed)
 
 
@@ -305,6 +308,8 @@ class PhotoModel(QAbstractListModel):
             else:
                 item = Item(path, k, st.st_size, st.st_mtime)
                 item.meta = self.meta_cache.get(path, st.st_size, st.st_mtime)  # known from before: no wait
+                if item.meta is not None and item.meta.date_source in NOT_KEPT:  # (a stand-in kept by 0.7.140 or
+                    item.meta = None  # older: read it properly)
                 items.append(item)
         self.folder = folder
         self.all_items = items
@@ -582,7 +587,8 @@ class PhotoModel(QAbstractListModel):
         for path, meta in metas.items():
             item = self.item(path)
             if item is not None:
-                self.meta_cache.put(item.path, item.size, item.mtime, meta)
+                if meta.date_source not in NOT_KEPT:  # Media Manager: a stand-in (not read from the file): not kept
+                    self.meta_cache.put(item.path, item.size, item.mtime, meta)
                 if item.meta == meta:
                     continue
                 changed = True

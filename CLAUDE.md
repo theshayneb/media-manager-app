@@ -414,6 +414,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   checked its folder). Now protect.folders = CardLibrary.protected_folders (the Images folder only, the user's rule;
   else the notes folder), save_print/save_edit(copy_to) never check the destination: copies are new files under free
   names (`protect.made`: their tags may be written wherever they are). The user: a copy should always be saved.
+  Bug 53 (0.7.141; changed inside photo_manager's grid): grid.NOT_KEPT date sources ("name" = PhotoViews' online-only
+  stand-ins, "card note" = Card library) are never put in the meta cache (set_meta) and ignored when found there
+  (load_folder). Not done: skipping the re-read of known files — Photo Manager writes tags with -P (mtime kept), so
+  size+mtime can't prove a file unchanged (another PC's change via OneDrive would never be read).
   Card images aren't marked missing-data (MISSING_SKIP).
   The user's rule (NEVER break it): nothing in the notes' Images folder (the untouched cards) is ever overwritten,
   written, renamed, moved, recycled or tagged (new copies under free names are fine: Bug 52): `protect.py` (folders = card_library's; install() wraps

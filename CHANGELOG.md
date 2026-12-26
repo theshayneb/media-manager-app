@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.141
+
+- **Bug 53:** a folder (e.g. Project Life) could open grouped wrongly, then regroup a couple of seconds later.
+  - Status: fixed (one cause found; tell us if it still happens).
+  - Cause: dates the app makes up without reading a file (the Library's online-only photos, dated by their name;
+    Card library's cards, dated by their note) were kept as if read from the file. A print copy's name has the
+    photo's date, not the week it was printed for, so the folder opened grouped by the wrong dates until the real
+    ones were read.
+  - Fix: those stand-in dates are never kept, and any kept by older versions are ignored. A folder opens grouped
+    by the dates last read from its files; they're still read again in the background in case something changed.
+  - Test: test_a_folder_opens_grouped_by_what_was_read.
+
 ## 0.7.140
 
 - **Bug 52:** Print size said "The print copy wasn't saved: This card lives in your Obsidian vault" for a Camera
