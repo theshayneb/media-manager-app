@@ -335,6 +335,8 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
     win._clicked(win._item("photos", KEY + "m"))
     win.photo_views.leave()
     photos.open_folder(str(pl))  # a folder again: all of its photos
+    _wait(lambda: False, 1)
+    print("DBG", photos.model.folder, [i.name for i in photos.model.all_items], photos.model.with_subfolders, photos.model.listing)
     assert _wait(lambda: len(photos.model.all_items) == 3) and photos.model.listing is None  # (a, b and the copy)
     win.photo_views.stop()
     win.close()
@@ -474,4 +476,34 @@ def test_each_label_view_keeps_its_own_collapsed_groups(tmp_path):
     show("mini")
     assert heads() == {"December 1": False, "December 2": False, "December 3": True, "December 4": False}
     assert set(win.media.photo_collapsed) == {KEY + "dd|day", KEY + "mini|day"}
+    win.close()
+
+
+def test_camera_roll_always_shows_its_subfolders(tmp_path):
+    """0.7.152 (the user's rule): Camera Roll (and a folder in it) lists its subfolders' photos, whatever the grouping;
+    another folder only when grouped by Subfolder."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager.app import build_window
+
+    roll, other = tmp_path / "Camera Roll", tmp_path / "Other"
+    for f in (roll / "2026" / "12", other / "sub"):
+        f.mkdir(parents=True)
+    for f in (roll / "a.jpg", roll / "2026" / "b.jpg", roll / "2026" / "12" / "c.jpg", other / "d.jpg",
+              other / "sub" / "e.jpg"):
+        Image.new("RGB", (10, 10)).save(f)
+    win = build_window()
+    win.show()
+    photos = win.photos
+    _wait(lambda: False, 0.5)
+    photos._load_meta = lambda paths: None
+    photos.model.group_by = "week"
+    photos.open_folder(str(roll))
+    assert _wait(lambda: len(photos.model.all_items) == 3)
+    photos.open_folder(str(roll / "2026"))
+    assert _wait(lambda: sorted(i.name for i in photos.model.all_items) == ["b.jpg", "c.jpg"])
+    photos.open_folder(str(other))
+    assert _wait(lambda: [i.name for i in photos.model.all_items] == ["d.jpg"])
     win.close()

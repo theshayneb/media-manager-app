@@ -401,6 +401,7 @@ class MediaWindow(QMainWindow):
         if tools is not None:  # ⚙ › Library folder… (the Photos Library's folder; approved mock-up)
             tools.addSeparator()
             tools.addAction("Library folder…", self.choose_library_folder)
+        self.photos.model.with_subfolders = photo_library.in_camera_roll  # (0.7.152: always its subfolders too)
         self.photo_views = photo_views.PhotoViews(self)  # label views in the Folders list (Mini album…)
         # Filter › Save as a folder… (0.7.117, the user's request: like Music's saved searches); after Photo
         # Manager's own items (its menu is built each time it opens)
@@ -801,8 +802,8 @@ class MediaWindow(QMainWindow):
         if library:
             jobs.append((photo_library.KEY, "photos", library, True, ""))
         for f in self.photos.settings.favorites:
-            jobs.append(("fav:" + f, "photos", f,
-                         groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder", ""))
+            jobs.append(("fav:" + f, "photos", f, photo_library.in_camera_roll(f)
+                         or groups.get(os.path.normcase(f), self.photos.settings.group_by) == "folder", ""))
         for d in self.music.view_defs():
             if d.get("kind") != "search":
                 jobs.append((d["key"], "music", self.music.folder(d["key"]), self.music.subfolders(d["key"]), ""))

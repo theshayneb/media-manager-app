@@ -61,6 +61,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   And `core/meta_cache.py` (Bug 31): each photo's Meta kept by path + size + mtime in cache_dir()/photo-meta.json
   (PhotoModel.meta_cache: filled by set_meta, used by load_folder; set_meta returns whether anything changed, and
   _meta_loaded regroups only then).
+  And `PhotoModel.with_subfolders` (0.7.152, the user's rule; set by the shell = photo_library.in_camera_roll):
+  Camera Roll and folders inside it list their subfolders whatever the grouping (also in shell `_count_jobs`).
   And `ThumbDelegate.paint` skips hidden rows (collapsed groups): Qt repainted them in the top-left corner (Bug 30).
   And Details' empty lines take no room (`panels._hide_when_empty`: Preview's name/details, Date's parsed, Rename's example).
   And 0.7.46: Shift+P = `MainWindow.toggle_preview` (a WindowShortcut on the window, not the grid); MoveDialog puts

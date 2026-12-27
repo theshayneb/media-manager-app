@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.152
+
+- Camera Roll (and any folder inside it) always shows the photos in its subfolders too, whatever it's grouped by
+  (the user's rule); its count in the Folders list includes them. Other folders unchanged (subfolders only when
+  grouped by Subfolder). Test: test_camera_roll_always_shows_its_subfolders.
+
 ## 0.7.151
 
 - **Bug 56:** Status: fixed. Cards labelled red came and went in December Daily, or sat in "No date taken". Cause: a

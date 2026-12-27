@@ -276,6 +276,7 @@ class PhotoModel(QAbstractListModel):
         self._signals.ready.connect(self._on_thumb)
         # Media Manager: what was read from each photo, kept between folders and runs (see meta_cache)
         self.listing = None  # Media Manager: a label view's own list of photos (see scan)
+        self.with_subfolders = None  # Media Manager: folder -> True = its subfolders always listed (Camera Roll)
         self.skip_reading = None  # Media Manager (the Library): path -> True for a file not to be read (only online)
         # Media Manager (Card library): groupings/sorts of its own — group_fn(item, group_by) -> [(key, title)…] for a
         # group_by not in GROUPS (an item may be in several groups: shown once in each), sort_fn(item, sort_by) -> key
@@ -320,7 +321,8 @@ class PhotoModel(QAbstractListModel):
         any folder."""
         if self.listing is not None:
             return self.listing()
-        return scan_media(folder, subfolders=self.group_by == "folder")
+        always = self.with_subfolders is not None and self.with_subfolders(folder)
+        return scan_media(folder, subfolders=always or self.group_by == "folder")
 
     def regroup(self) -> None:
         """Re-sort and rebuild group headers (resets the view; callers restore selection)."""

@@ -65,3 +65,10 @@ def date_of(path: str) -> datetime | None:
         return datetime.fromtimestamp(os.stat(path).st_mtime)
     except (OSError, ValueError):
         return None
+
+
+def in_camera_roll(folder: str) -> bool:
+    """Camera Roll, or a folder inside it: its subfolders' photos are always shown, whatever the grouping (0.7.152,
+    the user's rule)."""
+    parts = os.path.normpath(folder or "").replace("\\", "/").split("/")
+    return any(p.casefold() == "camera roll" for p in parts)
