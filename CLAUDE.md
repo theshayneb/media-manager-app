@@ -493,7 +493,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   queued (SyncQueue) to be done to the same photo in OneDrive's Camera Roll (Microsoft Graph, device-code
   sign-in, the user's own Azure app ID). Browsing OneDrive (☁ in the folder menu): `CloudPhotos.kt` lists Camera Roll and its
   year/month folders, keeps lists, thumbnails and opened photos in the app's cache (works offline), changes the
-  cached copy and queues the change by item id (`onedrive-items`); only Camera Roll is browsed/edited (the user's choice); 📁 Move (selection bar + Edit,
+  cached copy and queues the change by item id (`onedrive-items`); only Camera Roll is browsed/edited (the user's choice); each Camera Roll folder lists its subfolders' photos too (`CloudPhotos.everything`, phone 0.1.50, the user's rule); 📁 Move (selection bar + Edit,
   `MoveDialog.kt`, + New folder) only INTO Pictures › 2026 / 2027 and their folders (`CloudPhotos.MOVE_TO`; their folder
   names read when ▸ opened, `OneDrive.subfolders`; nothing in them listed or downloaded) = Change.Move, done by the sync (`OneDrive.move`); after a OneDrive delete/move, the phone's copies (by name, else by date taken / the date in the name;
   `PhotoStore.onPhone`, `AppModel.offerPhoneCopies`) are offered for the phone's Trash (TrashRequest.phoneOnly: no OneDrive change); Settings › Wi-Fi only (Sync: UNMETERED). ⧉ Compare (2–4 selected, `CompareScreen.kt`: sideways, `bestLayout`, one shared zoom,

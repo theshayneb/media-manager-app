@@ -49,22 +49,25 @@ class CloudPhotos(private val context: Context, private val drive: OneDrive) {
     fun whyOffline(): String = if (wifiOnly) "Not on Wi-Fi (OneDrive is set to Wi-Fi only)" else "No internet connection"
 
     // ---------------------------------------------------------------- folders
-    /** Camera Roll and its folders (years, and their months), from OneDrive, or as last seen. */
+    /** Camera Roll and its folders (years, and their months), from OneDrive, or as last seen. Each one shows the
+     *  photos in its subfolders too (the user's rule, like the PC since 0.7.152), so its count includes them. */
     fun folders(online: Boolean): List<Folder> {
         val saved = File(dir, "folders.json")
         if (online) {
             val root = drive.cameraRoll()
             val out = mutableListOf<Folder>()
             val top = drive.children(root.id)
-            out.add(Folder(CLOUD + root.id, "Camera Roll", top.count { !it.folder }))
+            val years = mutableListOf<Folder>()
             for (y in top.filter { it.folder }.sortedByDescending { it.name }) {
                 val inside = drive.children(y.id)
                 val subs = inside.filter { it.folder }.sortedByDescending { it.name }
-                if (inside.any { !it.folder } || subs.isEmpty()) {
-                    out.add(Folder(CLOUD + y.id, "Camera Roll › ${y.name}", inside.count { !it.folder }))
-                }
-                subs.forEach { m -> out.add(Folder(CLOUD + m.id, "Camera Roll › ${y.name} › ${m.name}", m.childCount)) }
+                val months = subs.map { m -> Folder(CLOUD + m.id, "Camera Roll › ${y.name} › ${m.name}", m.childCount) }
+                years.add(Folder(CLOUD + y.id, "Camera Roll › ${y.name}", inside.count { !it.folder } + months.sumOf { it.count }))
+                years.addAll(months)
             }
+            out.add(Folder(CLOUD + root.id, "Camera Roll", top.count { !it.folder } +
+                years.filter { it.name.count { c -> c == '›' } == 1 }.sumOf { it.count }))
+            out.addAll(years)
             saved.writeText(JSONArray(out.map { JSONObject().put("id", it.id).put("name", it.name).put("count", it.count) }).toString())
             return out
         }
@@ -102,7 +105,7 @@ class CloudPhotos(private val context: Context, private val drive: OneDrive) {
         val saved = File(dir, "list-$id.json")
         val entries: JSONArray = if (online) {
             val a = JSONArray()
-            drive.children(id).filter { !it.folder && (it.mime.startsWith("image/") || it.mime.startsWith("video/")) }.forEach { e ->
+            everything(id).filter { !it.folder && (it.mime.startsWith("image/") || it.mime.startsWith("video/")) }.forEach { e ->
                 val video = e.mime.startsWith("video/")
                 // OneDrive hasn't read a date taken from a photo (yet; e.g. just changed): read it from the file.
                 // (A video: when it was made, from OneDrive; its file isn't read.)
@@ -130,6 +133,17 @@ class CloudPhotos(private val context: Context, private val drive: OneDrive) {
                 taken?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: (if (video) created else 0L),
                 modified, o.getString("mime"), cloudId = item, durationMs = o.optLong("duration"))
         }.sortedByDescending { if (it.takenMillis > 0) it.takenMillis else it.modified * 1000 }
+    }
+
+    /** What's in a folder and in all its subfolders (the user's rule: Camera Roll's subfolders are always shown;
+     *  not hidden ones, at most [deep] levels down). */
+    private fun everything(id: String, deep: Int = 6): List<OneDrive.Entry> {
+        val here = drive.children(id)
+        val out = here.filter { !it.folder }.toMutableList()
+        if (deep > 0) {
+            here.filter { it.folder && !it.name.startsWith(".") }.forEach { out.addAll(everything(it.id, deep - 1)) }
+        }
+        return out
     }
 
     /** Where the phone keeps its copy: one per version of the file in OneDrive (a newer one is downloaded again,

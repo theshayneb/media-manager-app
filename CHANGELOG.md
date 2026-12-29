@@ -1,5 +1,10 @@
 # Changelog
 
+## Phone 0.1.50
+
+- OneDrive's Camera Roll (and each year/month folder in it) shows the photos in all its subfolders too, like the PC
+  (0.7.152, the user's rule); the folder counts include them; every year folder is listed.
+
 ## 0.7.152
 
 - Camera Roll (and any folder inside it) always shows the photos in its subfolders too, whatever it's grouped by
