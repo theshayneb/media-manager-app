@@ -108,6 +108,8 @@ INFO_FIELDS = {
     "size": "Dimensions",
     "filesize": "File size",
     "keywords": "Keywords",
+    "location": "Location",  # Media Manager (0.7.153): city, state, country
+    "label": "Label",  # Media Manager (0.7.153)
 }
 
 ItemRole = Qt.ItemDataRole.UserRole + 1
@@ -871,6 +873,7 @@ class ThumbDelegate(QStyledItemDelegate):
         self.view = view
         self.thumb_size = 160
         self.info_fields: list[str] = ["date"]
+        self.show_name = True  # Media Manager (0.7.153): the name line can be off (under_photos.py)
         self.display_format = dates.DEFAULT_DISPLAY_FORMAT
         self.show_type_badges = True
         self.name_regex = None  # files whose names don't match get highlighted
@@ -900,7 +903,11 @@ class ThumbDelegate(QStyledItemDelegate):
         if isinstance(row, GroupHeader):
             width = self.view.viewport().width() - 2 * self.view.spacing() - 2
             return QSize(max(width, 100), HEADER_HEIGHT + (YEAR_EXTRA if row.year else 0))
-        return QSize(self.thumb_size + 16, self.thumb_size + 38 + INFO_LINE * len(self.info_fields))
+        return QSize(self.thumb_size + 16, self.text_height())
+
+    def text_height(self) -> int:
+        """The tile's height: the picture, the name (unless off) and the lines under it."""
+        return self.thumb_size + (38 if self.show_name else 18) + INFO_LINE * len(self.info_fields)
 
     def _info_lines(self, item: Item) -> list[str]:
         meta = item.meta
@@ -918,6 +925,11 @@ class ThumbDelegate(QStyledItemDelegate):
                 lines.append(f"{mb:.1f} MB" if mb >= 0.1 else f"{item.size // 1024} KB")
             elif f == "keywords":
                 lines.append(", ".join(meta.keywords) if meta else "")
+            elif f == "location":
+                lines.append(", ".join(p for p in (getattr(meta, "city", ""), getattr(meta, "state", ""),
+                                                   getattr(meta, "country", "")) if p) if meta else "")
+            elif f == "label":
+                lines.append(meta.label if meta else "")
         return lines
 
     def paint(self, painter: QPainter, option, index) -> None:  # type: ignore[override]
@@ -998,8 +1010,9 @@ class ThumbDelegate(QStyledItemDelegate):
         # (Media Manager: a misnamed photo gets the ! in its corner, not an orange "⚠ name")
         painter.setPen(text_color)
         painter.setFont(QFont(option.font))
-        name = option.fontMetrics.elidedText(item.name, Qt.TextElideMode.ElideMiddle, text_rect.width())
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
+        if self.show_name:
+            name = option.fontMetrics.elidedText(item.name, Qt.TextElideMode.ElideMiddle, text_rect.width())
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
 
         lines = self._info_lines(item)
         if lines:
@@ -1009,7 +1022,7 @@ class ThumbDelegate(QStyledItemDelegate):
             dim = QColor(text_color)
             dim.setAlphaF(0.72)
             painter.setPen(dim)
-            y = text_rect.top() + 19
+            y = text_rect.top() + (19 if self.show_name else 0)
             metrics = painter.fontMetrics()
             for line in lines:
                 r = QRect(text_rect.x(), y, text_rect.width(), INFO_LINE)
@@ -1135,7 +1148,7 @@ class ThumbGrid(QListView):
 
     def _update_scroll_step(self) -> None:
         # One wheel notch scrolls 3 steps; make that about a third of a row.
-        row = self.delegate.thumb_size + 38 + INFO_LINE * len(self.delegate.info_fields)
+        row = self.delegate.text_height()
         self.verticalScrollBar().setSingleStep(max(10, row // 9))
 
     def photo_model(self) -> PhotoModel:

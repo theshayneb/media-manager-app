@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.153
+
+- Photos (approved mock-up): ⚙ › Show under photos is chosen for each folder and view (Camera Roll, Project Life,
+  label views, Card library, saved filters, the Library…). New: the name can be off, and Location and Label lines.
+  "Use these in every folder" and "Back to the usual". Test: test_under_photos_for_each_folder.
+- Every part (approved mock-up): ⚙ › Customize top bar… (or right-click the bar): what's on it, the order (drag),
+  separators and spaces, each item as icon and text / icon only / text only, its text; Reset to the usual bar.
+  Keyboard shortcuts keep working off the bar; Settings can't be taken off. Test: test_customize_a_bar.
+
 ## Phone 0.1.50
 
 - OneDrive's Camera Roll (and each year/month folder in it) shows the photos in all its subfolders too, like the PC

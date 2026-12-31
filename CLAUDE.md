@@ -460,6 +460,15 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   fileops recycle/move/copy/rename/move_one, ExifTool.write, main_window's convert_file/save_crop; save_edit and
   save_print check). Edit's Save on a card = `photos.copy_edits_to` (card_library) → a copy in the print folder
   ("<name> - edited"/" - journaled"; no print folder: not saved), photo_edit.save_edit(copy_to=).
+- 0.7.153 (approved mock-ups): `under_photos.py` (UnderPhotos: ⚙ › Show under photos for the folder/view shown;
+  media.under_photos[key] (key_of: "folder:<normcase>", "view:<id>", "cards:<id>"), media.under_usual (None = name +
+  Photos' thumb_info); wraps photos.open_folder → apply; Photo Manager's View › Show under thumbnails hidden). Changed
+  inside photo_manager's grid: INFO_FIELDS + location/label, ThumbDelegate.show_name / text_height.
+  `bar_custom.py` (Customize top bar: BarSetup per part, shell `bar_setups`/`_custom_bars`; items by `name_of`
+  (property "mm_name" for buttons whose words change: Music Layout, Photos Favourite, Movies View); media.top_bars[part]
+  = "|", "~", {"id","style","text"}; `apply` (off-bar actions added to the window: shortcuts kept; Settings never off);
+  CustomizeDialog (two _List drag lists, preview = bar.grab() — not from resizeEvent: that crashed Qt later; `done`
+  disconnects the lists' signals); bars.SPARE = actions rearrange took off; ⚙ menu + right-click the bar).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

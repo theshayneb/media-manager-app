@@ -60,6 +60,9 @@ class MediaSettings:
     card_notes_folder: str = ""  # the cards' notes (card_notes; "" = <vault>\Hobbies\Digital Craft Supplies)
     card_views: dict = field(default_factory=dict)  # Card library / Planned cards: group, sort, reverse, filters
     card_labels: dict = field(default_factory=dict)  # card picture's name (lower case) → its colour label (0.7.149)
+    under_photos: dict = field(default_factory=dict)  # folder/view key → what shows under its photos (0.7.153)
+    under_usual: list | None = None  # the usual (folders never set); None = name + Photos' thumb_info
+    top_bars: dict = field(default_factory=dict)  # part → its customized top bar (bar_custom, 0.7.153)
     song_notes_on: bool = False  # Keep → a note for the song in the vault (song_notes.py)
     song_notes_folder: str = ""  # where in the vault ("" = its top folder)
     song_notes_template: str = ""  # the template note, in the vault ("" = song_notes.DEFAULT_TEMPLATE)

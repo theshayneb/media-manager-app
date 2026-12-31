@@ -335,8 +335,6 @@ def test_a_label_view_shows_its_photos_from_every_folder(tmp_path):
     win._clicked(win._item("photos", KEY + "m"))
     win.photo_views.leave()
     photos.open_folder(str(pl))  # a folder again: all of its photos
-    _wait(lambda: False, 1)
-    print("DBG", photos.model.folder, [i.name for i in photos.model.all_items], photos.model.with_subfolders, photos.model.listing)
     assert _wait(lambda: len(photos.model.all_items) == 3) and photos.model.listing is None  # (a, b and the copy)
     win.photo_views.stop()
     win.close()
@@ -506,4 +504,48 @@ def test_camera_roll_always_shows_its_subfolders(tmp_path):
     assert _wait(lambda: sorted(i.name for i in photos.model.all_items) == ["b.jpg", "c.jpg"])
     photos.open_folder(str(other))
     assert _wait(lambda: [i.name for i in photos.model.all_items] == ["d.jpg"])
+    win.close()
+
+
+def test_under_photos_for_each_folder(tmp_path):
+    """0.7.153 (the user's approved mock-up): ⚙ › Show under photos is kept for each folder and view; the name can be
+    off; Location and Label are lines too; "Use these in every folder" / "Back to the usual"."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager.app import build_window
+    from media_manager.under_photos import FIELDS
+
+    a, b = tmp_path / "A", tmp_path / "B"
+    for f in (a, b):
+        f.mkdir()
+        Image.new("RGB", (10, 10)).save(f / "p.jpg")
+    win = build_window()
+    win.show()
+    photos, under = win.photos, win.under_photos
+    photos._load_meta = lambda paths: None
+    delegate = photos.grid.delegate
+    photos.settings.thumb_info = ["date"]
+    photos.open_folder(str(a))
+    assert under.fields() == ["name", "date"] and delegate.show_name and delegate.info_fields == ["date"]
+    tall = delegate.text_height()
+    under.set_field("name", False)
+    under.set_field("location", True)
+    under.set_field("label", True)
+    assert not delegate.show_name and delegate.info_fields == ["date", "location", "label"]
+    assert delegate.text_height() == tall - 20 + 2 * (tall - delegate.thumb_size - 38)
+    photos.open_folder(str(b))  # another folder: the usual
+    assert delegate.show_name and delegate.info_fields == ["date"]
+    photos.open_folder(str(a))  # its own again
+    assert not delegate.show_name and delegate.info_fields == ["date", "location", "label"]
+    under._fill()
+    titles = [x.text() for x in under.menu.actions() if x.isCheckable()]
+    assert titles == list(FIELDS.values()) and under.menu.actions()[0].text() == "Under the photos in A"
+    under.back_to_usual()
+    assert delegate.show_name and delegate.info_fields == ["date"]
+    under.set_field("keywords", True)
+    under.everywhere()
+    photos.open_folder(str(b))
+    assert delegate.info_fields == ["date", "keywords"] and win.media.under_photos == {}
     win.close()

@@ -169,7 +169,11 @@ def rearrange(window: QMainWindow, bar: QToolBar, items: list) -> None:
     for a in old:
         if id(a) not in used and not a.isSeparator() and id(a) not in widget_actions:
             window.addAction(a)  # keeps its shortcut
+            SPARE.setdefault(id(bar), []).append(a)  # (Customize top bar can put it back: bar_custom)
     line_icons(bar)
+
+
+SPARE: dict[int, list[QAction]] = {}  # a bar's actions rearrange took off it (by id(bar))
 
 
 def line_icons(bar: QToolBar) -> None:
@@ -263,6 +267,7 @@ def music_bar(music, shell) -> FolderButton:  # type: ignore[no-untyped-def]
     layout_set_text = music.layout_btn.setText
     music.layout_btn.setText = lambda text: layout_set_text(text.lstrip("▦☰ "))  # words only
     music.layout_btn.setText(music.layout_btn.text())
+    music.layout_btn.setProperty("mm_name", "Layout")  # (its words change; bar_custom)
 
     music.search.setMaximumWidth(220)
     music.show_filter.setMaximumWidth(170)
@@ -484,6 +489,7 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
             icons.put(fav, name)
 
     fav.changed.connect(fav_icon)
+    fav.setProperty("mm_name", "Favourite")  # (☆/★; bar_custom)
     fav_icon()
     size, large = label("Size:"), None
     if size is not None and slider is not None:

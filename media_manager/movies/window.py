@@ -334,6 +334,7 @@ class MoviesWindow(QMainWindow):
         self.view_menu.addAction(self.desc_act)
         self.view_menu.aboutToShow.connect(self._tick_sort)
         self.view_btn = QToolButton()
+        self.view_btn.setProperty("mm_name", "View")  # (its words change: List/Posters; bar_custom)
         self.view_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.view_btn.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
         self.view_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)

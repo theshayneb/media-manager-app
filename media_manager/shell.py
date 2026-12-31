@@ -533,6 +533,10 @@ class MediaWindow(QMainWindow):
         from .open_log import OpenLog
 
         self.open_log = OpenLog(self.photos)  # Bug 53: what happens when a folder opens, in cache_dir()/open.log
+        from .under_photos import UnderPhotos
+
+        self.under_photos = UnderPhotos(self)  # what shows under the photos, per folder or view (0.7.153)
+        self._custom_bars()  # Customize top bar (0.7.153)
         self._chosen_timer = QTimer(self)  # the photos selected → the Photo Templates tab (what fits)
         self._chosen_timer.setSingleShot(True)
         self._chosen_timer.setInterval(300)
@@ -644,6 +648,27 @@ class MediaWindow(QMainWindow):
         menu = self.photos.filter_menu
         menu.addSeparator()
         menu.addAction("Save as a folder…", self.photo_views.save_filter)
+
+    def _custom_bars(self) -> None:
+        """Each part's top bar as the user set it up (bar_custom); ⚙ › Customize top bar… / right-click the bar."""
+        from PySide6.QtWidgets import QToolBar
+
+        from . import bar_custom
+        from .bars import SPARE
+
+        self.bar_setups = {}
+        for part, title, window in (("photos", "Photos", self.photos), ("music", "Music", self.music),
+                                    ("movies", "Movies & TV", self.movies), ("books", "Books", self.books)):
+            bars = window.findChildren(QToolBar)
+            if not bars:
+                continue
+            bar = bars[0]
+            setup = bar_custom.BarSetup(part, title, window, bar, self.media, SPARE.get(id(bar)))
+            self.bar_setups[part] = setup
+            gear = setup.items.get(bar_custom.KEEP)
+            widget = gear.action.defaultWidget() if gear is not None and gear.widget_item else None
+            if widget is not None and widget.menu() is not None:
+                setup.add_to_menu(widget.menu())
 
     def display_name(self, key: str, default: str) -> str:
         """The name a folder shows in the Folders list: the one you gave it (right-click › Rename…), else its own."""
