@@ -16,7 +16,7 @@ import json
 import os
 from dataclasses import asdict, replace
 
-from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -487,6 +487,25 @@ class TextBox(QFrame):
         return super().eventFilter(obj, event)
 
 
+class _SizeWatch(QObject):
+    """The Text bar's size box: its little arrows clicked (the value changed between press and release) → the
+    keyboard back to the text box (0.7.154)."""
+
+    def __init__(self, tools) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(tools.size)
+        self.tools = tools
+        self.pressed: int | None = None
+
+    def eventFilter(self, obj, event) -> bool:  # type: ignore[no-untyped-def]  # noqa: N802
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self.pressed = self.tools.size.value()
+        elif event.type() == QEvent.Type.MouseButtonRelease:
+            if self.pressed is not None and self.pressed != self.tools.size.value():
+                self.tools._back_to_box()
+            self.pressed = None
+        return False
+
+
 class CardTools:
     """Text and Fill in the Edit view (built by EditView)."""
 
@@ -706,6 +725,13 @@ class CardTools:
         for signal in (self.font.currentFontChanged, self.size.valueChanged, self.aligns.buttonToggled,
                        self.spacing.currentTextChanged):
             signal.connect(lambda *_a: self._text_changed())
+        # 0.7.154 (the user: arrows didn't nudge a text box): after the Text bar's font, size or line spacing is
+        # changed, the keyboard goes back to the box, so the arrows nudge it (they went to that box of the bar)
+        self.font.activated.connect(lambda *_a: self._back_to_box())
+        self.spacing.activated.connect(lambda *_a: self._back_to_box())
+        self.size.editingFinished.connect(self._back_to_box)
+        self._size_watch = _SizeWatch(self)
+        self.size.installEventFilter(self._size_watch)
         self.bold.clicked.connect(lambda _on: self.bold_italic("bold", button=True))
         self.italic.clicked.connect(lambda _on: self.bold_italic("italic", button=True))
         self._closed_one = False  # a press that only closed the box being typed (no new box on its release)
@@ -1263,6 +1289,14 @@ class CardTools:
 
     def pending(self) -> bool:
         return bool(self.steps) or (self.editing is not None and bool(self.box.edit.toPlainText().strip()))
+
+    def _back_to_box(self) -> None:
+        """The keyboard back to the open text box (picked: the arrows nudge it; typing: the text cursor)."""
+        box = self.box
+        if self.editing is None or not box.isVisible():
+            return
+        QTimer.singleShot(0, lambda: (box.setFocus() if box.picked else box.edit.setFocus())
+                          if self.editing is not None and box.isVisible() else None)
 
     def _changed(self) -> None:
         self.view.steps_changed()

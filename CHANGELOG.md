@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.154
+
+- **Bug 57:** Status: fixed (not tried on Windows here). Right-click › Open with… showed nothing. Cause: rundll32's
+  OpenAs_RunDLL, which often shows nothing on Windows 11. Fix: Windows' own SHOpenWithDialog (the list, then the file
+  opens in the program picked); rundll32 only if that fails (winshell.open_with, used by open_with.py too).
+- **Bug 58:** Status: fixed. Edit's Text tool: the arrows didn't nudge the text box. Cause: after the Text bar's
+  font, size or line spacing was changed, the keyboard stayed in that box, so the arrows went there. Fix: the
+  keyboard goes back to the text box after each such change. Test: test_edit_view_fill_text_and_save_a_copy.
+- New pictures in Project Life (and its folders) go into the Print sheet basket by themselves (the user's request;
+  new ones only, their choice; saved sheets left out): new_prints.py. Tests: test_new_prints_*.
+
 ## 0.7.153
 
 - Photos (approved mock-up): ⚙ › Show under photos is chosen for each folder and view (Camera Roll, Project Life,

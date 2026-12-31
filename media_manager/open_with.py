@@ -4,7 +4,6 @@ another one chosen from Windows' own "Open with" list."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 
 
@@ -43,6 +42,8 @@ def open_file(path: str) -> None:
 def open_with(path: str) -> None:
     """Windows' "Open with" list for this file."""
     if sys.platform == "win32":
-        subprocess.Popen(["rundll32.exe", "shell32.dll,OpenAs_RunDLL", os.path.normpath(path)])
+        from photo_manager.core.winshell import open_with as windows_open_with
+
+        windows_open_with(path)  # (Windows' own dialog; 0.7.154)
     else:
         open_file(path)

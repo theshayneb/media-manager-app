@@ -419,6 +419,9 @@ class MediaWindow(QMainWindow):
         from .basket import Basket
 
         self.basket = Basket(self.photos, media, getattr(self.photos, "print_action", None))  # * → Print sheet
+        from .new_prints import NewPrints
+
+        self.new_prints = NewPrints(self.basket, media)  # new pictures in Project Life → the basket (0.7.154)
         from .album_copies import AlbumCopies
 
         self.album_copies = AlbumCopies(self.photos, media)  # the blue album mark: a copy is in Project Life

@@ -469,6 +469,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   = "|", "~", {"id","style","text"}; `apply` (off-bar actions added to the window: shortcuts kept; Settings never off);
   CustomizeDialog (two _List drag lists, preview = bar.grab() — not from resizeEvent: that crashed Qt later; `done`
   disconnects the lists' signals); bars.SPARE = actions rearrange took off; ⚙ menu + right-click the bar).
+- 0.7.154: Bug 57 `winshell.open_with` = SHOpenWithDialog (OAIF_ALLOW_REGISTRATION|OAIF_EXEC; rundll32 fallback;
+  changed inside photo_manager). Bug 58: CardTools `_back_to_box` after font/spacing activated, size editingFinished
+  or its arrows clicked (`_SizeWatch`). `new_prints.py` (NewPrints: print folder + one level, every 30 s + watcher;
+  cache_dir()/print-seen.json per folder, the first look only notes; new pictures → Basket.add; sheets left out).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

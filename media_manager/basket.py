@@ -106,6 +106,12 @@ class Basket(QObject):
         self.photos.status.setText(f"{what} the Print sheet basket ({n} photo{'s' if n != 1 else ''} waiting)"
                                    "  ·  * again takes them out")
 
+    def add(self, paths: list[str]) -> None:
+        """Put these in (new pictures in Project Life: new_prints)."""
+        fresh = [p for p in paths if not self.has(p)]
+        if fresh:
+            self._set(self.media.print_basket + fresh)
+
     def printed(self, paths: list[str]) -> None:
         """These went on a sheet that was printed or saved: out of the basket (the rest stay)."""
         done = {_key(p) for p in paths}

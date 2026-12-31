@@ -158,6 +158,22 @@ def test_edit_view_fill_text_and_save_a_copy(tmp_path, monkeypatch):
     assert abs((card.box.box[0] - x0) * rect.width() - 1) < 0.01
     assert abs((card.box.box[1] - y0) * rect.height() - 10) < 0.01
     assert card.box.edit.toPlainText() == "Snow day ❄"  # (the arrows didn't move a typing cursor)
+    # 0.7.154 (the user: the arrows didn't nudge): after the Text bar's size or font is changed the keyboard goes
+    # back to the box, so the arrows nudge it (they went to the size box)
+    view.activateWindow()
+    card.size.setFocus()
+    QApplication.processEvents()
+    card.size.editingFinished.emit()
+    QApplication.processEvents()
+    assert QApplication.focusWidget() is card.box
+    x1 = card.box.box[0]
+    QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_Right)
+    assert card.box.box[0] > x1
+    card.font.setFocus()
+    card.font.activated.emit(0)
+    QApplication.processEvents()
+    assert QApplication.focusWidget() is card.box
+    card.box.nudge(-1, 0)
     QTest.keyClick(card.box, Qt.Key.Key_Exclam, Qt.KeyboardModifier.NoModifier)
     assert not card.box.picked and card.box.edit.toPlainText() == "Snow day ❄!"
     card.box.edit.setPlainText("Snow day ❄")

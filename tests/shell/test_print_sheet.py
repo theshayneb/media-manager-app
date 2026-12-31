@@ -720,3 +720,51 @@ def test_sliders_change_the_printed_sheet():
         a = np.asarray(print_sheet.render(sheet, {"x": image})).astype(float)[900:960, 900:990]
         b = np.asarray(print_sheet.render(before, {"x": image})).astype(float)[900:960, 900:990]
         assert np.abs(a - b).mean() > 8, key  # (well over what a printer's paper could hide)
+
+
+def test_new_prints_go_into_the_basket(tmp_path):
+    """0.7.154 (the user's request; new ones only, their choice): a picture that turns up in Project Life (or a
+    folder in it) goes into the Print sheet basket; what was there at the first look doesn't; saved sheets don't."""
+    from PIL import Image
+
+    from media_manager.new_prints import new_ones, pictures_in
+
+    pl = tmp_path / "Project Life"
+    (pl / "Week 1").mkdir(parents=True)
+    old = pl / "old.jpg"
+    Image.new("RGB", (5, 5)).save(old)
+    seen: dict = {}
+    assert new_ones(str(pl), seen, pictures_in(str(pl))) == []  # (the first look: noted only)
+    for name in ("Week 1/new.jpg", "3x4 Border - p.jpg", "Sheet 1.jpg"):
+        Image.new("RGB", (5, 5)).save(pl / name)
+    (pl / "notes.txt").write_text("x")
+    added = sorted(os.path.basename(p) for p in new_ones(str(pl), seen, pictures_in(str(pl))))
+    assert added == ["3x4 Border - p.jpg", "new.jpg"]
+    assert new_ones(str(pl), seen, pictures_in(str(pl))) == []  # (once only)
+
+
+def test_new_prints_in_the_window(tmp_path):
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders, _wait
+
+    _music_folders(tmp_path)
+    from media_manager.app import build_window
+
+    pl = tmp_path / "PL"
+    pl.mkdir()
+    Image.new("RGB", (5, 5)).save(pl / "old.jpg")
+    win = build_window()
+    win.media.print_folder = str(pl)
+    watch = win.new_prints
+    watch.file = tmp_path / "seen.json"
+    watch.seen = {}
+    watch.look()
+    _wait(lambda: not watch.looking)
+    Image.new("RGB", (5, 5)).save(pl / "new.jpg")
+    watch.look()
+    _wait(lambda: not watch.looking)
+    assert [os.path.basename(p) for p in win.basket.paths()] == ["new.jpg"]
+    assert win.photos.print_action.iconText() == "Print (1)"
+    win.close()
