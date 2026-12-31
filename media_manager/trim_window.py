@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSlider,
     QVBoxLayout,
     QWidget,
 )
@@ -184,7 +185,7 @@ class _Relay(QObject):
 class TrimWindow(QDialog):
     """Choose where the song starts and ends, and its fades; values() once accepted."""
 
-    def __init__(self, ffmpeg: str, path: str, parent: QWidget | None = None) -> None:
+    def __init__(self, ffmpeg: str, path: str, parent: QWidget | None = None, volume: int = 70) -> None:
         super().__init__(parent)
         self.ffmpeg, self.path = ffmpeg, path
         self.setWindowTitle("Trim")
@@ -236,6 +237,21 @@ class TrimWindow(QDialog):
         grid.addLayout(fin, 3, 0, 1, 2)
         grid.addWidget(QLabel("Fade out"), 2, 2)
         grid.addWidget(self.fade_out_box, 3, 2)
+        # its own volume (0.7.155, the user: Trim IS LOUD; it played at full volume), starting at Music's player volume
+        grid.addWidget(QLabel("Volume"), 0, 4)
+        vol = QHBoxLayout()
+        self.volume = QSlider(Qt.Orientation.Horizontal)
+        self.volume.setRange(0, 100)
+        self.volume.setFixedWidth(130)
+        self.volume.setToolTip("How loud the preview plays (the song itself isn't changed); starts at Music's volume")
+        self.volume_label = QLabel("")
+        self.volume_label.setMinimumWidth(36)
+        self.volume.valueChanged.connect(self._volume)
+        vol.addWidget(self.volume)
+        vol.addWidget(self.volume_label)
+        grid.addLayout(vol, 1, 4)
+        self.volume.setValue(max(0, min(100, volume)))
+        self._volume(self.volume.value())
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
         lay.addLayout(grid)
@@ -340,6 +356,7 @@ class TrimWindow(QDialog):
             self.player = QMediaPlayer(self)
             self.audio = QAudioOutput(self)
             self.player.setAudioOutput(self.audio)
+            self._volume(self.volume.value())
             self.player.playbackStateChanged.connect(self._state)
         self.player.setSource(QUrl.fromLocalFile(copy))
         length = self.wave.end - self.wave.start
@@ -348,6 +365,12 @@ class TrimWindow(QDialog):
         self.player.play()
         self._timer.start(50)
         (self.play_start if where == "start" else self.play_end).setText("■ Stop")
+
+    def _volume(self, value: int) -> None:
+        self.volume_label.setText(f"{value}%")
+        audio = getattr(self, "audio", None)
+        if audio is not None:
+            audio.setVolume((value / 100) ** 3 if value else 0.0)  # Music's player's own curve (player.py)
 
     def _state(self, state) -> None:  # type: ignore[no-untyped-def]
         from PySide6.QtMultimedia import QMediaPlayer

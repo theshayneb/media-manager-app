@@ -150,6 +150,15 @@ def test_trim_window(tmp_path):
     dlg.fade_out_box.setValue(1.0)
     assert dlg.values() == (1.5, 5.0, 0.0, 1.0) and dlg.ok.isEnabled()
     assert "after the trim" in dlg.meta.text()
+    # 0.7.155 (the user: Trim IS LOUD): its own volume, starting at Music's player volume, the player's curve
+    quiet = TrimWindow(FFMPEG, str(src), volume=25)
+    assert quiet.volume.value() == 25 and quiet.volume_label.text() == "25%"
+    from PySide6.QtMultimedia import QAudioOutput
+
+    quiet.audio = QAudioOutput(quiet)
+    quiet.volume.setValue(50)
+    assert abs(quiet.audio.volume() - 0.125) < 0.01
+    quiet.done(0)
 
 
 @needs_ffmpeg
@@ -173,6 +182,15 @@ def test_trim_from_music(tmp_path, monkeypatch):
     _make(song, 6)
     win = build_window()
     music = win.music
+    music.player.volume.setValue(40)
+    seen = []
+    real_init = trim_window.TrimWindow.__init__
+
+    def init(self, *a, **k):  # type: ignore[no-untyped-def]
+        real_init(self, *a, **k)
+        seen.append(self.volume.value())
+
+    monkeypatch.setattr(trim_window.TrimWindow, "__init__", init)
     track = tags.read_track(str(song))
     monkeypatch.setattr(music, "selected_tracks", lambda: [track])
     bar_actions = [a for bar in music.findChildren(QToolBar) for a in bar.actions()]
@@ -184,6 +202,7 @@ def test_trim_from_music(tmp_path, monkeypatch):
     binned = []
     monkeypatch.setattr(fileops, "recycle", lambda paths: [binned.append(p) or os.remove(p) for p in paths] and [])
     win.trim_song()
+    assert seen == [40]  # (Music's volume)
     end = time.time() + 20
     def trimmed():  # (the status bar text can be replaced meanwhile, e.g. by Music's own folder scan)
         try:

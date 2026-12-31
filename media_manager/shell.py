@@ -1388,7 +1388,7 @@ class MediaWindow(QMainWindow):
             QMessageBox.warning(self, "Trim", "ffmpeg wasn't found.")
             return
         path = tracks[0].path
-        dlg = TrimWindow(music.ffmpeg, path, self)
+        dlg = TrimWindow(music.ffmpeg, path, self, volume=music.player.volume.value())  # Music's volume (0.7.155)
         if not dlg.exec():
             return
         start, end, fade_in, fade_out = dlg.values()

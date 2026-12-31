@@ -473,6 +473,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   changed inside photo_manager). Bug 58: CardTools `_back_to_box` after font/spacing activated, size editingFinished
   or its arrows clicked (`_SizeWatch`). `new_prints.py` (NewPrints: print folder + one level, every 30 s + watcher;
   cache_dir()/print-seen.json per folder, the first look only notes; new pictures → Basket.add; sheets left out).
+- 0.7.155 (the user: Trim IS LOUD): TrimWindow(volume=) = its own Volume slider (grid column 4), started by
+  shell.trim_song at music.player.volume; `_volume` = player.py's cubic curve on the preview's QAudioOutput.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

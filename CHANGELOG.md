@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.155
+
+- Music's Trim window has its own Volume slider (the user: it played at full volume and was very loud). It starts at
+  Music's player volume each time, uses the player's curve, and changes the preview live. Test: test_trim_window,
+  test_trim_from_music.
+
 ## 0.7.154
 
 - **Bug 57:** Status: fixed (not tried on Windows here). Right-click › Open with… showed nothing. Cause: rundll32's
