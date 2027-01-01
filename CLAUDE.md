@@ -487,6 +487,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   `passes`: stamps by theme only, papers out unless Type asks). `CardLibrary.set_week`/`_look` (background): view
   "week", "week_found", "week_before" (chips, group, sort put back by No week). One source of truth = `chosen()`.
   Photos = the week's print copies without a label, else Camera Roll by Photos' meta cache. Sort MATCH "card:match".
+- 0.7.158 (the user's request): Print sheet's sliders start at print_sheet.START_COLOUR (brightness 24, contrast 9,
+  saturation 6) for every photo each time it opens; nothing remembered (settings print_brighter/print_colour/
+  print_brighter_last and BRIGHTER are gone). Saved sheets start at 0 (their colour is in them).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

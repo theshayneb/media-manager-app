@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.158
+
+- Print sheet's sliders start at brightness +24, contrast +9 and saturation +6 for every photo, each time the window
+  opens (the user's request). Changes for one sheet aren't remembered for the next any more. A saved sheet printed again
+  still starts at 0: its colour is in it already. Test: test_sliders_start_at_the_users_numbers_every_time.
+
 ## 0.7.157
 
 - New: **Match a week**, the first card in Card library's Filter (the user's request and approved mock-up). Choose a

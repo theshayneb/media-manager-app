@@ -515,7 +515,7 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
     photos.status = QLabel()
     photos.model = SimpleNamespace(item=lambda _p: None)
     photos.settings = SimpleNamespace(week_start="sunday")
-    media = SimpleNamespace(printer_profile="", check_colours=[], print_colour={})
+    media = SimpleNamespace(printer_profile="", check_colours=[])
     window = print_sheet_window.PrintSheetWindow(photos, media, [str(sheet)], saved=True)  # (0.7.144: this window)
     assert window.save_btn.isHidden() and window.arrange_btn.isHidden()
     assert len(window.sheets) == 1 and window.sheets[0].saved
@@ -533,9 +533,9 @@ def test_a_saved_sheet_prints_again_as_it_is(tmp_path, monkeypatch):
     printer.setOutputFileName("")
 
 
-def test_colour_for_printing_remembered(tmp_path):
-    """Colour for printing (0.7.97, approved mock-up): every photo opens brighter (the user's request: the printer
-    prints dark), at its own amount, else the last used; warmth/tint/contrast per photo; Reset; Same for every photo."""
+def test_sliders_start_at_the_users_numbers_every_time(tmp_path):
+    """0.7.158 (the user's request): brightness +24, contrast +9, saturation +6 each time Print sheet opens; what was
+    changed on an earlier sheet isn't remembered."""
     from PIL import Image
     from PySide6.QtWidgets import QApplication
 
@@ -551,35 +551,25 @@ def test_colour_for_printing_remembered(tmp_path):
 
     _music_folders(tmp_path)
     win = build_window()
-    media = MediaSettings.load()
-    media.print_brighter = {os.path.normcase(str(b)): 40}  # (set before 0.7.97: still used)
-    sheet = PrintSheetWindow(win.photos, media, [str(a)])
-    from media_manager import print_sheet as ps
-
-    piece = sheet.pieces[0]
-    assert piece.colour == (ps.BRIGHTER, 0, 0, 0, 0)  # never set: brighter at the usual amount
+    start = (24, 0, 0, 9, 6)  # brightness, warmth, tint, contrast, saturation
+    sheet = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a), str(b)])
+    piece, other = sheet.pieces
+    assert piece.colour == other.colour == start
     assert not sheet.sliders["warmth"].isEnabled()  # nothing picked yet
     sheet.select(piece)
-    assert sheet.sliders["brightness"].value() == ps.BRIGHTER and sheet.sliders["warmth"].isEnabled()
+    assert {k: s.value() for k, s in sheet.sliders.items()} == {
+        "brightness": 24, "contrast": 9, "saturation": 6, "warmth": 0, "tint": 0}
     sheet.sliders["brightness"].setValue(30)
     sheet.sliders["warmth"].setValue(8)
-    assert piece.colour == (30, 8, 0, 0, 0)
-    assert sheet.chips[id(piece)].text() == "☀ 30 · warmer"
-    warm = ps.coloured(Image.new("RGB", (4, 4), (128, 128, 128)), piece).getpixel((0, 0))
-    assert warm[0] > warm[2]  # yellower: more red/green than blue
-    sheet.close()  # (saved at once on close)
+    assert piece.colour == (30, 8, 0, 9, 6) and other.colour == start
+    sheet.colour_all.click()
+    assert other.colour == (30, 8, 0, 9, 6)
+    sheet.colour_reset.click()
+    assert piece.colour == (0, 0, 0, 0, 0) and sheet.sliders["brightness"].value() == 0
+    sheet.close()
     again = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a), str(b)])
-    by = {p.path: p for p in again.pieces}
-    assert by[str(a)].colour == (30, 8, 0, 0, 0) and by[str(b)].colour == (40, 0, 0, 0, 0)
-    again.select(by[str(a)])
-    again.colour_all.click()
-    assert by[str(b)].colour == (30, 8, 0, 0, 0)
-    again.colour_reset.click()
-    assert by[str(a)].colour == (0, 0, 0, 0, 0) and again.sliders["brightness"].value() == 0
+    assert [p.colour for p in again.pieces] == [start, start]
     again.close()
-    third = PrintSheetWindow(win.photos, MediaSettings.load(), [str(a)])
-    assert third.pieces[0].colour == (0, 0, 0, 0, 0)  # reset kept: as it is
-    third.close()
     win.close()
 
 
@@ -661,7 +651,6 @@ def test_adjustments_order_and_saturation(tmp_path):
     """0.7.146 (the user's request): Print sheet's Adjustments = Brightness, Contrast, Saturation, Warmth, Tint;
     Saturation changes the sheet; Edit's Light & colour = Brightness, Shadows, Highlights, Contrast, Saturation,
     Warmth, Tint, in cards."""
-    import os
     from types import SimpleNamespace
 
     from PIL import Image
@@ -687,11 +676,8 @@ def test_adjustments_order_and_saturation(tmp_path):
     photos.status = QLabel()
     photos.model = SimpleNamespace(item=lambda _p: None)
     photos.settings = SimpleNamespace(week_start="sunday")
-    kept = {os.path.normcase(str(path)): [5, 0, 0, 0]}
-    media = SimpleNamespace(printer_profile="", check_colours=[], print_colour=kept, print_brighter={},
-                            print_brighter_last=0, photo_views=[])
+    media = SimpleNamespace(printer_profile="", check_colours=[], photo_views=[])
     window = print_sheet_window.PrintSheetWindow(photos, media, [str(path)])
-    assert window.pieces[0].colour == (5, 0, 0, 0, 0)  # an old four-value setting still read
     window.select(window.pieces[0])
     window.sliders["saturation"].setValue(20)
     assert window.pieces[0].saturation == 20

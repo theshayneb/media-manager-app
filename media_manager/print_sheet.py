@@ -29,7 +29,9 @@ MARGIN = 75                   # 1/8 in kept clear at every edge (no printer prin
 MARK = 300                    # crop marks: 0.5 in long (the user's approved mock-up; were 0.15 in)
 MARK_GAP = 12                 # … starting this far from the photo
 MARK_COLOUR = (200, 200, 200)  # light grey
-BRIGHTER = 11                 # the user's External Editor brightness layer (21%): 11 notches × STRENGTH 2 (0.7.148)
+# Where every Print sheet's sliders start, each time (the user's numbers, 0.7.158): brightness +24, contrast +9,
+# saturation +6; in Piece.colour's order (brightness, warmth, tint, contrast, saturation).
+START_COLOUR = (24, 0, 0, 9, 6)
 
 
 @dataclass

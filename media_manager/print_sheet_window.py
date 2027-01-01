@@ -60,7 +60,6 @@ CHIP_CHANGED = "background: #4a3d1f; color: #f2c27a; border-radius: 8px; padding
 SIDE_WIDTH = 410  # the cards panel (380 + the cards' edges: Windows needed 404, 0.7.126)
 DIM_STYLE = "color: palette(placeholder-text);"
 SELECTED_NAME = "background: #4a9e98; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
-BRIGHTER_KEPT = 3000  # photos whose ☀ Brighter is remembered (settings.print_brighter)
 PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
 
 
@@ -310,10 +309,6 @@ class PrintSheetWindow(QDialog):
         self.chips: dict[int, QLabel] = {}
         self.sliders: dict[str, QSlider] = {}
         self._quiet = False
-        self._save_soon = QTimer(self)  # (the settings saved once a slider stops, not at every step)
-        self._save_soon.setSingleShot(True)
-        self._save_soon.setInterval(500)
-        self._save_soon.timeout.connect(self._save_settings)
 
         bar = QHBoxLayout()
         self.arrange_btn = QPushButton("⟳ Auto-arrange")
@@ -754,60 +749,13 @@ class PrintSheetWindow(QDialog):
     def _colour_changed(self, pieces: list[Piece]) -> None:
         for piece in pieces:
             self._chip(piece)
-            self._keep_colour(piece)
         self._previews()
         self.view.update()
-        self._save_soon.start()
 
-    def _colour_of(self, path: str) -> tuple[int, ...]:
-        """This photo's colour for printing: its own, if set; else brightness as before (every photo starts brighter,
-        the user's request: the printer prints dark): its own ☀ amount, else the last used (else BRIGHTER)."""
-        kept = getattr(self.media, "print_colour", None)
-        own = kept.get(os.path.normcase(path)) if isinstance(kept, dict) else None
-        if isinstance(own, list) and len(own) in (4, 5) and all(isinstance(v, int) for v in own):
-            return (*own, 0)[:5] if len(own) == 4 else tuple(own)  # (four before 0.7.146: no saturation)
-        if self.saved:  # (a saved sheet has its photos' colour in it already: as it is, unless changed here)
-            return 0, 0, 0, 0, 0
-        return self._brighter_of(path), 0, 0, 0, 0
-
-    def _brighter_of(self, path: str) -> int:
-        kept = getattr(self.media, "print_brighter", None)  # (before 0.7.97: the ☀ box's amount)
-        value = kept.get(os.path.normcase(path), 0) if isinstance(kept, dict) else 0
-        if isinstance(value, int) and 1 <= value <= 100:
-            return value
-        last = getattr(self.media, "print_brighter_last", 0)
-        return last if isinstance(last, int) and 1 <= last <= 100 else print_sheet.BRIGHTER
-
-    def _keep_colour(self, piece: Piece) -> None:
-        kept = getattr(self.media, "print_colour", None)
-        if not isinstance(kept, dict):
-            return
-        key = os.path.normcase(piece.path)
-        kept.pop(key, None)
-        kept[key] = list(piece.colour)  # (newest last)
-        while len(kept) > BRIGHTER_KEPT:
-            kept.pop(next(iter(kept)))
-        if piece.brighter > 0:
-            self.media.print_brighter_last = piece.brighter
-
-    def _flush(self) -> None:
-        if self._save_soon.isActive():  # (closed right after a change: saved now)
-            self._save_soon.stop()
-            self._save_settings()
-
-    def hideEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        self._flush()
-        super().hideEvent(event)
-
-    def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
-        self._flush()
-        super().closeEvent(event)
-
-    def _save_settings(self) -> None:
-        try:
-            self.media.save()
-        except (OSError, AttributeError):
-            pass
+    def _colour_of(self, _path: str) -> tuple[int, ...]:
+        """Every photo starts at the same numbers each time the window opens (the user's request, 0.7.158; before, each
+        photo's own were remembered). A saved sheet has its photos' colour in it already: it starts as it is."""
+        return (0, 0, 0, 0, 0) if self.saved else print_sheet.START_COLOUR
 
     # ---------------------------------------------------------------- out
     def _label_of(self, path: str) -> str:
