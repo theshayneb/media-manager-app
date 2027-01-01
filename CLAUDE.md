@@ -475,6 +475,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   cache_dir()/print-seen.json per folder, the first look only notes; new pictures → Basket.add; sheets left out).
 - 0.7.155 (the user: Trim IS LOUD): TrimWindow(volume=) = its own Volume slider (grid column 4), started by
   shell.trim_song at music.player.volume; `_volume` = player.py's cubic curve on the preview's QAudioOutput.
+- 0.7.156 (approved mock-up): `story.py` = the Story tab (switch's third; shell.side page 3, `self.story`; SIDE_PAGES,
+  `_kept_side`; hidden in Card library): `read_week` reads <vault>/Planning & Productivity/Journal Entries/<year>/<date>.md
+  properties (own `properties`: `|-` text, wrapped quotes) for LayoutsPanel.album_week; Day.did (Places, Activities less
+  LEFT_OUT, steps on the best day), words (Notes without time/emoji/"Feeling …"), media (Related without the year).
+  The user's rules: it never drafts or writes anything; labels (Tag) flat, not like chips; the panel never gets wider
+  (Tag elides, `fit`); no people shown with a place (the notes don't say who was where).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

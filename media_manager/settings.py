@@ -35,7 +35,7 @@ class MediaSettings:
     pl_page: str = "6x8"  # Project Life's album page size (the Layouts tab's Album page box; it changes yearly)
     folder_names: dict = field(default_factory=dict)  # Folders-list key -> the name you gave it (Rename…)
     column_widths: dict = field(default_factory=dict)  # table -> {column name: width} (column_widths.Keep)
-    details_page: str = "details"  # the right-hand panel shows "details" or "layouts" (its switch, 0.7.116)
+    details_page: str = "details"  # the right-hand panel shows "details", "layouts" or "story" (its switch)
     layouts_folder: str = r"C:\Users\talkt\Documents\Dashboard\Hobbies\Digital Craft Supplies\Digital Templates"
     print_grey: str = "D"       # the printer's colour fix (Print sheet's colour check): A cooler … D none … G warmer
     print_brown: str = "D"

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.156
+
+- New: a **Story** tab beside Details and Layouts (the user's request and approved mock-up). The selected photo's
+  scrapbook week from the daily notes, one card per date: activities and places, what you wrote (long entries end in
+  "more"), and what you watched, read or played. The most steps show once, on their day. It only shows: nothing is
+  written for you, and no note is changed. Chores, listening to music, self-care and medicine are left out. The panel
+  keeps its width. Tests: test_story.py.
+
 ## 0.7.155
 
 - Music's Trim window has its own Volume slider (the user: it played at full volume and was very loud). It starts at

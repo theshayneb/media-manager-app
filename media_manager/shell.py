@@ -86,6 +86,7 @@ CARD_BOTTOM = 6   # inside a card, under its last folder
 CARD_GAP = 10     # between two cards
 CARD_INSET = 8    # a card's left and right edges from the list's (A, 0.7.116: as Details' cards; was 4)
 ITEM_MARGIN = 14  # a folder's left and right margin in the list: 6 px inside its card (the list's style sheet)
+SIDE_PAGES = ("details", "layouts", "story")  # the right-hand panel's switch, as kept in settings.details_page
 DETAILS_KEY = "media-details"  # ONE width for Photos' and Music's Details (the user's request, 0.7.122)
 DETAILS_SLACK = 34  # Details: its scroll area's frame and scroll bar beside its contents
 COUNT_ROOM = 36   # room on a folder's right for its count (drawn there, small and grey)
@@ -501,7 +502,7 @@ class MediaWindow(QMainWindow):
         self.details_dock.setWidget(self.side)
         # never narrower than Details' contents need (they'd be cut off; + its scroll bar)
         self.side.setMinimumWidth(max(220, self.photos.sidebar.minimumSizeHint().width() + DETAILS_SLACK))
-        self.side_switch = Segmented(["Details", "Layouts"])
+        self.side_switch = Segmented(["Details", "Layouts", "Story"])
         self.side_switch.setToolTip("")
         bar = QWidget()
         bar.setToolTip("Drag this panel by its edges here to move it to another edge of the window")
@@ -533,6 +534,10 @@ class MediaWindow(QMainWindow):
         # Cards from Obsidian (0.7.133): Card library in the Folders list
         self.card_library = card_library.CardLibrary(self)
         self.side.addWidget(self.card_library.panel)  # (page 2: Card library's Filter, in the Layouts tab's place)
+        from .story import StoryPanel
+
+        self.story = StoryPanel(self)  # the week from the daily notes (0.7.156); the switch's third, the stack's page 3
+        self.side.addWidget(self.story)
         from .open_log import OpenLog
 
         self.open_log = OpenLog(self.photos)  # Bug 53: what happens when a folder opens, in cache_dir()/open.log
@@ -570,7 +575,7 @@ class MediaWindow(QMainWindow):
             dock.installEventFilter(self.keep_width)
         media.dock_sizes.setdefault(DETAILS_KEY, max(media.dock_sizes.get(self.details_dock.objectName(), 0),
                                                      media.dock_sizes.get(self.tags_dock.objectName(), 0), 300))
-        self.show_side(1 if media.details_page == "layouts" else 0)
+        self.show_side(self._kept_side())
 
         # Keep the list up to date when folders are added, renamed or removed in any part.
         self._wrap(self.music, "_fill_views")
@@ -952,18 +957,24 @@ class MediaWindow(QMainWindow):
             self.folders_dock.show()
 
     def show_side(self, index: int) -> None:
-        """Details (0) or Layouts (1) in the right-hand panel (K): the switch at its top. In Card library the second
-        is its Filter instead (cards_side)."""
+        """Details (0), Layouts (1) or Story (2) in the right-hand panel (K): the switch at its top. In Card library
+        the second is its Filter instead (cards_side), and there's no Story."""
         self.side_switch.set_current(index)
         if index == 1 and self._cards_side:
             self.side.setCurrentWidget(self.card_library.panel)
             return
-        self.side.setCurrentIndex(index)
-        page = "layouts" if index == 1 else "details"
+        self.side.setCurrentWidget((self.details_scroll, self.layouts_tab, self.story)[index])
+        page = SIDE_PAGES[index]
         if page != self.media.details_page:
             self.media.details_page = page
         if index == 1:
             self.layouts.refresh()
+        elif index == 2:
+            self.story.refresh()
+
+    def _kept_side(self) -> int:
+        page = self.media.details_page
+        return SIDE_PAGES.index(page) if page in SIDE_PAGES else 0
 
     _cards_side = False
 
@@ -976,11 +987,12 @@ class MediaWindow(QMainWindow):
             return
         self._cards_side = on
         self.side_switch.set_text(1, "Filter" if on else "Layouts")
+        self.side_switch.buttons[2].setVisible(not on)
         if on:
             self.details_dock.show()
             self.show_side(1)
         else:
-            self.show_side(1 if self.media.details_page == "layouts" else 0)
+            self.show_side(self._kept_side())
 
     def layouts_shown(self) -> bool:
         return self.details_dock.isVisible() and self.side.currentWidget() is self.layouts_tab
@@ -1051,6 +1063,8 @@ class MediaWindow(QMainWindow):
     def _refresh_layouts(self) -> None:
         if self.layouts_shown():
             self.layouts.refresh()
+        elif self.details_dock.isVisible() and self.side.currentWidget() is self.story:
+            self.story.refresh()
 
     # ------------------------------------------------------------ panel widths
     def _docks(self) -> list[QDockWidget]:
@@ -1675,7 +1689,8 @@ class MediaWindow(QMainWindow):
         self.combine.stop()
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that
         # is still downloading kept 0.6.12 open, frozen, after its window was closed).
-        for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg, self.album_copies.bg):
+        for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg, self.album_copies.bg,
+                   self.story.background):
             bg.pool.clear()
             bg.shutdown(300)
         for part in (self.books, self.movies, self.music, self.photos):
