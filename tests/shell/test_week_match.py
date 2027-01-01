@@ -123,7 +123,8 @@ def test_match_a_week(tmp_path):
     lib.set_chosen("colors", {"blue"})  # the user's own choices, before
     view = lib.view(card_library.LIBRARY)
     before = (view["group"], view["sort"], {k: list(v) for k, v in view["filters"].items() if v})
-    width = win.details_dock.width()
+    _wait(lambda: False, 1.0)  # (the window settles first: shell._hold_folders' own late re-sizing)
+    width, least = win.details_dock.width(), win.details_dock.minimumSizeHint().width()
     combo = panel.week_combo
     assert combo.itemText(0) == "No week" and combo.currentIndex() == 0 and not panel.week_chips
     assert photos.sort_combo.findData(card_library.MATCH) < 0
@@ -160,6 +161,7 @@ def test_match_a_week(tmp_path):
     chip(panel.week_chips, "themes", "friends & family").click()
     agree()
     QApplication.processEvents()
+    assert win.details_dock.minimumSizeHint().width() == least
     assert win.details_dock.width() == width  # (the user: it can NEVER change the panel's width)
     # left and back: the user's own chips stay, the week too
     photos.open_folder(str(prints))
