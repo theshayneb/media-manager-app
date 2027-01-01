@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.159
+
+- Match a week lights the Type chips it matches (filler, journaling, sticker, stamp; papers aren't matched), so you
+  can see everything it's choosing (the user's request). A Type already chosen stays; No week puts Type back too.
+  Test: test_match_a_week.
+
 ## 0.7.158
 
 - Print sheet's sliders start at brightness +24, contrast +9 and saturation +6 for every photo, each time the window

@@ -143,7 +143,10 @@ def test_match_a_week(tmp_path):
 
     lib.set_week("2026-51")
     assert _wait(lambda: "week_found" in view)
-    assert lib.chosen() == {"themes": {"christmas", "friends & family"}, "colors": {"red", "green"}}
+    assert lib.chosen() == {"themes": {"christmas", "friends & family"}, "colors": {"red", "green"},
+                            "type": {"filler", "journaling", "sticker", "stamp"}}
+    assert {b.property("value") for b in panel.chips["type"] if b.isChecked()} == lib.chosen()["type"]
+    lib.set_chosen("type", set())  # (the rest of this test: as before 0.7.159)
     assert names() == ["b", "a", "d"]  # best first; the stamp by theme only; no blue one, no beach, no paper
     assert photos.model.group_by == "card:type" and photos.sort_combo.currentText() == "Best match"
     assert len(lib.week_pictures) == 2 and panel.week_combo.currentData() == "2026-51"
@@ -173,7 +176,8 @@ def test_match_a_week(tmp_path):
     # a week with no photos and no notes: its season or date only; then No week: everything as before
     lib.set_week("2026-25")
     assert _wait(lambda: "week_found" in view)
-    assert lib.chosen() == {"themes": {"summer"}} and names() == ["e"] and not lib.week_pictures
+    assert lib.chosen() == {"themes": {"summer"}, "type": {"filler", "journaling", "sticker", "stamp"}}
+    assert names() == ["e"] and not lib.week_pictures
     lib.set_week("")
     assert (view["group"], view["sort"], {k: list(v) for k, v in view["filters"].items() if v}) == before
     assert names() == ["c"] and photos.model.group_by == before[0] and photos.model.sort_by == before[1]

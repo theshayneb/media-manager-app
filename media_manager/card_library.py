@@ -41,6 +41,7 @@ ARRANGE_KEY = "card:"  # (the Sort / Group boxes' data: "card:themes"…)
 DROPS = ("brand", "kit")
 MATCH = "card:match"  # Sort by "Best match", while a week is matched (0.7.157)
 WEEK_KEYS = ("themes", "colors")  # what a week chooses
+WEEK_TYPES = ("filler", "journaling", "sticker", "stamp")  # Type chips a week lights (0.7.159; papers aren't matched)
 WEEKS = 104  # in Match a week's list, back from this one
 PICTURE = 44  # the week's small pictures
 READ_AGAIN_MS = 30 * 60_000
@@ -331,7 +332,7 @@ class CardLibrary:
         if week:
             if not view.get("week"):
                 filters = view["filters"]
-                view["week_before"] = {"filters": {k: list(filters.get(k, [])) for k in WEEK_KEYS},
+                view["week_before"] = {"filters": {k: list(filters.get(k, [])) for k in WEEK_KEYS + ("type",)},
                                        "group": view["group"], "sort": view["sort"], "reverse": view["reverse"]}
             view["week"] = week
             view.pop("week_found", None)
@@ -341,7 +342,7 @@ class CardLibrary:
         before = view.pop("week_before", None) or {}
         view.pop("week", None)
         view.pop("week_found", None)
-        for key in WEEK_KEYS:
+        for key in WEEK_KEYS + ("type",):
             values = before.get("filters", {}).get(key)
             if values:
                 view["filters"][key] = list(values)
@@ -413,6 +414,11 @@ class CardLibrary:
                 return
             view["filters"]["themes"] = sorted(shown["themes"][:week_match.USED_THEMES])
             view["filters"]["colors"] = sorted(shown["colors"][:found.strong])
+            # 0.7.159 (the user: so I can see what's chosen): the Type chips it matches light up too, unless
+            # Type was already chosen (then that choice stays)
+            if not view["filters"].get("type"):
+                types = {v.casefold(): v for v, n in card_notes.facets(self.cards, "type") if n}
+                view["filters"]["type"] = [types[t] for t in WEEK_TYPES if t in types]
             self._arranged(ARRANGE_KEY + "type", MATCH, False)
 
         self.background.run(work, done)
