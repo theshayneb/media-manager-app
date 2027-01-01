@@ -205,6 +205,9 @@ class SheetView(QWidget):
             else:
                 painter.fillRect(r, QColor("#cccccc"))
             words = print_sheet.colour_words(p.piece)
+            if p.piece.colour == print_sheet.START_COLOUR:  # (every photo starts so: only its ☀ number, as before)
+                words = words.split(" · ")[0]
+            words = painter.fontMetrics().elidedText(words, Qt.TextElideMode.ElideRight, max(0, int(r.width()) - 18))
             if words:  # (on screen only; white words on a dark pill, so they show on light photos too: 0.7.145)
                 painter.save()
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
