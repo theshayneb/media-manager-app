@@ -60,6 +60,7 @@ CHIP_CHANGED = "background: #4a3d1f; color: #f2c27a; border-radius: 8px; padding
 SIDE_WIDTH = 410  # the cards panel (380 + the cards' edges: Windows needed 404, 0.7.126)
 DIM_STYLE = "color: palette(placeholder-text);"
 SELECTED_NAME = "background: #4a9e98; color: white; font-weight: bold; border-radius: 3px; padding: 1px 4px;"
+CHIP_WIDTH = 110  # a photo's colour words in the list, at most
 PREVIEW = 3  # the preview's photos are 1/3 of the real size (200 DPI: sharp on a big or high-DPI screen)
 
 
@@ -584,7 +585,6 @@ class PrintSheetWindow(QDialog):
             h.addWidget(self._pin_button(piece, "📌"))
         h.addWidget(self._thumb(piece))
         chip = QLabel()
-        chip.setToolTip("Its colour for printing (click the photo to change it)")
         self.chips[id(piece)] = chip
         self._chip(piece)
         h.addWidget(name, 1)
@@ -643,10 +643,11 @@ class PrintSheetWindow(QDialog):
         chip = self.chips.get(id(piece))
         if chip is None:
             return
-        words = print_sheet.colour_words(piece)
-        chip.setText(words or "as it is")
-        changed = bool(piece.warmth or piece.tint or piece.contrast or piece.saturation)
-        chip.setStyleSheet(CHIP_CHANGED if changed else CHIP_STYLE)
+        words = print_sheet.colour_words(piece) or "as it is"
+        # (shortened: with the starting numbers every photo has several words, and they pushed the panel wider)
+        chip.setText(chip.fontMetrics().elidedText(words, Qt.TextElideMode.ElideRight, CHIP_WIDTH))
+        chip.setToolTip(f"{words}\n(its colour for printing: click the photo to change it)")
+        chip.setStyleSheet(CHIP_CHANGED if piece.colour != self._colour_of(piece.path) else CHIP_STYLE)
 
     def _colour_box(self) -> QFrame:
         """Under "On this sheet": the selected photo's brightness, warmth, tint and contrast, for the sheet only."""

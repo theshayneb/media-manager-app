@@ -489,6 +489,8 @@ def test_print_sheet_panel_refreshes_cleanly(tmp_path):
     assert "…" in name.text() and name.toolTip().startswith(str(photo))  # a long name shortened (tooltip: all)
     from media_manager.print_sheet_window import SIDE_WIDTH
     assert sheet.side.width() <= SIDE_WIDTH
+    chip = sheet.chips[id(sheet.pieces[0])]  # the starting numbers' words, shortened too (0.7.158; Windows: 578 px)
+    assert "…" in chip.text() and "more contrast · more colour" in chip.toolTip()
     sheet.close()
     win.close()
 
