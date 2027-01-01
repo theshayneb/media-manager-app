@@ -1690,7 +1690,7 @@ class MediaWindow(QMainWindow):
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that
         # is still downloading kept 0.6.12 open, frozen, after its window was closed).
         for bg in (self.watch_bg, self.layouts.bg, self.templates_bg, self.templates.bg, self.album_copies.bg,
-                   self.story.background):
+                   self.story.background, self.card_library.background):
             bg.pool.clear()
             bg.shutdown(300)
         for part in (self.books, self.movies, self.music, self.photos):

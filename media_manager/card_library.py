@@ -7,14 +7,18 @@ note (card_notes; not #archive), and a Filter in the right-hand panel in the Lay
 drop-downs. The top bar's search looks in the notes too. (0.7.133's Planned cards entry and Layouts' "From Obsidian"
 are gone, 0.7.134/0.7.136: the finished cards are in the Project Life folder's weeks and days, the user's way.)
 The cards' details come from their notes, not from the pictures (17,000 pictures aren't read): their date taken in
-the grid is the note's Date. The notes are read in the background (at start, every 30 minutes, when shown)."""
+the grid is the note's Date. The notes are read in the background (at start, every 30 minutes, when shown).
+
+Match a week (0.7.157, approved mock-up): the Filter's first card. A week chosen there picks Themes and Colors chips
+(its daily notes' and its photos': week_match), the same as in the cards below; "No week" puts everything back."""
 from __future__ import annotations
 
 import os
 import threading
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -25,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import card_notes, obsidian, photo_library
+from . import card_notes, obsidian, photo_library, week_match
 
 LIBRARY = "card-library"
 KEYS = (LIBRARY,)
@@ -35,6 +39,10 @@ ARRANGE = ("type", "size", "colors", "themes", "brand", "kit")  # Sort by / Grou
 ARRANGE_TITLES = {"size": "Card size"}  # (in the Sort/Group boxes, beside Photos' file "Size")
 ARRANGE_KEY = "card:"  # (the Sort / Group boxes' data: "card:themes"…)
 DROPS = ("brand", "kit")
+MATCH = "card:match"  # Sort by "Best match", while a week is matched (0.7.157)
+WEEK_KEYS = ("themes", "colors")  # what a week chooses
+WEEKS = 104  # in Match a week's list, back from this one
+PICTURE = 44  # the week's small pictures
 READ_AGAIN_MS = 30 * 60_000
 FIRST_READ_MS = 45_000  # (not while the app is starting)
 CHIP_STYLE = ("QPushButton { padding: 1px 7px; border: 1px solid palette(mid); border-radius: 9px; font-size: 11px; }"
@@ -138,6 +146,12 @@ class CardLibrary:
         self.photos.model.sort_fn = self._sort_of
         self._orders: dict[str, list[str]] = {}
         self._orders_of: int | None = None
+        from music_manager.ui.workers import Background
+
+        self.background = Background(1)  # (Match a week's notes and photos)
+        self.week_pictures: list[QImage] = []
+        self._week_asked = 0
+        self._wanted: tuple[object, dict[str, list[set[str]]]] = (None, {})
 
     # ---------------------------------------------------------------- where
     def folder(self):  # type: ignore[no-untyped-def]
@@ -190,6 +204,8 @@ class CardLibrary:
             self.panel.refill()
             if self.active:
                 self._reshow()
+                if self.week() and "week_found" not in self.view(self.active):
+                    self._look()
             elif (shown := getattr(self.shell.photo_views, "active", None)) and shown.get("label") and \
                     self.shell.kind == "photos":
                 self.photos.sync_folder()  # (a label view: its cards with that label come in now)
@@ -207,6 +223,8 @@ class CardLibrary:
         kept.setdefault("sort", "name")
         kept.setdefault("reverse", False)
         kept.setdefault("filters", {})
+        if kept["sort"] == MATCH and not kept.get("week"):
+            kept["sort"] = "name"
         kept.update(id=key, cards=True, library=True, name=NAMES[key])
         return kept
 
@@ -271,6 +289,7 @@ class CardLibrary:
         if not self.read_once:
             photos.status.setText("Reading card notes…")
         self.read()
+        self._look()
         photos.open_folder(views.where)
         photos.apply_filter()
 
@@ -282,6 +301,127 @@ class CardLibrary:
         skipped = self.index.skipped
         photos.status.setText(f"{len(self.shown_cards()):,} cards" + (
             f"  ·  {skipped:,} notes are only in OneDrive (not on this PC), so they weren't read" if skipped else ""))
+
+    # ---------------------------------------------------------------- Match a week (0.7.157)
+    def week(self) -> str:
+        """The week matched ("2026-51"), or ""."""
+        return str(self.view(self.active).get("week") or "") if self.active else ""
+
+    def weeks(self) -> list[tuple[str, str]]:
+        """(label, "year-number"), this week first."""
+        from photo_manager.ui.grid import album_week
+
+        start, out = self.photos.model.week_start, []
+        today = day = date.today()
+        for _n in range(WEEKS):
+            year, number, first, last = album_week(day, start)
+            out.append((f"Week {number} · {first:%b} {first.day} – {last:%b} {last.day}"
+                        + (f", {year}" if year != today.year else ""), f"{year}-{number}"))
+            day = first - timedelta(days=1)
+        return out
+
+    def set_week(self, week: str) -> None:
+        """Match this week's cards: its chips replace Themes' and Colors', grouped by Type, best match first. "" = no
+        week: the chips, group and sort from before."""
+        if not self.active or week == self.week():
+            return
+        view = self.view(self.active)
+        self._week_asked += 1
+        self.week_pictures = []
+        if week:
+            if not view.get("week"):
+                filters = view["filters"]
+                view["week_before"] = {"filters": {k: list(filters.get(k, [])) for k in WEEK_KEYS},
+                                       "group": view["group"], "sort": view["sort"], "reverse": view["reverse"]}
+            view["week"] = week
+            view.pop("week_found", None)
+            self.panel.show_week()
+            self._look()
+            return
+        before = view.pop("week_before", None) or {}
+        view.pop("week", None)
+        view.pop("week_found", None)
+        for key in WEEK_KEYS:
+            values = before.get("filters", {}).get(key)
+            if values:
+                view["filters"][key] = list(values)
+            else:
+                view["filters"].pop(key, None)
+        self._arranged(before.get("group", "none"), before.get("sort", "name"), before.get("reverse", False))
+
+    def _arranged(self, group: str, sort: str, reverse: bool) -> None:
+        view = self.view(self.active)
+        view.update(group=group, sort=sort, reverse=reverse)
+        self._arrange_items(True)
+        self.views._show_sort(sort)
+        self.views._show_reverse(reverse)
+        self.photos._show_group(group)
+        self.media.save()
+        self.panel.refill()
+        restore = getattr(self.photos, "restore_collapsed", None)
+        if restore is not None:
+            restore()
+        self.photos.apply_filter()
+
+    def _look(self) -> None:
+        """The matched week's pictures, themes and colours, in the background. Its chips are chosen only the first
+        time: after that they're the user's."""
+        from .print_size import week_range
+
+        week = self.week()
+        days = week_range(week, self.photos.model.week_start) if week else None
+        if days is None:
+            return
+        start, last = days
+        self._week_asked += 1
+        asked = self._week_asked
+        vault = obsidian.vault(self.media.obsidian_vault)
+        prints, roots = self.media.print_folder, self.views.roots()
+        meta = self.photos.model.meta_cache
+        entries = list(meta.entries.items()) if meta is not None else []
+        cache = self.photos.model.cache_dir
+        label_of = getattr(self.photos, "label_of", None)
+
+        def work() -> tuple[week_match.Found, list[QImage]]:
+            from photo_manager.ui.grid import pil_to_qimage
+
+            from .layouts import week_prints
+
+            photos = list(week_prints(prints, start, last, skip=label_of).paths)  # (Project Life's, not an album's)
+            if not photos:
+                own = os.path.normcase(os.path.normpath(prints)) if prints else ""
+                for root in roots:
+                    if os.path.normcase(os.path.normpath(root)) != own:
+                        photos += week_match.taken_between(entries, root, start, last)
+            found = week_match.look(vault, start, last, photos, cache)
+            return found, [pil_to_qimage(im) for _p, im in week_match.spread(found.pictures, 8)]
+
+        def done(result, _error) -> None:  # type: ignore[no-untyped-def]
+            if asked != self._week_asked or not self.active or self.week() != week:
+                return  # (another week was chosen meanwhile)
+            found, self.week_pictures = result if result is not None else (week_match.Found(), [])
+            view = self.view(self.active)
+            first = "week_found" not in view
+            if first and not self.read_once:
+                return  # (the cards aren't read yet: _read_done looks again)
+            have = {k: {v.casefold() for v, n in card_notes.facets(self.cards, k) if n} for k in WEEK_KEYS}
+            shown = {"themes": [t for t in found.themes if t in have["themes"]],
+                     "colors": [c for c in found.colors if c in have["colors"]]}
+            view["week_found"] = shown
+            if not first:
+                self.panel.show_week()
+                return
+            view["filters"]["themes"] = sorted(shown["themes"][:week_match.USED_THEMES])
+            view["filters"]["colors"] = sorted(shown["colors"][:found.strong])
+            self._arranged(ARRANGE_KEY + "type", MATCH, False)
+
+        self.background.run(work, done)
+
+    def _closeness(self, card: card_notes.Card) -> tuple[int, int]:
+        chosen = {k: tuple(self.view(self.active)["filters"].get(k, [])) for k in WEEK_KEYS} if self.active else {}
+        if self._wanted[0] != chosen:
+            self._wanted = (chosen, {k: [card_notes.chip_pieces(k, v) for v in vs] for k, vs in chosen.items()})
+        return week_match.closeness(card, self._wanted[1])
 
     # ---------------------------------------------------------------- Sort by / Group by a note's values
     def _arrange_items(self, on: bool) -> None:
@@ -295,6 +435,8 @@ class CardLibrary:
             if on:
                 for key in ARRANGE:  # ("Card size": Photos' own "Size" = the file's bytes; 0.7.149)
                     combo.addItem(ARRANGE_TITLES.get(key, card_notes.TITLES[key]), ARRANGE_KEY + key)
+                if combo is photos.sort_combo and self.week():
+                    combo.addItem("Best match", MATCH)
             now = photos.model.sort_by if combo is photos.sort_combo else photos.model.group_by
             combo.setCurrentIndex(max(0, combo.findData(now)))
             combo.blockSignals(False)
@@ -335,6 +477,8 @@ class CardLibrary:
         card = self.by_path.get(os.path.normcase(item.path))
         if card is None or not str(sort_by).startswith(ARRANGE_KEY):
             return (2,)
+        if sort_by == MATCH:
+            return (0, *self._closeness(card))
         if key in card_notes.SPLIT:
             order = self._order(key)
             chips = card_notes.chips_of(card, key, order)
@@ -346,7 +490,7 @@ class CardLibrary:
         card = self.by_path.get(os.path.normcase(item.path))
         if card is None:
             return False
-        return card_notes.passes(card, self.chosen())
+        return week_match.passes(card, self.chosen()) if self.week() else card_notes.passes(card, self.chosen())
 
     def search_text(self, item) -> str:  # type: ignore[no-untyped-def]
         card = self.by_path.get(os.path.normcase(item.path))
@@ -481,6 +625,16 @@ def _shown(chip: str) -> str:
     return chip if chip == "n/a" else chip[:1].upper() + chip[1:]
 
 
+def _chip(text: str, value: str, on: bool) -> QPushButton:
+    b = QPushButton(text.replace("&", "&&"))  # (& alone would underline the next letter)
+    b.setCheckable(True)
+    b.setChecked(on)
+    b.setStyleSheet(CHIP_STYLE)
+    b.setProperty("value", value)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    return b
+
+
 def _empty(layout) -> None:  # type: ignore[no-untyped-def]
     while layout.count():
         item = layout.takeAt(0)
@@ -490,6 +644,40 @@ def _empty(layout) -> None:  # type: ignore[no-untyped-def]
         elif item.layout() is not None:
             _empty(item.layout())
             item.layout().deleteLater()
+
+
+class _Weeks(QComboBox):
+    """The week list: the mouse wheel scrolls the panel, it doesn't change the week."""
+
+    def wheelEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        event.ignore()
+
+
+class _Pictures(QWidget):
+    """The week's small pictures, as many as fit whole: never makes the panel wider."""
+
+    def __init__(self, images: list[QImage]) -> None:
+        super().__init__()
+        self.images = images
+        self.setFixedHeight(PICTURE)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(20, PICTURE)
+
+    sizeHint = minimumSizeHint  # noqa: N815
+
+    def paintEvent(self, _event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        painter, x, ratio = QPainter(self), 0, self.devicePixelRatioF()
+        for image in self.images:
+            size = image.size().scaled(PICTURE, PICTURE, Qt.AspectRatioMode.KeepAspectRatio)
+            if x + size.width() > self.width():
+                break
+            small = image.scaled(size * ratio, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                 Qt.TransformationMode.SmoothTransformation)
+            small.setDevicePixelRatio(ratio)
+            painter.drawImage(x, (PICTURE - size.height()) // 2, small)
+            x += size.width() + 4
+        painter.end()
 
 
 class FilterPanel(QWidget):
@@ -506,6 +694,9 @@ class FilterPanel(QWidget):
         self.chips: dict[str, list[QPushButton]] = {}
         self.drops: dict[str, QComboBox] = {}
         self.clears: dict[tuple[str, ...], QPushButton] = {}
+        self.week_chips: dict[str, list[QPushButton]] = {}  # Match a week's: the same choices as chips'
+        self.week_combo: QComboBox | None = None
+        self.week_box: QVBoxLayout | None = None
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.scroll = QScrollArea()
@@ -539,7 +730,8 @@ class FilterPanel(QWidget):
         from photo_manager.ui.flowlayout import FlowLayout
 
         _empty(self.body_box)
-        self.chips, self.drops, self.clears = {}, {}, {}
+        self.chips, self.drops, self.clears, self.week_chips = {}, {}, {}, {}
+        self.week_combo = self.week_box = None
         lib = self.library
         cards = lib.shown_cards()
         chosen = lib.chosen()
@@ -548,6 +740,8 @@ class FilterPanel(QWidget):
             note.setStyleSheet("color: palette(placeholder-text);")
             self.body_box.addWidget(note)
             return
+        if lib.active:
+            self._week_card()
         for key in CHIPS:
             picked = {v.casefold() for v in chosen.get(key, set())}
             values = [(v, n) for v, n in card_notes.facets(cards, key) if n or v.casefold() in picked]
@@ -561,12 +755,7 @@ class FilterPanel(QWidget):
             flow.setContentsMargins(0, 0, 0, 0)
             buttons = []
             for value, n in values:
-                b = QPushButton(f"{value}  {n}".replace("&", "&&"))  # (& alone would underline the next letter)
-                b.setCheckable(True)
-                b.setChecked(value.casefold() in picked)
-                b.setStyleSheet(CHIP_STYLE)
-                b.setProperty("value", value)
-                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b = _chip(f"{value}  {n}", value, value.casefold() in picked)
                 b.toggled.connect(lambda _on, k=key: self._chips_changed(k))
                 flow.addWidget(b)
                 buttons.append(b)
@@ -596,6 +785,90 @@ class FilterPanel(QWidget):
                 card.add(layout=row)
         self.show_counts()
 
+    # ---------------------------------------------------------------- Match a week
+    def _week_card(self) -> None:
+        from .cards import Card
+
+        lib = self.library
+        card = Card("Match a week")
+        combo = self.week_combo = _Weeks()
+        combo.addItem("No week", "")
+        weeks = lib.weeks()
+        now = lib.week()
+        if now and all(key != now for _label, key in weeks):  # (older than the list goes)
+            year, number = now.split("-")
+            weeks.append((f"Week {number}, {year}", now))
+        for label, key in weeks:
+            combo.addItem(label, key)
+        combo.setCurrentIndex(max(0, combo.findData(now)))
+        combo.setMaxVisibleItems(20)
+        combo.setMinimumContentsLength(6)
+        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        combo.activated.connect(lambda _i: lib.set_week(combo.currentData()))
+        card.add(combo)
+        self.week_box = QVBoxLayout()
+        self.week_box.setContentsMargins(0, 0, 0, 0)
+        self.week_box.setSpacing(6)
+        card.add(layout=self.week_box)
+        self.body_box.addWidget(card)
+        self.show_week()
+
+    def _week_values(self, key: str) -> list[str]:
+        """What the week has, strongest first, then anything else chosen: both boxes always agree."""
+        lib = self.library
+        found = list((lib.view(lib.active).get("week_found") or {}).get(key, []))
+        return found + sorted(v for v in lib.chosen().get(key, set()) if v not in found)
+
+    def show_week(self) -> None:
+        """The matched week's pictures and chips (nothing with No week, or while it's being read)."""
+        from photo_manager.ui.flowlayout import FlowLayout
+
+        lib = self.library
+        if self.week_box is None or not lib.active:
+            return
+        _empty(self.week_box)
+        self.week_chips = {}
+        view = lib.view(lib.active)
+        if not view.get("week") or "week_found" not in view:
+            return
+        if lib.week_pictures:
+            self.week_box.addWidget(_Pictures(lib.week_pictures))
+        for key in WEEK_KEYS:
+            values = self._week_values(key)
+            if not values:
+                continue
+            self.week_box.addWidget(self._title(card_notes.TITLES[key]))
+            holder = QWidget()
+            flow = FlowLayout(holder)
+            flow.setContentsMargins(0, 0, 0, 0)
+            picked = lib.chosen().get(key, set())
+            self.week_chips[key] = []
+            for value in values:
+                b = _chip(value, value, value in picked)
+                b.toggled.connect(lambda on, k=key, v=value: self._week_chip(k, v, on))
+                flow.addWidget(b)
+                self.week_chips[key].append(b)
+            self.week_box.addWidget(holder)
+
+    def _week_chip(self, key: str, value: str, on: bool) -> None:
+        chosen = self.library.chosen().get(key, set())
+        self.library.set_chosen(key, chosen | {value} if on else chosen - {value})
+
+    def _agree(self) -> None:
+        """Every chip shows what's chosen, here and in Match a week."""
+        lib = self.library
+        chosen = lib.chosen()
+        if lib.week() and any([b.property("value") for b in self.week_chips.get(k, [])] != self._week_values(k)
+                              for k in WEEK_KEYS) and "week_found" in lib.view(lib.active):
+            self.show_week()
+        for chips in (self.chips, self.week_chips):
+            for key, buttons in chips.items():
+                picked = {v.casefold() for v in chosen.get(key, set())}
+                for b in buttons:
+                    b.blockSignals(True)
+                    b.setChecked(b.property("value").casefold() in picked)
+                    b.blockSignals(False)
+
     def _title(self, text: str) -> QLabel:
         label = QLabel(text)
         label.setStyleSheet("color: palette(placeholder-text); font-size: 11px;")
@@ -617,7 +890,8 @@ class FilterPanel(QWidget):
         lib.photos.apply_filter()
 
     def show_counts(self) -> None:
-        """Each card's Clear shows while it has a choice."""
+        """Each card's Clear shows while it has a choice; the chips in Match a week agree with the cards'."""
+        self._agree()
         chosen = self.library.chosen()
         for keys, clear in self.clears.items():
             clear.setVisible(any(chosen.get(k) for k in keys))

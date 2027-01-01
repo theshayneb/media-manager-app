@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.157
+
+- New: **Match a week**, the first card in Card library's Filter (the user's request and approved mock-up). Choose a
+  scrapbook week and it picks Themes (from that week's dates and daily notes) and Colors (from its photos), then shows
+  the cards that go with both, grouped by Type, best match first. Stamps match by theme only; papers are left out
+  unless Type asks for them. Its chips and the ones in the Themes and Colors cards always agree. "No week" puts back
+  the chips, group and sort from before. Christmas is December 15–26 only. The panel keeps its width and no note is
+  changed. Tests: test_week_match.py.
+
 ## 0.7.156
 
 - New: a **Story** tab beside Details and Layouts (the user's request and approved mock-up). The selected photo's

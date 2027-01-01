@@ -481,6 +481,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   LEFT_OUT, steps on the best day), words (Notes without time/emoji/"Feeling …"), media (Related without the year).
   The user's rules: it never drafts or writes anything; labels (Tag) flat, not like chips; the panel never gets wider
   (Tag elides, `fit`); no people shown with a place (the notes don't say who was where).
+- 0.7.157 (approved mock-up): Match a week = the Filter panel's first card (`FilterPanel._week_card`/`show_week`/`_agree`) +
+  `week_match.py` (no Qt: `themes` by the tables BY_DATE (the user: christmas December 15–26 only) / BY_DAY / KINDS /
+  PLACE_TAGS, else the season; `shares`/`colours` = photo pixels → her colour names, tuned on her own cards' labels;
+  `passes`: stamps by theme only, papers out unless Type asks). `CardLibrary.set_week`/`_look` (background): view
+  "week", "week_found", "week_before" (chips, group, sort put back by No week). One source of truth = `chosen()`.
+  Photos = the week's print copies without a label, else Camera Roll by Photos' meta cache. Sort MATCH "card:match".
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
