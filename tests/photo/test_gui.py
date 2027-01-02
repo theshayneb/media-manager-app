@@ -112,8 +112,17 @@ def test_keyword_buttons_toggle_and_typed_keywords(window):
     panel.add_edit.setText("coney island, josh")
     panel.add_edit.returnPressed.emit()
     settle(win)
-    assert "coney island" in win.settings.keyword_sets["Shayne"]
+    # Media Manager 0.7.160 (the user's rule): typed keywords go on the photos only, not into the set
+    assert "coney island" not in win.settings.keyword_sets["Shayne"]
     assert sorted(meta_of(et, folder / "vacation.jpg").keywords) == ["coney island", "josh"]
+    panel.add_edit.setText("JOSH")  # (a set's spelling is used)
+    panel.add_edit.returnPressed.emit()
+    settle(win)
+    assert "JOSH" not in meta_of(et, folder / "vacation.jpg").keywords
+    # right-click an "Other keywords" chip: Add to this set
+    panel._remember("coney island")
+    panel._build_buttons()
+    assert "coney island" in win.settings.keyword_sets["Shayne"] and "coney island" in panel.buttons
 
 
 def test_color_label_shortcut_toggles(window):

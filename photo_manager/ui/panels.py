@@ -757,7 +757,9 @@ class KeywordPanel(QWidget):
 
     def _chip_menu(self, keyword: str, chip: QPushButton) -> None:
         menu = QMenu(self)
-        menu.addAction(f"Rename “{keyword}” everywhere…", lambda: self.rename_keyword(keyword))
+        menu.addAction(f"Add “{keyword}” to this set", lambda: (self._remember(keyword), self._build_buttons()))
+        if self.rename_keyword is not None:
+            menu.addAction(f"Rename “{keyword}” everywhere…", lambda: self.rename_keyword(keyword))
         menu.exec(chip.mapToGlobal(chip.rect().bottomLeft()))
 
     def _selection_counts(self) -> dict[str, int]:
@@ -793,7 +795,7 @@ class KeywordPanel(QWidget):
             chip.setProperty("chip", True)
             chip.setToolTip(f"Remove “{kw}” from the selected files")
             chip.clicked.connect(lambda _=False, k=kw: self._write(remove=[k]))
-            if self.rename_keyword is not None:  # Media Manager (0.7.108)
+            if True:  # Media Manager (0.7.108; 0.7.160: "Add to this set" too)
                 chip.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
                 chip.customContextMenuRequested.connect(lambda _pos, k=kw, c=chip: self._chip_menu(k, c))
             self.chips.addWidget(chip)
@@ -819,7 +821,11 @@ class KeywordPanel(QWidget):
         words = [w.strip() for w in self.add_edit.text().split(",") if w.strip()]
         if not words:
             return
-        stored = [self._remember(w) for w in words]
+        # Media Manager 0.7.160 (the user's rule): a typed keyword goes on the photos only, not into the set; a
+        # spelling already in any set is used
+        known = {k.casefold(): k for kws in self.ctl.settings.keyword_sets.values() for k in kws}
+        known.update({k.casefold(): k for k in self.keyword_set})
+        stored = [known.get(w.casefold(), w) for w in words]
         self.add_edit.clear()
         self._build_buttons()
         if _writable(self.items):

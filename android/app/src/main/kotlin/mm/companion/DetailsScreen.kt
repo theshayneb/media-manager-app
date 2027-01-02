@@ -180,8 +180,7 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
                 keyboardActions = KeyboardActions(onDone = {
                     val words = typed.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                     if (words.isNotEmpty()) {
-                        model.apply(Change.Keywords(add = words))
-                        model.remember(setName, words)  // kept in the set too, as on the PC
+                        model.apply(Change.Keywords(add = words))  // (not put in the set: the user's rule, 0.1.51)
                     }
                     typed = ""; adding = false
                 }))
@@ -198,7 +197,6 @@ fun DetailsPanel(model: AppModel, showNote: Boolean = true) {
                         .background(Color(0xFF3A3E45)).clickable {
                             val words = (typed.split(',').dropLast(1).map { it.trim() } + o).filter { it.isNotEmpty() }
                             model.apply(Change.Keywords(add = words))
-                            model.remember(setName, words)
                             typed = ""; adding = false
                         }.padding(horizontal = 11.dp, vertical = 5.dp))
                 }

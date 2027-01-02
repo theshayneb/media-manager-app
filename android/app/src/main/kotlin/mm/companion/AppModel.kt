@@ -897,13 +897,6 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         keywordSet = shared.keywordSets.keys.firstOrNull() ?: ""
     }
 
-    /** New keywords typed with "+ Add" are kept in the set, as on the PC. */
-    fun remember(set: String, words: List<String>) {
-        val current = shared.keywordSets[set] ?: return
-        val new = words.filter { w -> current.none { it.equals(w, true) } }
-        if (new.isNotEmpty()) changeSet(PhoneSets.SetChange(System.currentTimeMillis(), set, current + new))
-    }
-
     // ---------------------------------------------------------------- Steam screenshots, imported by the PC
     /** What the PC said about the last import asked from here (steam-result.json), and the request waiting. */
     data class SteamState(val asked: String = "", val askedAt: Long = 0, val result: org.json.JSONObject? = null)

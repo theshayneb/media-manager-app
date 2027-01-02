@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.160 (phone 0.1.51)
+
+- A keyword typed in Details › Keywords goes on the photos only; it's no longer added to the keyword set you're on
+  (the user's request). It shows under Other keywords; right-click it › Add "…" to this set to keep it. A spelling
+  already in a set is used. The phone's + Add does the same (nothing added to the set). Test:
+  test_keyword_buttons_toggle_and_typed_keywords.
+
 ## 0.7.159
 
 - Match a week lights the Type chips it matches (filler, journaling, sticker, stamp; papers aren't matched), so you
