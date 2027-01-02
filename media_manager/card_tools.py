@@ -689,7 +689,9 @@ class CardTools:
         pv.setContentsMargins(0, 0, 0, 0)
         add = QPushButton("Add picture…")
         add.setToolTip("Choose a picture to put on the card (or drag one here from Explorer)")
-        add.clicked.connect(self.choose_picture)
+        from . import card_picker
+
+        card_picker.add_menu(add, self.add_picture, self.choose_file, lambda: card_picker.day_of(self.view.path))
         self.remove_btn = QPushButton("Remove")
         self.remove_btn.setToolTip("Take the chosen picture off the card")
         self.remove_btn.clicked.connect(self.remove_picture)
@@ -1154,6 +1156,16 @@ class CardTools:
         self._changed()
 
     def choose_picture(self) -> None:
+        """Insert: the Card library's cards to pick from (0.7.162, approved mock-up A), else a file."""
+        from . import card_picker
+
+        if card_picker.available():
+            card_picker.open_picker(self.view.window(), self.add_picture, card_picker.day_of(self.view.path),
+                                    self.choose_file)
+            return
+        self.choose_file()
+
+    def choose_file(self) -> None:
         start = os.path.dirname(self.view.path)
         path, _f = QFileDialog.getOpenFileName(self.view, "A picture to put on the card", start,
                                                card_edit.PICTURE_FILTER)
@@ -1180,6 +1192,9 @@ class CardTools:
         self.chosen = len(self.steps) - 1
         self._show_picture_tool()
         self._changed()
+        from . import card_picker
+
+        card_picker.remember(path)  # (Insert's recent pictures)
         return True
 
     def _show_picture_tool(self) -> None:

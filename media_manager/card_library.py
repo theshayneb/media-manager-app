@@ -203,6 +203,9 @@ class CardLibrary:
             self.read_once = True
             self._orders_of = None  # (the groups' order made again)
             self.panel.refill()
+            from . import card_picker
+
+            card_picker.cards_read()  # (Insert's picker, if open)
             if self.active:
                 self._reshow()
                 if self.week() and "week_found" not in self.view(self.active):
@@ -367,15 +370,36 @@ class CardLibrary:
     def _look(self) -> None:
         """The matched week's pictures, themes and colours, in the background. Its chips are chosen only the first
         time: after that they're the user's."""
-        from .print_size import week_range
-
         week = self.week()
-        days = week_range(week, self.photos.model.week_start) if week else None
-        if days is None:
+        work = self.week_work(week)
+        if work is None:
             return
-        start, last = days
         self._week_asked += 1
         asked = self._week_asked
+
+        def done(result, _error) -> None:  # type: ignore[no-untyped-def]
+            if asked != self._week_asked or not self.active or self.week() != week:
+                return  # (another week was chosen meanwhile)
+            found, self.week_pictures = result if result is not None else (week_match.Found(), [])
+            view = self.view(self.active)
+            if "week_found" not in view and not self.read_once:
+                return  # (the cards aren't read yet: _read_done looks again)
+            if not self.take_found(view, found):
+                self.panel.show_week()
+                return
+            self._arranged(ARRANGE_KEY + "type", MATCH, False)
+
+        self.background.run(work, done)
+
+    def week_work(self, week: str):  # type: ignore[no-untyped-def]
+        """The job that reads a week's photos and notes (run it in the background): (Found, small pictures); None
+        for no week. Also used by Insert's card picker (card_picker.py)."""
+        from .print_size import week_range
+
+        days = week_range(week, self.photos.model.week_start) if week else None
+        if days is None:
+            return None
+        start, last = days
         vault = obsidian.vault(self.media.obsidian_vault)
         prints, roots = self.media.print_folder, self.views.roots()
         meta = self.photos.model.meta_cache
@@ -397,31 +421,26 @@ class CardLibrary:
             found = week_match.look(vault, start, last, photos, cache)
             return found, [pil_to_qimage(im) for _p, im in week_match.spread(found.pictures, 8)]
 
-        def done(result, _error) -> None:  # type: ignore[no-untyped-def]
-            if asked != self._week_asked or not self.active or self.week() != week:
-                return  # (another week was chosen meanwhile)
-            found, self.week_pictures = result if result is not None else (week_match.Found(), [])
-            view = self.view(self.active)
-            first = "week_found" not in view
-            if first and not self.read_once:
-                return  # (the cards aren't read yet: _read_done looks again)
-            have = {k: {v.casefold() for v, n in card_notes.facets(self.cards, k) if n} for k in WEEK_KEYS}
-            shown = {"themes": [t for t in found.themes if t in have["themes"]],
-                     "colors": [c for c in found.colors if c in have["colors"]]}
-            view["week_found"] = shown
-            if not first:
-                self.panel.show_week()
-                return
-            view["filters"]["themes"] = sorted(shown["themes"][:week_match.USED_THEMES])
-            view["filters"]["colors"] = sorted(shown["colors"][:found.strong])
-            # 0.7.159 (the user: so I can see what's chosen): the Type chips it matches light up too, unless
-            # Type was already chosen (then that choice stays)
-            if not view["filters"].get("type"):
-                types = {v.casefold(): v for v, n in card_notes.facets(self.cards, "type") if n}
-                view["filters"]["type"] = [types[t] for t in WEEK_TYPES if t in types]
-            self._arranged(ARRANGE_KEY + "type", MATCH, False)
+        return work
 
-        self.background.run(work, done)
+    def take_found(self, view: dict, found) -> bool:  # type: ignore[no-untyped-def]
+        """A week's themes and colours into view["week_found"]; the first time, its chips are chosen too (Themes,
+        Colors, and Type unless chosen: 0.7.159). True when it was the first time."""
+        first = "week_found" not in view
+        have = {k: {v.casefold() for v, n in card_notes.facets(self.cards, k) if n} for k in WEEK_KEYS}
+        shown = {"themes": [t for t in found.themes if t in have["themes"]],
+                 "colors": [c for c in found.colors if c in have["colors"]]}
+        view["week_found"] = shown
+        if not first:
+            return False
+        view["filters"]["themes"] = sorted(shown["themes"][:week_match.USED_THEMES])
+        view["filters"]["colors"] = sorted(shown["colors"][:found.strong])
+        # 0.7.159 (the user: so I can see what's chosen): the Type chips it matches light up too, unless
+        # Type was already chosen (then that choice stays)
+        if not view["filters"].get("type"):
+            types = {v.casefold(): v for v, n in card_notes.facets(self.cards, "type") if n}
+            view["filters"]["type"] = [types[t] for t in WEEK_TYPES if t in types]
+        return True
 
     def _closeness(self, card: card_notes.Card) -> tuple[int, int]:
         chosen = {k: tuple(self.view(self.active)["filters"].get(k, [])) for k in WEEK_KEYS} if self.active else {}
@@ -893,7 +912,7 @@ class FilterPanel(QWidget):
             filters.pop(key, None)
         lib.media.save()
         self.refill()
-        lib.photos.apply_filter()
+        (getattr(lib, "refilter", None) or lib.photos.apply_filter)()
 
     def show_counts(self) -> None:
         """Each card's Clear shows while it has a choice; the chips in Match a week agree with the cards'."""

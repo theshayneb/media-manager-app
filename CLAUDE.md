@@ -497,6 +497,13 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   AppModel.remember gone (DetailsScreen's + Add writes to the photos only).
 - 0.7.161 (the user's request): layouts.SPOT_WORDS ("photo", "clipping mas") / `spot_name` = a photo spot's layer
   name, used by psd_spots and template_layers.is_spot (VERSION 3, so cached cuts are made again).
+- 0.7.162 (approved mock-up A): `card_picker.py` = Insert › From Card library (CardPicker: QListView IconMode on `_Cards`
+  (thumbnails via Photos' thumbs cache, Background(2); drags as file URLs, which Edit/Fill already take) + the same
+  card_library.FilterPanel on `_State` (a CardLibrary look-alike: chosen/set_chosen/week/set_week/look/refilter;
+  media.card_picker = its own filters, week, sort). Opens on the photo's week (`day_of` = Photos' date taken).
+  CardLibrary.week_work / take_found split out of _look (shared). `add_menu` = the ▾ on Edit's picture bar "Add picture"
+  and Fill's ＋ Insert (From Card library…, From a file…, media.insert_recent via `remember`). Edit's Insert button
+  stays the tool toggle: opening it with no pictures opens the picker (`choose_picture`; `choose_file` = the old dialog).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

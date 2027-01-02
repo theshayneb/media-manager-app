@@ -1017,7 +1017,9 @@ class FillView(QWidget):
         self.add_btn = QPushButton("＋  Insert")  # (the user's word, 0.7.96)
         self.add_btn.setToolTip("Put a picture on the card: a QR code, a small image (or drag one onto the card "
                                 "from Explorer)")
-        self.add_btn.clicked.connect(self.choose_picture)
+        from . import card_picker
+
+        card_picker.add_menu(self.add_btn, self.add_picture, self.choose_file, self._photo_day)
         self.open_btn = QPushButton("Open")  # (open_with.open_label; the top bar's Open icon, the user's request)
         icons.put(self.open_btn, "open")
         self.open_btn.setToolTip("Open the template itself in the External Editor")
@@ -1234,6 +1236,25 @@ class FillView(QWidget):
         return [(step, self._extra_images[step.path]) for step in self.extras if step.path in self._extra_images]
 
     def choose_picture(self) -> None:
+        """＋ Insert: the Card library's cards to pick from (0.7.162, approved mock-up A), else a file."""
+        from . import card_picker
+
+        if card_picker.available():
+            card_picker.open_picker(self.window(), self.add_picture, self._photo_day(), self.choose_file)
+            return
+        self.choose_file()
+
+    def _photo_day(self):  # type: ignore[no-untyped-def]
+        """The first photo's day (the week the card picker opens on)."""
+        from . import card_picker
+
+        for row in range(self.strip.count()):
+            day = card_picker.day_of(self.strip.item(row).data(Qt.ItemDataRole.UserRole))
+            if day is not None:
+                return day
+        return None
+
+    def choose_file(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 
         start = os.path.dirname(self.template.path) if self.template is not None else ""
@@ -1258,6 +1279,9 @@ class FillView(QWidget):
         self.extras.append(PictureStep(path, card_edit.place_picture((w, h), picture.size, at)))
         self.canvas.picked = len(self.extras) - 1
         self.changed()
+        from . import card_picker
+
+        card_picker.remember(path)  # (Insert's recent pictures)
         return True
 
     def remove_picture(self, n: int) -> None:

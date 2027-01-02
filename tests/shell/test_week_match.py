@@ -184,3 +184,67 @@ def test_match_a_week(tmp_path):
     assert photos.sort_combo.findData(card_library.MATCH) < 0 and not panel.week_chips
     assert all(p.read_bytes() == data for p, data in notes.items())  # no note is ever changed
     win.close()
+
+
+def test_insert_from_the_card_library(tmp_path):
+    """Insert › From Card library (0.7.162, approved mock-up A): the cards with their own filters, the photo's week
+    matched; a card picked goes to the caller; nothing in the vault changes; the Card library's choices untouched."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from PySide6.QtWidgets import QPushButton
+
+    from media_manager import card_library, card_picker
+    from media_manager.app import build_window
+
+    vault = tmp_path / "Dashboard"
+    folder = vault / "Hobbies" / "Digital Craft Supplies"
+    (folder / "Images").mkdir(parents=True)
+    _card(folder, "a red tree", "filler", ["red"], ["christmas"])
+    _card(folder, "c blue tree", "sticker", ["blue"], ["christmas"])
+    _card(folder, "e beach", "filler", ["red"], ["summer"])
+    _card(folder, "f paper", "paper", ["red"], ["christmas"])
+    before = {p: p.read_bytes() for p in vault.rglob("*") if p.is_file()}
+    win = build_window()
+    win.media.obsidian_vault, win.media.print_folder = str(vault), ""
+    win.show()
+    lib = win.card_library
+    lib.read()
+    assert _wait(lambda: lib.read_once and not lib.reading)
+    lib.view(card_library.LIBRARY)["filters"] = {"colors": ["blue"]}  # (the Card library's own)
+    picked = []
+    assert card_picker.available()
+    picker = card_picker.open_picker(win, picked.append, date(2026, 12, 21))
+    assert _wait(lambda: "week_found" in picker.state.view())
+    assert picker.state.week() == "2026-51" and picker.panel.week_combo.currentData() == "2026-51"
+    assert picker.state.chosen()["type"] == {"filler", "sticker"}
+    names = [c.title for c in picker.model.cards]
+    assert set(names) == {"a red tree", "c blue tree"}  # (christmas; no beach, no paper)
+    assert lib.view(card_library.LIBRARY)["filters"] == {"colors": ["blue"]}
+    # a chip: fewer cards
+    next(b for b in picker.panel.chips["type"] if b.property("value") == "sticker").click()
+    assert [c.title for c in picker.model.cards] == ["a red tree"]
+    picker.search.setText("nothing like it")
+    assert picker.model.rowCount() == 0 and not picker.insert_btn.isEnabled()
+    picker.search.clear()
+    index = picker.model.index(0)
+    assert picker.model.mimeData([index]).urls()[0].toLocalFile().endswith("a red tree.png")
+    picker.grid.setCurrentIndex(index)
+    picker.insert_btn.click()
+    assert picked == [str(folder / "Images" / "a red tree.png")] and picker.isVisible()  # (stays open)
+    # No week: the chips from before
+    picker.state.set_week("")
+    assert not picker.state.chosen().get("themes") and len(picker.model.cards) == 4
+    # Insert's menu: From Card library…, From a file…, the recent pictures
+    card_picker.remember(picked[0])
+    button = QPushButton("Add picture…")
+    card_picker.add_menu(button, picked.append, lambda: picked.append("file"), lambda: None)
+    button.menu().aboutToShow.emit()
+    texts = [a.text() for a in button.menu().actions() if a.text()]
+    assert texts == ["From Card library…", "From a file…", "Recent: a red tree"] and button.text().endswith("▾")
+    button.menu().actions()[1].trigger()
+    assert picked[-1] == "file"
+    picker.close()
+    assert {p: p.read_bytes() for p in vault.rglob("*") if p.is_file()} == before  # (only read: the user's rule)
+    win.close()

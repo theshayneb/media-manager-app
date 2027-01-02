@@ -533,6 +533,9 @@ class MediaWindow(QMainWindow):
         self.templates.fill_requested.connect(self.fill_mode.start)
         # Cards from Obsidian (0.7.133): Card library in the Folders list
         self.card_library = card_library.CardLibrary(self)
+        from . import card_picker
+
+        card_picker.install(self)  # (Insert › From Card library, 0.7.162)
         self.side.addWidget(self.card_library.panel)  # (page 2: Card library's Filter, in the Layouts tab's place)
         from .story import StoryPanel
 

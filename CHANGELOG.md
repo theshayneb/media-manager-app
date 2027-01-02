@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.162
+
+- Insert can now pick from your Card library. In Edit, Insert (or the I key) opens an "Insert from Card library"
+  window: your cards with the same filters (Match a week, Type, Themes, Colors…), search and sort. It opens on the
+  photo's own week. Double-click a card, press Insert, or drag it onto the photo; the window stays open for more.
+  "From a file…" is still there. The Fill window's ＋ Insert works the same way.
+- The Insert tool's "Add picture" button has a ▾ menu: From Card library…, From a file…, and the last pictures you
+  inserted.
+- The picker keeps its own filter choices; the Card library's are left as they are. Your card pictures are only
+  read, never changed.
+
 ## 0.7.161
 
 - Photo Templates: a PSD layer whose name has "clipping mask" is a photo spot, like one named "photo" (the user's
