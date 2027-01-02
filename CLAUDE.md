@@ -520,6 +520,11 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   view["hide_in_pl"] (default True). `PhotoViews.hides(label)` (photos.hides_label): hidden unless every label view
   with that label has it off (no view: hidden). Used by `_plain`'s hide_labelled and layouts_panel `labelled`/`hides`
   (selected_group, week prints, week cards).
+- Bug 60 (0.7.167): **Status** fixed here (test). **Cause** copies of cards made before 0.7.165 kept the card's label
+  (Explorer doesn't show labels), so Project Life hid them. **Fix** `CardLibrary.unlabel_old_copies` after each read:
+  print folder (+ one level) files whose `album_copies.originals` stem is a card picture's, XMP:Label read on photos.bg,
+  cleared with photos.write_metadata (never protect.protected paths). edit_mode's Print size no longer notes a card's
+  label for its copy in the label index. **Test** test_old_card_copies_lose_the_card_s_label.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

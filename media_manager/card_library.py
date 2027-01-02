@@ -208,6 +208,7 @@ class CardLibrary:
             from . import card_picker
 
             card_picker.cards_read()  # (Insert's picker, if open)
+            self.unlabel_old_copies()
             if self.active:
                 self._reshow()
                 if self.week() and "week_found" not in self.view(self.active):
@@ -218,6 +219,46 @@ class CardLibrary:
         if self._again:
             self._again = False
             self.read()
+
+    def unlabel_old_copies(self) -> None:
+        """0.7.166 (the user: the IACB copy didn't show in Project Life): Print size copies of cards made before 0.7.165
+        took the card's colour label, so Project Life hid them (and they couldn't be picked there to clear it). Their
+        label is taken off, as 0.7.165 does for new copies. Only copies in the print folder (+ one level) whose name
+        comes from a card's picture ("<card> - 6x4 No.jpg"); the cards themselves are never touched."""
+        from .album_copies import originals
+
+        folder = self.media.print_folder
+        stems = {os.path.splitext(os.path.basename(c.path))[0].casefold() for c in self.cards if c.path}
+        if not folder or not stems or not os.path.isdir(folder) or self.photos.et is None:
+            return
+        from . import protect
+
+        found = []
+        for root, dirs, files in os.walk(folder):
+            dirs[:] = [d for d in dirs if not d.startswith((".", "$"))]
+            for f in files:
+                path = os.path.join(root, f)
+                if originals(f) & stems and not protect.protected(path):
+                    found.append(path)
+            if os.path.relpath(root, folder) != ".":
+                dirs[:] = []
+        if not found:
+            return
+        et = self.photos.et
+
+        def work() -> list[str]:
+            labels = et.read(found, ["-XMP:Label"])
+            return [d["SourceFile"] for d in labels
+                    if any(k.endswith("Label") and v for k, v in d.items() if k != "SourceFile")]
+
+        def done(labelled, error) -> None:  # type: ignore[no-untyped-def]
+            if error or not labelled:
+                return
+            from photo_manager.core.metadata import label_args
+
+            self.photos.write_metadata([(p, label_args("")) for p in labelled], "no label on card copies")
+
+        self.photos.bg.run(work, done)
 
     # ---------------------------------------------------------------- showing
     def view(self, key: str) -> dict:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.167
+
+- Bug 60: a Print size copy of a card made before 0.7.165 (e.g. "IACB Ups Downs journaling (2) - 6x4 No.jpg") still
+  had the card's colour label, so Project Life hid it, and it couldn't be picked there to clear it. Once the cards
+  are read, those copies' labels are taken off and they show. The cards themselves and photos' copies keep theirs.
+
 ## 0.7.166
 
 - Setting up (or editing) a label as a folder has a "Hide these photos in Project Life" tick box. Untick it for a

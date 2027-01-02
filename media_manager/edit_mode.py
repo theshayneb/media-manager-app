@@ -246,7 +246,10 @@ class EditMode:
             self.photos.status.setText(f"Saved {os.path.basename(dest)} in {os.path.basename(folder)}.")
             views = getattr(self.shell, "photo_views", None)
             if views is not None:  # (a labelled photo's copy has its label: its label view shows it now)
-                views.copied(dest, label_now or views.label_of(path))
+                from . import protect
+
+                if not protect.protected(path):  # (a card's copy has no label: 0.7.165)
+                    views.copied(dest, label_now or views.label_of(path))
             layouts = getattr(self.shell, "layouts", None)
             if layouts is not None:
                 layouts.refresh(force=True)

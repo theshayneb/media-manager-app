@@ -450,3 +450,58 @@ def test_labelled_cards_in_december_daily(tmp_path):
     assert heads == ["Sunday, December 20, 2026"]
     assert photos.model.item(str(folder / "Images" / "card0.png")) is None  # (no label: not in it)
     win.close()
+
+
+def test_old_card_copies_lose_the_card_s_label(tmp_path):
+    """0.7.166 (the user couldn't find "IACB … - 6x4 No.jpg" in Project Life): a Print size copy of a card made before
+    0.7.165 had the card's colour label, so Project Life hid it. Once the cards are read its label is taken off (and
+    only its: a photo's labelled copy and the card itself keep theirs), and it shows."""
+    import pytest
+
+    from photo_manager.core.exiftool import ExifTool, find_exiftool
+
+    if not find_exiftool():
+        pytest.skip("ExifTool not installed")
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager.app import build_window
+    from photo_manager.core.metadata import label_args
+
+    vault, folder = _vault(tmp_path)
+    prints = tmp_path / "Project Life"
+    prints.mkdir()
+    card = folder / "Images" / "card0.png"
+    old, mine = prints / "card0 - 6x4 No.jpg", prints / "IMG_1 - 3x4 No.jpg"
+    with ExifTool(find_exiftool()) as et:
+        for path in (card, old, mine):
+            if path.suffix == ".jpg":
+                Image.new("RGB", (30, 40)).save(path)
+            et.write(str(path), label_args("Red"))
+    win = build_window()
+    win.show()
+    win.media.obsidian_vault = str(vault)
+    win.media.print_folder = str(prints)
+    win.show_kind("photos")
+    photos, lib = win.photos, win.card_library
+    lib.read()
+
+    def label(path):  # type: ignore[no-untyped-def]
+        with ExifTool(find_exiftool()) as et:
+            d = et.read([str(path)], ["-XMP:Label"])[0]
+        return next((v for k, v in d.items() if k.endswith("Label")), "")
+
+    end = time.time() + 20
+    while label(old) and time.time() < end:
+        QApplication.processEvents()
+        time.sleep(0.05)
+    assert label(old) == "" and label(mine) == "Red" and label(card) == "Red"
+    photos.open_folder(str(prints))
+    end = time.time() + 10
+    while time.time() < end and not (len(photos.model.all_items) == 2
+                                     and all(i.meta is not None for i in photos.model.all_items)):
+        QApplication.processEvents()
+        time.sleep(0.02)
+    assert [i.name for i in photos.model.items] == ["card0 - 6x4 No.jpg"]  # (the photo's Red copy: its album's)
+    win.close()
