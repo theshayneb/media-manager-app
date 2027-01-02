@@ -171,6 +171,7 @@ def save_print(path: str, a: "Adjustments", turn: "Turn", box: tuple, size: Prin
     if et is not None:  # its dates (for the week it belongs to), keywords and labels
         error = et.write(str(dest), [
             "-TagsFromFile", path, "-all:all", "-unsafe",
+            *(["--XMP:Label"] if protect.protected(path) else []),  # (a card's label sorts the library: 0.7.165)
             "-Orientation#=1", f"-ExifImageWidth={image.width}", f"-ExifImageHeight={image.height}",
             f"-XResolution={DPI}", f"-YResolution={DPI}", "-ResolutionUnit=inches",
             "-ThumbnailImage=", "-PreviewImage=",

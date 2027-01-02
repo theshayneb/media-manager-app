@@ -1,10 +1,11 @@
 """Match a week (0.7.157, the user's approved mock-up): a scrapbook week picks the Card library's Themes and Colors."""
 
+import os
 from datetime import date
 
 import pytest
 from PIL import Image
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from tests.shell.test_card_library import _wait
 
@@ -223,8 +224,13 @@ def test_insert_from_the_card_library(tmp_path):
     assert set(names) == {"a red tree", "c blue tree"}  # (christmas; no beach, no paper)
     assert lib.view(card_library.LIBRARY)["filters"] == {"colors": ["blue"]}
     # a chip: fewer cards
-    next(b for b in picker.panel.chips["type"] if b.property("value") == "sticker").click()
+    next(b for b in picker.panel.chips["type"] if b.property("value") == "sticker").click()  # on → left out
     assert [c.title for c in picker.model.cards] == ["a red tree"]
+    next(b for b in picker.panel.chips["type"] if b.property("value") == "sticker").click()  # left out → off
+    picker.panel.chips["type"][0].click()  # (filler: on → left out → off again, back as it was)
+    picker.panel.chips["type"][0].click()
+    picker.state.view()["filters"]["type"] = ["filler"]
+    picker.refresh()
     picker.search.setText("nothing like it")
     assert picker.model.rowCount() == 0 and not picker.insert_btn.isEnabled()
     picker.search.clear()
@@ -247,4 +253,60 @@ def test_insert_from_the_card_library(tmp_path):
     assert picked[-1] == "file"
     picker.close()
     assert {p: p.read_bytes() for p in vault.rglob("*") if p.is_file()} == before  # (only read: the user's rule)
+    win.close()
+
+
+def test_a_chip_clicked_twice_leaves_out_cards_with_only_that(tmp_path):
+    """0.7.165 (the user's approved mock-up A): click = shown, again = leave out the cards whose ONLY theme it is
+    (red, and "Leaving out:" at the card's foot), again = off. Christmas + another theme still shows."""
+    QApplication.instance() or QApplication([])
+    from tests.shell.test_window import _music_folders
+
+    _music_folders(tmp_path)
+    from media_manager import card_library, card_notes
+    from media_manager.app import build_window
+
+    assert card_notes.left_out(card_notes.Card("x.md", themes=["christmas"]), {"themes": {"christmas"}})
+    assert not card_notes.left_out(card_notes.Card("x.md", themes=["christmas", "winter"]), {"themes": {"christmas"}})
+    assert not card_notes.left_out(card_notes.Card("x.md"), {"themes": {"christmas"}})  # (no themes: not "only")
+    vault = tmp_path / "Dashboard"
+    folder = vault / "Hobbies" / "Digital Craft Supplies"
+    (folder / "Images").mkdir(parents=True)
+    _card(folder, "a only christmas", "filler", ["red"], ["christmas"])
+    _card(folder, "b christmas and winter", "filler", ["red"], ["christmas", "winter"])
+    _card(folder, "c winter", "filler", ["blue"], ["winter"])
+    win = build_window()
+    win.media.obsidian_vault = str(vault)
+    win.show()
+    lib, photos, panel = win.card_library, win.photos, win.card_library.panel
+    lib.read()
+    assert _wait(lambda: lib.read_once and not lib.reading)
+    win.fill()
+    win._clicked(win._item("photos", card_library.LIBRARY))
+    assert _wait(lambda: len(photos.model.items) == 3)
+
+    def christmas():
+        return next(b for b in panel.chips["themes"] if b.property("value") == "christmas")
+
+    def visible():
+        return sorted(os.path.basename(i.path)[0] for i in photos.model.items if lib.passes(i))
+
+    christmas().click()
+    assert lib.chosen() == {"themes": {"christmas"}} and visible() == ["a", "b"]
+    christmas().click()  # again: only christmas left out
+    assert not lib.chosen().get("themes") and lib.leave_out() == {"themes": {"christmas"}}
+    assert visible() == ["b", "c"] and christmas().text().startswith("✕ only christmas")
+    row = panel.out_rows["themes"]
+    assert not row.isHidden() and [b.text() for b in row.findChildren(QPushButton) if not b.isHidden()] == \
+        ["only christmas  ✕"]
+    assert not panel.clears[("themes",)].isHidden()
+    # kept when the Card library is shown again
+    win._clicked(win._item("photos", card_library.LIBRARY))
+    assert _wait(lambda: lib.leave_out() == {"themes": {"christmas"}} and visible() == ["b", "c"])
+    next(b for b in panel.out_rows["themes"].findChildren(QPushButton) if not b.isHidden()).click()  # its ✕
+    assert not lib.leave_out() and visible() == ["a", "b", "c"] and panel.out_rows["themes"].isHidden()
+    christmas().click()
+    christmas().click()
+    panel.clears[("themes",)].click()  # Clear takes the left-out ones too
+    assert not lib.leave_out() and visible() == ["a", "b", "c"]
     win.close()

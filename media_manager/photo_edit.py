@@ -423,6 +423,7 @@ def save_edit(path: str, a: Adjustments, et: "ExifTool | None" = None, turn: Tur
         if et is not None:
             error = et.write(str(tmp), [
                 "-TagsFromFile", path, "-all:all", "-unsafe", "-icc_profile",
+                *(["--XMP:Label"] if protect.protected(path) else []),  # (a card's label sorts the library: 0.7.165)
                 "-FileCreateDate<FileCreateDate", "-FileModifyDate<FileModifyDate",
                 "-Orientation#=1", f"-ExifImageWidth={image.width}", f"-ExifImageHeight={image.height}",
                 f"-EXIF:ProcessingSoftware={EDITED_MARK}",  # the ✨ in Photos' corner

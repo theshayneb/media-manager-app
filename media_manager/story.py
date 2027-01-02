@@ -181,6 +181,7 @@ class Tag(QLabel):
 
     def fit(self, width: int) -> None:
         self.ensurePolished()
+        self.setMaximumWidth(max(20, width))  # (never wider than the panel, whatever the layout asks first)
         shown = QFontMetrics(self.font()).elidedText(self.full, Qt.TextElideMode.ElideRight, max(20, width - 14))
         if shown != self.text():
             self.setText(shown)

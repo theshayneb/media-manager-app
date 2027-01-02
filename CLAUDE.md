@@ -510,6 +510,12 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   FillView._thumb takes Photos' Item.thumb (FillView.photos_model, set by FillMode), else thumbs.thumbnail at
   THUMB_PIXELS with the grid's cache; _badges/start re-lay the strip (doItemsLayout); `_log` → cache_dir()/fill.log
   (each open: chosen, strip count, pictures ready, size, shown; each thumbnail failure). The user: fixed by 0.7.164.
+- 0.7.165 (approved mock-up A + B's "Leaving out:" line, no count): a Filter chip cycles off → chosen → left out → off
+  (FilterPanel._cycle; `_show_out`: OUT_STYLE red "✕ only …", out_rows = each chip card's foot line, its ✕ = _cycle).
+  view["leave_out"] {key: values} (CardLibrary/_State leave_out/set_leave_out; Clear takes it too); `card_notes.left_out`
+  = the card's pieces for the key all within the left-out chips' (christmas + winter stays). Chips answer `clicked`, not
+  toggled. Copies of cards (protect.protected source) drop the label: "--XMP:Label" in save_print and save_edit (the
+  user's choice: card labels sort the library). story.Tag.fit also caps its maximum width (the test saw one at 577 px).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

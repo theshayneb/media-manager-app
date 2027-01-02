@@ -302,3 +302,36 @@ def test_noise_reduction_smooths_grain():
     assert after < before * 0.6  # much smoother
     assert abs(ImageStat.Stat(apply(grainy, Adjustments(noise=70))).mean[0] - 110) < 3  # not darker or lighter
     assert apply(grainy, Adjustments()) is grainy
+
+
+@pytest.mark.skipif(not find_exiftool(), reason="ExifTool not installed")
+def test_copies_of_cards_leave_their_colour_label_behind(tmp_path, monkeypatch):
+    """0.7.165 (the user's choice): a Card library card's colour label sorts the library, so its Print size and Edit
+    copies don't carry it (and show in Project Life); a photo's copies keep theirs. Keywords come along as before."""
+    from media_manager import photo_edit, print_size, protect
+    from photo_manager.core.metadata import keyword_args, label_args
+
+    images, prints = tmp_path / "Images", tmp_path / "Project Life"
+    images.mkdir()
+    card, photo = images / "card.jpg", tmp_path / "photo.jpg"
+    with ExifTool(find_exiftool()) as et:
+        for path in (card, photo):
+            Image.new("RGB", (60, 80), "teal").save(path)
+            et.write(str(path), label_args("Red"))
+            et.write(str(path), keyword_args(str(path), add=["joy"]))
+        monkeypatch.setattr(protect, "folders", lambda: [str(images)])
+        size = print_size.SIZES[0]
+
+        def tags(path):
+            out = et.read([str(path)], ["-XMP:Label", "-XMP-dc:Subject"])[0]
+            label = next((v for k, v in out.items() if k.endswith("Label")), "")
+            words = next((v for k, v in out.items() if k.endswith("Subject")), None)
+            return label, words[0] if isinstance(words, list) else words
+
+        for source, label in ((card, ""), (photo, "Red")):
+            copy = print_size.save_print(str(source), Adjustments(), photo_edit.Turn(), (0, 0, 60, 80), size, False,
+                                         str(prints), et)
+            assert tags(copy) == (label, "joy"), source
+        edited = save_edit(str(card), Adjustments(brightness=10), et, copy_to=str(prints))
+        assert tags(edited) == ("", "joy")
+        assert tags(card) == ("Red", "joy")  # (the card itself keeps its label)

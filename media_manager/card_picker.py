@@ -159,6 +159,15 @@ class _State:
         self.refilter()
         self.picker.panel.show_counts()
 
+    def leave_out(self) -> dict[str, set[str]]:
+        return {k: set(v) for k, v in self.view().get("leave_out", {}).items() if v}
+
+    def set_leave_out(self, key: str, values: set[str]) -> None:
+        self.view().setdefault("leave_out", {})[key] = sorted(values)
+        self.media.save()
+        self.refilter()
+        self.picker.panel.show_counts()
+
     def refilter(self) -> None:
         self.picker.refresh()
 
@@ -419,7 +428,8 @@ class CardPicker(QDialog):
         chosen = state.chosen()
         words = self.search.text().strip()
         passes = week_match.passes if state.week() else card_notes.passes
-        cards = [c for c in self.lib.cards if c.path and passes(c, chosen)
+        out = state.leave_out()
+        cards = [c for c in self.lib.cards if c.path and passes(c, chosen) and not card_notes.left_out(c, out)
                  and (not words or card_notes.passes(c, {}, words))]
         sort = self.sort.currentData()
         if sort == "match" and state.week():

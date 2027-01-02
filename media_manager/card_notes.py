@@ -307,6 +307,16 @@ def chip_pieces(key: str, chip: str) -> set[str]:
     return set(pieces(chip)) if key in SPLIT else {chip.casefold()}
 
 
+def left_out(card: Card, out: dict[str, set[str]]) -> bool:
+    """A chip clicked twice (0.7.165, the user's approved mock-up A): leave out the cards whose ONLY values for that
+    property are left-out chips ("only christmas": christmas + winter still shows)."""
+    for key, values in out.items():
+        have = card_pieces(card, key) if values else set()
+        if have and have <= {p for v in values for p in chip_pieces(key, v)}:
+            return True
+    return False
+
+
 def passes(card: Card, chosen: dict[str, set[str]], words: str = "") -> bool:
     """Within a property any chosen chip will do; every property with a choice must match. A chip finds every card
     with ANY of its pieces in a value ("animals & insects": a Theme with animals or insects, e.g. "insects / garden").

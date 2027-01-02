@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.165
+
+- Card library's Filter: click a chip twice to leave out the cards whose ONLY value it is. For example, click
+  christmas twice and the christmas-only cards are hidden, while christmas + winter still shows. The chip turns red
+  ("✕ only christmas") and the card lists it under "Leaving out:" at its foot; its ✕, a third click or Clear brings
+  them back. It works on every chip card and in Insert's card picker, and it stays when you match another week.
+- Print size and Edit copies made from Card library cards no longer take the card's colour label, so they show in
+  Project Life. (A copy made before this keeps its label: clear it with Labels › None.) Photos' copies keep theirs.
+- The Story tab's long labels can never be wider than the panel (they could for a moment).
+
 ## 0.7.164
 
 - **Bug 59, again:** Fill's "Photos to choose from" was still empty. Its pictures now come from the grid's own

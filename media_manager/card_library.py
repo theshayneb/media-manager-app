@@ -46,6 +46,8 @@ WEEKS = 104  # in Match a week's list, back from this one
 PICTURE = 44  # the week's small pictures
 READ_AGAIN_MS = 30 * 60_000
 FIRST_READ_MS = 45_000  # (not while the app is starting)
+OUT_STYLE = ("QPushButton { padding: 1px 7px; border: 1px solid #c75050; border-radius: 9px; font-size: 11px;"
+             " color: #e08a8a; background: rgba(199, 80, 80, 40); }")  # a chip clicked twice: left out (0.7.165)
 CHIP_STYLE = ("QPushButton { padding: 1px 7px; border: 1px solid palette(mid); border-radius: 9px; font-size: 11px; }"
               " QPushButton:checked { background: #4a9e98; border-color: #4a9e98; color: white; }")
 
@@ -242,6 +244,20 @@ class CardLibrary:
             return
         view = self.view(self.active)
         view.setdefault("filters", {})[key] = sorted(values)
+        self.media.save()
+        self.photos.apply_filter()
+        self.panel.show_counts()
+
+    def leave_out(self) -> dict[str, set[str]]:
+        """Chips clicked twice: cards whose only values are these are left out (0.7.165)."""
+        if not self.active:
+            return {}
+        return {k: set(v) for k, v in self.view(self.active).get("leave_out", {}).items() if v}
+
+    def set_leave_out(self, key: str, values: set[str]) -> None:
+        if not self.active:
+            return
+        self.view(self.active).setdefault("leave_out", {})[key] = sorted(values)
         self.media.save()
         self.photos.apply_filter()
         self.panel.show_counts()
@@ -515,6 +531,8 @@ class CardLibrary:
         card = self.by_path.get(os.path.normcase(item.path))
         if card is None:
             return False
+        if card_notes.left_out(card, self.leave_out()):
+            return False
         return week_match.passes(card, self.chosen()) if self.week() else card_notes.passes(card, self.chosen())
 
     def search_text(self, item) -> str:  # type: ignore[no-untyped-def]
@@ -720,6 +738,7 @@ class FilterPanel(QWidget):
         self.drops: dict[str, QComboBox] = {}
         self.clears: dict[tuple[str, ...], QPushButton] = {}
         self.week_chips: dict[str, list[QPushButton]] = {}  # Match a week's: the same choices as chips'
+        self.out_rows: dict[str, QWidget] = {}  # each chip card's "Leaving out:" line
         self.week_combo: QComboBox | None = None
         self.week_box: QVBoxLayout | None = None
         outer = QVBoxLayout(self)
@@ -756,6 +775,7 @@ class FilterPanel(QWidget):
 
         _empty(self.body_box)
         self.chips, self.drops, self.clears, self.week_chips = {}, {}, {}, {}
+        self.out_rows = {}
         self.week_combo = self.week_box = None
         lib = self.library
         cards = lib.shown_cards()
@@ -781,11 +801,16 @@ class FilterPanel(QWidget):
             buttons = []
             for value, n in values:
                 b = _chip(f"{value}  {n}", value, value.casefold() in picked)
-                b.toggled.connect(lambda _on, k=key: self._chips_changed(k))
+                b.setProperty("words", f"{value}  {n}")
+                b.clicked.connect(lambda _on, k=key, v=value: self._cycle(k, v))
                 flow.addWidget(b)
                 buttons.append(b)
             self.chips[key] = buttons
             card.add(holder)
+            out_row = QWidget()  # "Leaving out:" its chips clicked twice (0.7.165), at the card's foot
+            out_row.setVisible(False)
+            self.out_rows[key] = out_row
+            card.add(out_row)
         drops = [(key, card_notes.facets(cards, key)) for key in DROPS]
         drops = [(k, v) for k, v in drops if v]
         if drops:
@@ -902,14 +927,69 @@ class FilterPanel(QWidget):
     def _chips_changed(self, key: str) -> None:
         self.library.set_chosen(key, {b.property("value") for b in self.chips.get(key, []) if b.isChecked()})
 
+    def _cycle(self, key: str, value: str) -> None:
+        """A chip's click (the user's approved mock-up A, 0.7.165): off → shown (teal) → left out when it's the card's
+        only one (red) → off."""
+        lib = self.library
+        chosen, out = lib.chosen().get(key, set()), lib.leave_out().get(key, set())
+        if value in out:
+            lib.set_leave_out(key, out - {value})
+        elif value in chosen:
+            lib.set_chosen(key, chosen - {value})
+            lib.set_leave_out(key, out | {value})
+        else:
+            lib.set_chosen(key, chosen | {value})
+        self.show_counts()
+
+    def _show_out(self) -> None:
+        """Left-out chips red ("✕ only christmas"), and each card's "Leaving out:" line at its foot."""
+        from photo_manager.ui.flowlayout import FlowLayout
+
+        out = self.library.leave_out()
+        for key, buttons in self.chips.items():
+            gone = out.get(key, set())
+            for b in buttons:
+                value = b.property("value")
+                if value in gone:
+                    b.setText(f"✕ only {b.property('words')}".replace("&", "&&"))
+                    b.setStyleSheet(OUT_STYLE)
+                    b.blockSignals(True)
+                    b.setChecked(False)
+                    b.blockSignals(False)
+                else:
+                    b.setText(str(b.property("words")).replace("&", "&&"))
+                    b.setStyleSheet(CHIP_STYLE)
+            row = self.out_rows.get(key)
+            if row is None:
+                continue
+            if row.layout() is None:
+                flow = FlowLayout(row)
+                flow.setContentsMargins(0, 2, 0, 0)
+            flow = row.layout()
+            _empty(flow)
+            if gone:
+                flow.addWidget(QLabel("Leaving out:"))
+                for value in sorted(gone, key=str.casefold):
+                    x = QPushButton(f"only {value}  ✕".replace("&", "&&"))
+                    x.setStyleSheet(OUT_STYLE)
+                    x.setCursor(Qt.CursorShape.PointingHandCursor)
+                    x.setToolTip("Show them again")
+                    x.setProperty("value", value)
+                    x.clicked.connect(lambda _on, k=key, v=value: self._cycle(k, v))
+                    flow.addWidget(x)
+            row.setVisible(bool(gone))
+
     def _clear(self, keys: tuple[str, ...] | None = None) -> None:
         """Clear one card's choices (keys), or all of them."""
         lib = self.library
         if not lib.active:
             return
         filters = lib.view(lib.active).setdefault("filters", {})
+        out = lib.view(lib.active).setdefault("leave_out", {})
         for key in keys if keys is not None else list(filters):
             filters.pop(key, None)
+        for key in keys if keys is not None else list(out):
+            out.pop(key, None)
         lib.media.save()
         self.refill()
         (getattr(lib, "refilter", None) or lib.photos.apply_filter)()
@@ -917,6 +997,7 @@ class FilterPanel(QWidget):
     def show_counts(self) -> None:
         """Each card's Clear shows while it has a choice; the chips in Match a week agree with the cards'."""
         self._agree()
-        chosen = self.library.chosen()
+        self._show_out()
+        chosen, out = self.library.chosen(), self.library.leave_out()
         for keys, clear in self.clears.items():
-            clear.setVisible(any(chosen.get(k) for k in keys))
+            clear.setVisible(any(chosen.get(k) or out.get(k) for k in keys))
