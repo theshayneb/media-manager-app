@@ -509,6 +509,19 @@ class Canvas(QWidget):
             event.acceptProposedAction()
 
 
+
+def _log(text: str) -> None:
+    """Bug 59: what went wrong with the strip's pictures, in cache_dir()/fill.log (newest last)."""
+    from datetime import datetime
+
+    from .settings import cache_dir
+
+    try:
+        with open(cache_dir() / "fill.log", "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {text}\n")
+    except OSError:
+        pass
+
 class PhotoStrip(QListWidget):
     """The photos to choose from; dragged onto a spot (or double-clicked: into the selected spot)."""
 
@@ -983,6 +996,7 @@ class FillView(QWidget):
         self.spots: list[layouts.Pocket] = []
         self.places: list[Placement | None] = []
         self.candidates: list[str] = []
+        self.photos_model = lambda: None  # (Photos' model, set by FillMode: the grid's thumbnails)
         self._photos: dict[str, QImage] = {}
         self._thumbs: dict[str, QPixmap] = {}
         self._loading: set[str] = set()
@@ -1431,15 +1445,31 @@ class FillView(QWidget):
         return None
 
     def _thumb(self, path: str) -> None:
+        """A strip photo's picture: the grid's own thumbnail when it has one (Bug 59: the strip stayed empty on the
+        user's PC, cause not found), else made in the background with the grid's cache; failures go to fill.log."""
+        model = self.photos_model()
+        item = model.item(path) if model is not None else None
+        if item is not None and getattr(item, "thumb", None) is not None and not item.thumb.isNull():
+            self._thumbs[path] = item.thumb
+            self._badges()
+            return
+        cache = getattr(model, "cache_dir", None)
+
         def make():  # type: ignore[no-untyped-def]
             from photo_manager.core.thumbs import thumbnail
+            from photo_manager.ui.grid import THUMB_PIXELS
 
-            return thumbnail(path, 192)
+            return thumbnail(path, THUMB_PIXELS, cache)
 
-        def done(image, _error) -> None:  # type: ignore[no-untyped-def]
-            if image is not None:
+        def done(image, error) -> None:  # type: ignore[no-untyped-def]
+            try:
+                if image is None:
+                    _log(f"no thumbnail for {path}: {error or 'unreadable'}")
+                    return
                 self._thumbs[path] = QPixmap.fromImage(to_qimage(image))
                 self._badges()
+            except Exception as exc:  # noqa: BLE001 - noted, never lost
+                _log(f"thumbnail for {path} failed: {exc!r}")
 
         self.bg.run(make, done)
 
@@ -1469,6 +1499,8 @@ class FillView(QWidget):
                 p.drawText(b, Qt.AlignmentFlag.AlignCenter, str(used[path]))
                 p.end()
             item.setIcon(QIcon(pix))
+        self.strip.doItemsLayout()  # (Bug 59: laid out again as pictures arrive)
+        self.strip.viewport().update()
 
     # ------------------------------------------------------------ changes
     def put(self, path: str, n: int) -> None:
@@ -1548,6 +1580,7 @@ class FillMode:
     def __init__(self, shell) -> None:  # type: ignore[no-untyped-def]
         self.shell, self.photos = shell, shell.photos
         self.view = FillView()
+        self.view.photos_model = lambda: self.photos.model
         self.photos.stack.addWidget(self.view)
         self.view.finished.connect(self._finished)
         self.view.fill_weeks = self._fill_weeks
@@ -1628,6 +1661,15 @@ class FillMode:
         self.photos.stack.setCurrentWidget(self.view)
         self.active = True
         QTimer.singleShot(0, self.view.setFocus)
+        strip = self.view.strip
+
+        def shown() -> None:  # (Bug 59: the strip laid out once it's on screen, and what it holds noted)
+            strip.doItemsLayout()
+            _log(f"opened {os.path.basename(template.path)}: {len(chosen)} chosen, {strip.count()} in the strip, "
+                 f"{len(self.view._thumbs)} pictures ready, strip {strip.width()}×{strip.height()} "
+                 f"{'shown' if strip.isVisible() else 'hidden'}")
+
+        QTimer.singleShot(1500, shown)
 
     def leave(self) -> None:
         self.active = False

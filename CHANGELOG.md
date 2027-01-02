@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.164
+
+- **Bug 59, again:** Fill's "Photos to choose from" was still empty. Its pictures now come from the grid's own
+  thumbnails (or the grid's thumbnail cache), the strip is laid out again once shown and as pictures arrive, and
+  what happens is noted in fill.log (in Media Manager's cache folder), since the cause hasn't been found.
+
 ## 0.7.163
 
 - **Bug 59:** Fill a Photo Template could open with an empty "Photos to choose from" strip. The Fill view read the
