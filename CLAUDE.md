@@ -504,6 +504,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   CardLibrary.week_work / take_found split out of _look (shared). `add_menu` = the ▾ on Edit's picture bar "Add picture"
   and Fill's ＋ Insert (From Card library…, From a file…, media.insert_recent via `remember`). Edit's Insert button
   stays the tool toggle: opening it with no pictures opens the picker (`choose_picture`; `choose_file` = the old dialog).
+- Bug 59 (0.7.163; the user saw Fill's "Photos to choose from" empty, not reproduced here): FillMode.chosen_photos
+  falls back to TemplatesPanel.selected (what the Fill button counted) when the grid's selection is empty.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

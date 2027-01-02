@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.163
+
+- **Bug 59:** Fill a Photo Template could open with an empty "Photos to choose from" strip. The Fill view read the
+  grid's selection again when it opened; if that selection had gone in the meantime, it had no photos. It now uses the
+  photos the Templates tab counted ("Fill with the N selected").
+
 ## 0.7.162
 
 - Insert can now pick from your Card library. In Edit, Insert (or the I key) opens an "Insert from Card library"

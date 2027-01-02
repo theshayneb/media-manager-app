@@ -160,6 +160,7 @@ def test_fill_from_the_templates_tab(tmp_path, monkeypatch):
     row = next(n for n in range(tabs.list.count()) if tabs.list.item(n).data(Qt.ItemDataRole.UserRole) == str(template))
     tabs.list.setCurrentRow(row)
     assert tabs.fill_btn.isEnabled()
+    photos.grid.clearSelection()  # (Bug 59: the grid's selection gone meanwhile: the Templates tab's photos are used)
     tabs.list.itemActivated.emit(tabs.list.item(row))
     view = win.fill_mode.view
     assert photos.stack.currentWidget() is view and win.fill_mode.active

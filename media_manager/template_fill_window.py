@@ -1580,7 +1580,11 @@ class FillMode:
     def chosen_photos(self) -> list[str]:
         from photo_manager.core.media import kind
 
-        return [p for p in self.photos.grid.selected_paths() if kind(p) == "image"][:12]
+        chosen = [p for p in self.photos.grid.selected_paths() if kind(p) == "image"][:12]
+        if not chosen:  # (Bug 59: the grid's selection gone meanwhile: the photos the Templates tab counted)
+            templates = getattr(self.shell, "templates", None)
+            chosen = [p for p, _shape in getattr(templates, "selected", [])][:12]
+        return chosen
 
     def candidates(self, chosen: list[str]) -> list[str]:
         """The photos to choose from after the chosen ones: the open folder's photos from photo 1's day and the
