@@ -509,7 +509,7 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   0.7.164 (still empty; the spots had the photos; not reproduced with a PSD of "clipping mask" spots either):
   FillView._thumb takes Photos' Item.thumb (FillView.photos_model, set by FillMode), else thumbs.thumbnail at
   THUMB_PIXELS with the grid's cache; _badges/start re-lay the strip (doItemsLayout); `_log` → cache_dir()/fill.log
-  (each open: chosen, strip count, pictures ready, size, shown; each thumbnail failure).
+  (each open: chosen, strip count, pictures ready, size, shown; each thumbnail failure). The user: fixed by 0.7.164.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
