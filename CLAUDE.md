@@ -516,6 +516,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   = the card's pieces for the key all within the left-out chips' (christmas + winter stays). Chips answer `clicked`, not
   toggled. Copies of cards (protect.protected source) drop the label: "--XMP:Label" in save_print and save_edit (the
   user's choice: card labels sort the library). story.Tag.fit also caps its maximum width (the test saw one at 577 px).
+- 0.7.166 (approved mock-up A, without its note): the label view dialog's "Hide these photos in Project Life" =
+  view["hide_in_pl"] (default True). `PhotoViews.hides(label)` (photos.hides_label): hidden unless every label view
+  with that label has it off (no view: hidden). Used by `_plain`'s hide_labelled and layouts_panel `labelled`/`hides`
+  (selected_group, week prints, week cards).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

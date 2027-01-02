@@ -21,6 +21,7 @@ import uuid
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -79,6 +80,7 @@ class PhotoViews:
         photos.hide_labelled = None  # the Project Life folder itself: its labelled photos are hidden (see _plain)
         photos.save_label_view = self.new
         photos.label_of = self.label_of  # (the Layouts tab: a labelled photo isn't regular Project Life)
+        photos.hides_label = self.hides  # (0.7.166: which labels Project Life leaves out)
         open_folder, set_group = photos.open_folder, photos.set_group
 
         def opening(folder: str) -> None:
@@ -161,6 +163,14 @@ class PhotoViews:
             self.photos.sync_folder()
         if getattr(self.shell, "folder_counts", None) is not None:
             self.shell._show_counts()
+
+    def hides(self, label: str) -> bool:
+        """Project Life leaves out this label's photos (the user's rule, 0.7.68) unless its label view's "Hide these
+        photos in Project Life" is off (0.7.166). A label with no view, or any view that hides: hidden."""
+        if not label:
+            return False
+        views = [v for v in self.media.photo_views if not is_filter(v) and v.get("label") == label]
+        return not views or any(v.get("hide_in_pl", True) for v in views)
 
     def label_of(self, path: str) -> str:
         """A photo's label as far as Photos (its meta cache) or the label index knows it ("" = none or not known).
@@ -401,7 +411,7 @@ class PhotoViews:
         from .layouts import is_inside
 
         hide = self.active is None and bool(folder) and is_inside(folder, self.media.print_folder)
-        self.photos.hide_labelled = (lambda item: not (item.meta and item.meta.label)) if hide else None
+        self.photos.hide_labelled = (lambda item: not (item.meta and self.hides(item.meta.label))) if hide else None
         return hide
 
     def leave(self) -> None:
@@ -512,6 +522,9 @@ class PhotoViews:
         page_col.addWidget(page, 0, Qt.AlignmentFlag.AlignLeft)
         page_col.addWidget(page_note)
         form.addRow("Album page", page_box)
+        hide = QCheckBox("Hide these photos in Project Life")
+        hide.setChecked(view.get("hide_in_pl", True))
+        form.addRow("Project Life", hide)
 
         def daily(text: str) -> None:
             form.setRowVisible(page_box, is_december_daily(text))
@@ -527,6 +540,7 @@ class PhotoViews:
         checked = group.checkedButton()
         view["label"] = checked.property("label") if checked else view["label"]
         view["name"] = name.text().strip() or f"{view['label']} photos"
+        view["hide_in_pl"] = hide.isChecked()
         if is_december_daily(view["name"]):
             view["page"] = page.currentData()
         return True

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.166
+
+- Setting up (or editing) a label as a folder has a "Hide these photos in Project Life" tick box. Untick it for a
+  label that's just a marker: its photos then show in the Project Life folder, its weeks and Layouts. Ticked (and
+  every label folder you already have) keeps them out, as before. A label with no folder stays hidden too.
+
 ## 0.7.165
 
 - Card library's Filter: click a chip twice to leave out the cards whose ONLY value it is. For example, click

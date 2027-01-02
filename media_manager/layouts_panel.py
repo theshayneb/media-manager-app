@@ -533,7 +533,16 @@ def labelled(photos, path: str) -> bool:  # type: ignore[no-untyped-def]
     """The photo has a label (as far as Photos and the label views know): it's for that label's album, not regular
     Project Life (the user's rule, 0.7.68)."""
     label_of = getattr(photos, "label_of", None)
-    return bool(label_of(path)) if label_of is not None else False
+    label = label_of(path) if label_of is not None else ""
+    return hides(photos, label)
+
+
+def hides(photos, label: str) -> bool:  # type: ignore[no-untyped-def]
+    """Project Life leaves out this label's photos (its label view's "Hide these photos in Project Life", 0.7.166)."""
+    if not label:
+        return False
+    hide = getattr(photos, "hides_label", None)
+    return hide(label) if hide is not None else True
 
 
 class LayoutsPanel(QWidget):
@@ -679,7 +688,8 @@ class LayoutsPanel(QWidget):
         if not view and not layouts.is_inside(folder, self.media.print_folder):
             return None
         # (a labelled photo is for its label's album, not regular Project Life: the user's rule, 0.7.68)
-        pictures = [i for i in model.items if i.kind == "image" and (view or not (i.meta and i.meta.label))]
+        pictures = [i for i in model.items
+                    if i.kind == "image" and (view or not (i.meta and hides(self.photos, i.meta.label)))]
         path = self.photos.grid.current_path()
         item = model.item(path) if path else None
         title = item.extra.get("group") if item is not None and model.grouped else None

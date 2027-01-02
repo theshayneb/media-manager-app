@@ -398,6 +398,35 @@ def test_labelled_photos_are_not_regular_project_life(tmp_path):
         item.meta = Meta(label="Red" if item.name.startswith("a") else "")
     photos.apply_filter()
     assert len(photos.model.items) == 2 and len(photos.model.all_items) == 3
+    # 0.7.166 (the user's choice): a label view set up with "Hide these photos in Project Life" off: they show
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QCheckBox, QDialog
+
+    view = {"id": "v1", "name": "Red marker", "folder": str(pl), "label": "Red", "group": "none", "sort": "name"}
+
+    def untick() -> None:
+        box = next(w for w in QApplication.topLevelWidgets() if isinstance(w, QDialog) and w.isVisible())
+        tick = box.findChild(QCheckBox)
+        assert tick.text() == "Hide these photos in Project Life" and tick.isChecked()  # (hidden, as before)
+        tick.setChecked(False)
+        box.accept()
+
+    QTimer.singleShot(100, untick)
+    assert win.photo_views.edit(view) and view["hide_in_pl"] is False
+    win.media.photo_views.append(view)
+
+    def relabel() -> None:  # (the files have no label: a tag read in the background can undo the test's)
+        for item in photos.model.all_items:
+            item.meta = Meta(label="Red" if item.name.startswith("a") else "")
+        photos.model.meta_cache.put(str(a), st.st_size, st.st_mtime, Meta(label="Red"))
+        photos.apply_filter()
+
+    relabel()
+    assert len(photos.model.items) == 3 and not labelled(photos, str(a))
+    assert len(win.layouts.selected_group()[1]) == 3
+    win.media.photo_views.append(dict(view, id="v2", hide_in_pl=True))  # (another Red view that hides: hidden)
+    relabel()
+    assert len(photos.model.items) == 2 and labelled(photos, str(a))
     win.photo_views.stop()
     win.close()
 
