@@ -40,6 +40,7 @@ class EditMode:
         self.view.fill_weeks = self._fill_weeks
         self.view.crop_settings = self.photos.settings
         self.view.card.use_settings(shell.media)  # Text and Fill remember their font, colours… (media settings)
+        self.view.use_free(shell.media)
         self.photos.edit_mode = self
         self._replace_big_preview()
         # Deleted (Delete key) or moved (Move to…) while editing: go on to the photo Photos selects next.
@@ -256,7 +257,7 @@ class EditMode:
                 layouts.refresh(force=True)
 
         blur = self.view.blur.settings()
-        self.photos.bg.run(lambda: print_size.save_print(path, adjustments, turn, box, print_size.BY_NAME[size],
+        self.photos.bg.run(lambda: print_size.save_print(path, adjustments, turn, box, print_size.by_name(size),
                                                          border, folder, et, taken, blur), done)
 
     # ---------------------------------------------------------------- saving and moving on

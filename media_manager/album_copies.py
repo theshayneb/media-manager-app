@@ -12,7 +12,7 @@ import re
 
 from PySide6.QtCore import QFileSystemWatcher, QObject, QTimer
 
-_COPY = re.compile(r"^(.*) - \d{1,2}\s*[x×]\s*\d{1,2} (?:Border|No)$", re.IGNORECASE)
+_COPY = re.compile(r"^(.*) - \d{1,2}(?:\.\d{1,2})?\s*[x×]\s*\d{1,2}(?:\.\d{1,2})? (?:Border|No)$", re.IGNORECASE)
 
 
 def originals(name: str) -> set[str]:

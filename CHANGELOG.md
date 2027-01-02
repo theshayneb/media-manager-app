@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.170
+
+- Edit › Print size: Free, beside the size buttons. Type a width and height in inches (0.5 to 12; 1x1, 1.5x1.5…) and
+  the frame takes that shape. Everything else is as for the buttons: 600 DPI, White border (taken off the picture),
+  Date. It's exactly the inches typed, except that a size with a button (2x2) is the button's. The copy is named
+  "<photo> - 1.5x1.5 Border.jpg", and the last size typed is remembered.
+
 ## 0.7.169
 
 - Edit › Fill and Text: Photo ▾ (to take colours from a photo) can open Media Manager's own folders too. From Media

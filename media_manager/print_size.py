@@ -59,6 +59,21 @@ SIZES = [
     PrintSize("4x4", 2340, 2340, "square"),
 ]
 BY_NAME = {s.name: s for s in SIZES}
+FREE = (0.5, 12.0)  # Free (0.7.170): the sides that can be typed, in inches
+
+
+def free_name(width: float, height: float) -> str:
+    """Typed inches as a size's name: 1.5, 1.5 → "1.5x1.5"; 3, 4 → "3x4"."""
+    return f"{round(width, 2):g}x{round(height, 2):g}"
+
+
+def by_name(name: str) -> PrintSize:
+    """A button's size, or Free's: exactly the inches typed ("1.5x1.5" → 900 × 900). A typed size that has a button
+    is the button's, so copies with the same name are the same size."""
+    if name in BY_NAME:
+        return BY_NAME[name]
+    w, h = (round(float(v) * DPI) for v in name.split("x"))
+    return PrintSize(name, w, h, "square" if w == h else "wide" if w > h else "tall")
 
 
 def copy_name(path: str, size: PrintSize, border: bool) -> str:

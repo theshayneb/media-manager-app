@@ -41,7 +41,8 @@ ARRANGE_TITLES = {"size": "Card size"}  # (in the Sort/Group boxes, beside Photo
 ARRANGE_KEY = "card:"  # (the Sort / Group boxes' data: "card:themes"…)
 DROPS = ("brand", "kit")
 # What a copy's name adds to its picture's: Print size's, Edit's, and the number a free name gets
-_COPY_TAIL = re.compile(r"(?: - \d{1,2}\s*[x×]\s*\d{1,2} (?:Border|No)| - journaled| - edited| \(\d+\))$", re.I)
+_COPY_TAIL = re.compile(r"(?: - \d{1,2}(?:\.\d{1,2})?\s*[x×]\s*\d{1,2}(?:\.\d{1,2})? (?:Border|No)"
+                        r"| - journaled| - edited| \(\d+\))$", re.I)
 MATCH = "card:match"  # Sort by "Best match", while a week is matched (0.7.157)
 WEEK_KEYS = ("themes", "colors")  # what a week chooses
 WEEK_TYPES = ("filler", "journaling", "sticker", "stamp")  # Type chips a week lights (0.7.159; papers aren't matched)

@@ -155,9 +155,10 @@ def test_note_opens_for_cards_and_their_copies_anywhere(tmp_path):
     assert not note.isEnabled() and note.isVisible()
     stem = {n: os.path.splitext(os.path.basename(lib.note_of(str(prints / n))))[0] for n in (
         "card0.png", "card0 - 6x4 No.jpg", "card1 - journaled (2).jpg", "card2 - 3x4 Border - 4x4 No.jpg",
-        "card2 - edited.jpg", "CARD1 - 6x4 Border (3).jpg", "card0 at the beach.jpg", "card9 - 6x4 No.jpg")}
+        "card2 - edited.jpg", "card2 - 1.5x1.5 No.jpg", "CARD1 - 6x4 Border (3).jpg",
+        "card0 at the beach.jpg", "card9 - 6x4 No.jpg")}
     assert list(stem.values()) == ["Snow day journal", "Snow day journal", "Day 20 number", "Pine filler",
-                                   "Pine filler", "Day 20 number", "", ""]
+                                   "Pine filler", "Pine filler", "Day 20 number", "", ""]
     win.close()
 
 
@@ -198,15 +199,9 @@ def test_a_photo_to_take_colours_from_picked_in_a_folder(tmp_path):
     pop.grid.setCurrentIndex(pop.model.index(2))
     pop.grid.clicked.emit(pop.model.index(2))
     assert "Couldn't open broken.jpg" in pop.count.text() and tools.photo.path.endswith("b beach.jpg")
-    names["Library"].trigger()  # one at a time; Edit closing closes it, not the plain one
-    other = win.pop_outs.windows[photo_library_key(), True]
+    names["Mini album"].trigger()  # one at a time; Edit closing closes it, not the plain one
+    other = win.pop_outs.windows["view:r", True]
     assert other.isVisible() and not pop.isVisible()
     win.edit.leave()
     assert not other.isVisible() and plain.isVisible()
     win.close()
-
-
-def photo_library_key():
-    from media_manager import photo_library
-
-    return photo_library.KEY

@@ -12,6 +12,7 @@ def test_originals_from_copy_names():
     assert originals("PXL_1 - 3x4 Border - 4x4 No.jpg") == {"pxl_1", "pxl_1 - 3x4 border"}
     assert originals("3x4 - Joy - 12-06-2026.jpg") == set()  # a card
     assert originals("Beach.jpg") == set()
+    assert originals("IMG_1 - 1.5x1.5 No.jpg") == {"img_1"}  # Print size's Free
 
 
 def test_copies_in_the_folder_and_one_level_down(tmp_path):

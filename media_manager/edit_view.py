@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
+    QDoubleSpinBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -305,6 +306,40 @@ class CompareView(QWidget):
         self._moving_line = False
 
 
+class _Inches(QDoubleSpinBox):
+    """A side typed for Print size's Free. Enter only takes what's typed (the next Enter, on the photo, saves)."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        self.setRange(*print_size.FREE)
+        self.setDecimals(2)
+        self.setSingleStep(0.5)
+        self.setValue(1.5)
+        self.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setFixedWidth(48)
+        self.setAccessibleName(f"{name} in inches")
+        self.setToolTip(f"{name} in inches, {print_size.FREE[0]:g} to {print_size.FREE[1]:g}")
+
+    def textFromValue(self, value: float) -> str:  # noqa: N802
+        return f"{value:g}"
+
+    def wheelEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        event.ignore()  # (scrolling past it never changes the size)
+
+    def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]  # noqa: N802
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.interpretText()
+            self.clearFocus()
+            view = self.parentWidget()
+            while view is not None and not isinstance(view, EditView):
+                view = view.parentWidget()
+            if view is not None:
+                view.setFocus()
+            return
+        super().keyPressEvent(event)
+
+
 class EditView(QWidget):
     """The photo being edited, with Hold for Before · Reset · Cancel · Save under it. Shown in Photos'
     photo area; its sliders (self.panel) go in a side panel in the Folders panel's place (see edit_mode)."""
@@ -455,7 +490,7 @@ class EditView(QWidget):
         icons.put(self.print_btn, "print")
         self.print_btn.clicked.connect(self.start_print)
         from .blur_tool import BlurTool
-        from .card_tools import CardTools
+        from .card_tools import CHECKED, CardTools
 
         self.card = CardTools(self)
         self.blur = BlurTool(self)
@@ -511,6 +546,18 @@ class EditView(QWidget):
             self.print_size.addButton(button)
             self.size_buttons[size.name] = button
         self.size_buttons[print_size.SIZES[0].name].setChecked(True)
+        # Free (0.7.170, approved mock-up): any size, typed in inches
+        self.free_btn = QPushButton("Free")
+        self.free_btn.setCheckable(True)
+        self.free_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.free_btn.setToolTip("The size typed beside it, in inches")
+        self.print_size.addButton(self.free_btn)
+        for button in self.print_size.buttons():
+            button.setStyleSheet(CHECKED)  # (the chosen size in the accent colour, as in the mock-up)
+        self.free_sides = [_Inches("Width"), _Inches("Height")]
+        self.free_settings = None  # media settings (use_free)
+        for box in self.free_sides:
+            box.valueChanged.connect(lambda _v: self._free_typed())
         self.print_border = QCheckBox("White border")
         self.print_border.setChecked(True)
         self.print_border.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -520,10 +567,12 @@ class EditView(QWidget):
         self.print_week.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.print_week.setMinimumContentsLength(34)  # "Week 46 · Nov 15–21  (the photo's week)"
         self.print_week.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.print_week.setMinimumWidth(90)  # (narrower when there's no room: Free didn't make the window wider)
         self.print_week.setToolTip("The week of the scrapbook this print is for: the print copy gets a date taken "
                                    "in that week (cards without a date too)")
         # sizes | White border | Date (the user's approved mock-up; "Date": it can be a day now, not only a week)
-        for w in (*self.size_buttons.values(), separator(), self.print_border, separator(), QLabel("Date:"),
+        for w in (*self.size_buttons.values(), self.free_btn, self.free_sides[0], QLabel("×"), self.free_sides[1],
+                  QLabel("in"), separator(), self.print_border, separator(), QLabel("Date:"),
                   self.print_week):
             pbar.addWidget(w)  # (no pixel/DPI/inches text shown: the user's request)
         self.fill_weeks = None  # edit_mode: fills print_week for this photo
@@ -860,7 +909,32 @@ class EditView(QWidget):
 
     # ---------------------------------------------------------------- print size
     def chosen_print(self) -> print_size.PrintSize:
+        if self.free_btn.isChecked():
+            return print_size.by_name(print_size.free_name(*(box.value() for box in self.free_sides)))
         return next(print_size.BY_NAME[name] for name, b in self.size_buttons.items() if b.isChecked())
+
+    def use_free(self, settings) -> None:  # type: ignore[no-untyped-def]
+        """Free starts with the size typed last (media settings)."""
+        for box, value in zip(self.free_sides, settings.print_free, strict=False):
+            box.blockSignals(True)
+            box.setValue(value)
+            box.blockSignals(False)
+        self.free_settings = settings
+
+    def _free_typed(self) -> None:
+        if self.free_btn.isChecked():
+            self._print_shape()
+        else:
+            self.free_btn.setChecked(True)  # (shapes the frame too)
+
+    def _keep_free(self) -> None:
+        sides = [box.value() for box in self.free_sides]
+        if self.free_settings is not None and self.free_settings.print_free != sides:
+            self.free_settings.print_free = sides
+            try:
+                self.free_settings.save()
+            except OSError:
+                pass
 
     def _print_shape(self) -> None:
         size, border = self.chosen_print(), self.print_border.isChecked()
@@ -905,6 +979,8 @@ class EditView(QWidget):
         self.print_requested.emit(self.path, box, size, border, week)
 
     def cancel_crop(self) -> None:
+        if self.printing:
+            self._keep_free()
         if self.cropping:
             _log_close("Print size" if self.printing else "Crop")
         self.printing = False

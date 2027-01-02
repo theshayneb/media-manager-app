@@ -78,7 +78,7 @@ def by_name(page: str, name: str | None) -> Layout | None:
     return next((lay for lay in day_pages(page) if lay.name == name), None) if name else None
 
 
-_SIZE = re.compile(r"(?<![\d.])(\d{1,2})\s*[x×]\s*(\d{1,2})(?![\d.])", re.IGNORECASE)
+_SIZE = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s*[x×]\s*(\d{1,2}(?:\.\d{1,2})?)(?![\d.])", re.IGNORECASE)
 
 
 _PRINTED = re.compile(r"\s+(?:Border|No)\b", re.IGNORECASE)
@@ -92,7 +92,7 @@ def size_in_name(path: str) -> str | None:
     found = list(_SIZE.finditer(name))
     printed = [m for m in found if _PRINTED.match(name, m.end())]
     m = (printed or found or [None])[-1 if printed else 0]
-    return f"{int(m.group(1))}x{int(m.group(2))}" if m else None
+    return f"{float(m.group(1)):g}x{float(m.group(2)):g}" if m else None
 
 
 @dataclass

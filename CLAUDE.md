@@ -533,6 +533,10 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   folders.VIEW_ONLY (changed inside photo_manager), which dropped_files refuses, so nothing is ever moved by it.
   Note is always on the bar, enabled by CardLibrary._note_button; `note_of` finds a copy's card by name (_COPY_TAIL).
   tests/shell/conftest.py hides OneDrive: on the user's PC settings_sync/backup would write into the real one.
+- 0.7.170 (the user's request, approved mock-up): Edit's Print size › Free (`edit_view._Inches` ×2, media.print_free);
+  the size travels by name ("1.5x1.5") and `print_size.by_name` makes it (BY_NAME first). Names with decimals are read
+  by album_copies._COPY, card_library._COPY_TAIL and day_plan._SIZE. Not in Fill a Photo Template's sizes.
+  pytest: a test over 300 s stops the run with its traceback (pyproject).
 - 0.7.169 (the user's request, approved mock-up): Edit's Photo ▾ = `card_picker.add_photo_menu`: From Media Manager ▸
   `PopOuts.entries()` → `PopOuts.open(key, name, pick)` (a PopOut whose click hands the photo to PhotoPanel; one at a
   time, apart from plain pop-outs, closed by EditMode.leave), From a file… = choose_photo.

@@ -139,6 +139,53 @@ def test_print_size_in_the_edit_view(tmp_path):
     assert asked and asked[0][2:] == ("6x4", False, "") and not view.printing
 
 
+def test_print_size_free(tmp_path):
+    """0.7.170 (the user's request): Free, a size typed in inches, otherwise as the buttons."""
+    from types import SimpleNamespace
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from media_manager.edit_view import EditView
+
+    pic = tmp_path / "a.jpg"
+    Image.new("RGB", (400, 300), (120, 20, 20)).save(pic)
+    saves = []
+    media = SimpleNamespace(print_free=[1.5, 1], save=lambda: saves.append(1))
+    view = EditView()
+    view.resize(1200, 700)
+    view.use_free(media)
+    view.load(str(pic))
+    asked = []
+    view.print_requested.connect(lambda *a: asked.append(a))
+    view.start_print()
+    assert view.chosen_print().name == "3x4" and [b.text() for b in view.free_sides] == ["1.5", "1"]
+    view.free_btn.click()
+    assert view.chosen_print().name == "1.5x1"
+    view.size_buttons["6x4"].click()
+    width, height = view.free_sides
+    height.selectAll()
+    QTest.keyClicks(height, "1.5")  # typing chooses Free, and the frame takes the shape
+    QTest.keyClick(height, Qt.Key.Key_Return)  # (only takes it: nothing saved yet)
+    size, box = view.chosen_print(), view.cropper.box
+    assert view.free_btn.isChecked() and not view.size_buttons["6x4"].isChecked() and not asked
+    assert (size.name, size.width, size.height) == ("1.5x1.5", 900, 900) and abs(box.width() - box.height()) < 0.01
+    view.apply_print()
+    assert asked[0][2:4] == ("1.5x1.5", True) and media.print_free == [1.5, 1.5] and saves == [1]
+    # A typed size with a button is the button's; limits
+    assert print_size.by_name(print_size.free_name(2.0, 2.0)) is print_size.BY_NAME["2x2"]
+    width.setValue(40)
+    height.setValue(0)
+    assert (width.value(), height.value()) == (12, 0.5)
+    out = print_size.save_print(str(pic), view.adjustments(), view.turn, asked[0][1], print_size.by_name("1.5x1.5"),
+                                True, str(tmp_path / "prints"))
+    with Image.open(out) as im:
+        assert im.size == (900, 900) and im.info["dpi"] == (600, 600) and im.getpixel((20, 20)) == (255, 255, 255)
+    assert os.path.basename(out) == "a - 1.5x1.5 Border.jpg"
+
+
 def test_details_and_layouts_are_one_panel_with_a_switch(tmp_path):
     """K (0.7.116, the user's approved mock-up): Details | Layouts is a switch at the panel's top (was two tabs at
     its bottom); the panel moves as one, and the switch is remembered."""
