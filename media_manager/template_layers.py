@@ -28,7 +28,7 @@ from PIL import Image
 
 from .layouts import Pocket
 
-VERSION = 2  # 2: parts (0.7.88)
+VERSION = 3  # 2: parts (0.7.88); 3: "clipping mask" layers are spots (0.7.161)
 
 
 @dataclass
@@ -106,9 +106,11 @@ def _key(path: str) -> str:
 
 
 def is_spot(name: str, kind: str, box: tuple[int, int, int, int], size: tuple[int, int]) -> bool:
-    """layouts.psd_spots's rule: named with "photo", not text, not tiny."""
+    """layouts.psd_spots's rule: named with "photo" or "clipping mask" (layouts.SPOT_WORDS), not text, not tiny."""
+    from .layouts import spot_name
+
     w, h = box[2] - box[0], box[3] - box[1]
-    return kind != "type" and "photo" in name.casefold() and w * h >= 0.005 * size[0] * size[1]
+    return kind != "type" and spot_name(name) and w * h >= 0.005 * size[0] * size[1]
 
 
 def read(path: str, spots: list[Pocket] | None = None, root: Path | None = None) -> Layers:

@@ -528,6 +528,13 @@ def test_psd_photo_spots_and_the_two_tabs(tmp_path):
     (tmp_path / "PL Mine.jpg").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())
     (tmp_path / "Brooklyn.png").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())
     assert [s.shape for s in layouts.psd_spots(str(card))] == ["square"]  # not the text layer, not the tiny one
+    # 0.7.161 (the user's templates): layers named "clipping mask" are photo spots too
+    waves = tmp_path / "waves.psd"
+    make_psd(waves, 1800, 1200, [("Background", (0, 0, 1800, 1200), False), ("Rectangle 1 clipping mask",
+                                 (100, 100, 800, 1100), False), ("Clipping Mask copy", (1000, 100, 1700, 1100), False),
+                                 ("clipping mask tiny", (0, 0, 10, 10), False)])
+    assert [s.shape for s in layouts.psd_spots(str(waves))] == ["tall", "tall"]
+    waves.unlink()
     (tmp_path / "3x4 - card.png").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())  # the PSD's PNG
     (tmp_path / "PNG").mkdir()  # and the pack's PNG folder: the same picture again
     (tmp_path / "PNG" / "3x4 - Card.png").write_bytes((layouts.BUILT_IN / "Two 6x4.jpg").read_bytes())

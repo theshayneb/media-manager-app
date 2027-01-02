@@ -495,6 +495,8 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
 - 0.7.160 (the user's rule; changed inside photo_manager): KeywordPanel._add_typed no longer puts typed keywords in the
   set (a spelling from any set is used); `_chip_menu` (every Other keywords chip) has "Add … to this set". Phone 0.1.51:
   AppModel.remember gone (DetailsScreen's + Add writes to the photos only).
+- 0.7.161 (the user's request): layouts.SPOT_WORDS ("photo", "clipping mas") / `spot_name` = a photo spot's layer
+  name, used by psd_spots and template_layers.is_spot (VERSION 3, so cached cuts are made again).
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

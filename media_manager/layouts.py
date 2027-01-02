@@ -150,17 +150,27 @@ def psd_layers(path: str) -> tuple[int, int, list[tuple[str, int, int, int, int,
     return width, height, layers
 
 
+# A layer is a photo spot when its name has one of these (0.7.161, the user's request: her templates' photo layers
+# are named "clipping mask", and she won't rename them all).
+SPOT_WORDS = ("photo", "clipping mas")
+
+
+def spot_name(name: str) -> bool:
+    low = name.casefold()
+    return any(word in low for word in SPOT_WORDS)
+
+
 _SPOTS: dict[tuple[str, float, int], list[Pocket]] = {}  # (path, modified, size): read once per version
 
 
 def psd_spots(path: str) -> list[Pocket]:
     """The photo spots of a PSD template: its layers named with "photo" ("photo", "clip photo", "1-PHOTO",
-    "PHOTO HERE"…), not text layers, not tiny."""
+    "PHOTO HERE"…) or "clipping mask" (SPOT_WORDS), not text layers, not tiny."""
     width, height, layers = psd_layers(path)
     spots = []
     for name, left, top, right, bottom, text in layers:
         w, h = right - left, bottom - top
-        if text or "photo" not in name.casefold() or w * h < 0.005 * width * height:
+        if text or not spot_name(name) or w * h < 0.005 * width * height:
             continue
         ratio = w / h if h else 1
         shape = "tall" if ratio < 0.92 else "wide" if ratio > 1.08 else "square"

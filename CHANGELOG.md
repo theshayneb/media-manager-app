@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.161
+
+- Photo Templates: a PSD layer whose name has "clipping mask" is a photo spot, like one named "photo" (the user's
+  request: her templates' photo layers are named so, e.g. Sound Waves (3)). Test: test_psd_photo_spots_and_the_two_tabs.
+
 ## 0.7.160 (phone 0.1.51)
 
 - A keyword typed in Details › Keywords goes on the photos only; it's no longer added to the keyword set you're on
