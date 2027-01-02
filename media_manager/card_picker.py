@@ -68,6 +68,21 @@ def cards_read() -> None:
             _WINDOW.state.look()
 
 
+def last_shadow() -> tuple[int, int]:
+    """The size and darkness a shadow was given last (Insert's Shadow in Edit and Fill)."""
+    from .card_edit import SHADOW
+
+    lib = _library()
+    kept = lib.media.card_shadow if lib is not None else []
+    return (int(kept[0]), int(kept[1])) if len(kept) == 2 else SHADOW
+
+
+def keep_shadow(shadow: tuple[int, int]) -> None:
+    lib = _library()
+    if lib is not None:
+        lib.media.card_shadow = list(shadow)  # (written with the other settings: a slider drag is many changes)
+
+
 def remember(path: str) -> None:
     """A picture put on a card: first in Insert's recent list."""
     lib = _library()
@@ -327,6 +342,23 @@ class _Cards(QAbstractListModel):
                 self.dataChanged.emit(i, i, [Qt.ItemDataRole.DecorationRole])
 
 
+def card_grid(model: _Cards, parent: QWidget) -> QListView:
+    """The grid the cards are shown in (also pop_out's)."""
+    grid = QListView()
+    grid.setViewMode(QListView.ViewMode.IconMode)
+    grid.setIconSize(QSize(THUMB, THUMB))
+    grid.setGridSize(QSize(THUMB + 16, THUMB + 16 + parent.fontMetrics().height()))
+    grid.setResizeMode(QListView.ResizeMode.Adjust)
+    grid.setMovement(QListView.Movement.Static)
+    grid.setUniformItemSizes(True)
+    grid.setWordWrap(False)
+    grid.setTextElideMode(Qt.TextElideMode.ElideRight)
+    grid.setDragEnabled(True)
+    grid.setDragDropMode(QListView.DragDropMode.DragOnly)
+    grid.setModel(model)
+    return grid
+
+
 class CardPicker(QDialog):
     def __init__(self, lib, parent: QWidget) -> None:  # type: ignore[no-untyped-def]
         super().__init__(parent)
@@ -361,18 +393,7 @@ class CardPicker(QDialog):
 
         body = QHBoxLayout()
         self.model = _Cards(lib)
-        self.grid = QListView()
-        self.grid.setViewMode(QListView.ViewMode.IconMode)
-        self.grid.setIconSize(QSize(THUMB, THUMB))
-        self.grid.setGridSize(QSize(THUMB + 16, THUMB + 16 + self.fontMetrics().height()))
-        self.grid.setResizeMode(QListView.ResizeMode.Adjust)
-        self.grid.setMovement(QListView.Movement.Static)
-        self.grid.setUniformItemSizes(True)
-        self.grid.setWordWrap(False)
-        self.grid.setTextElideMode(Qt.TextElideMode.ElideRight)
-        self.grid.setDragEnabled(True)
-        self.grid.setDragDropMode(QListView.DragDropMode.DragOnly)
-        self.grid.setModel(self.model)
+        self.grid = card_grid(self.model, self)
         self.grid.doubleClicked.connect(lambda i: self._insert(i.data(Qt.ItemDataRole.UserRole)))
         self.grid.selectionModel().selectionChanged.connect(lambda *_a: self._can_insert())
         body.addWidget(self.grid, 1)

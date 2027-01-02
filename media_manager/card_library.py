@@ -14,6 +14,7 @@ Match a week (0.7.157, approved mock-up): the Filter's first card. A week chosen
 from __future__ import annotations
 
 import os
+import re
 import threading
 from datetime import date, datetime, timedelta
 
@@ -39,6 +40,8 @@ ARRANGE = ("type", "size", "colors", "themes", "brand", "kit")  # Sort by / Grou
 ARRANGE_TITLES = {"size": "Card size"}  # (in the Sort/Group boxes, beside Photos' file "Size")
 ARRANGE_KEY = "card:"  # (the Sort / Group boxes' data: "card:themes"…)
 DROPS = ("brand", "kit")
+# What a copy's name adds to its picture's: Print size's, Edit's, and the number a free name gets
+_COPY_TAIL = re.compile(r"(?: - \d{1,2}\s*[x×]\s*\d{1,2} (?:Border|No)| - journaled| - edited| \(\d+\))$", re.I)
 MATCH = "card:match"  # Sort by "Best match", while a week is matched (0.7.157)
 WEEK_KEYS = ("themes", "colors")  # what a week chooses
 WEEK_TYPES = ("filler", "journaling", "sticker", "stamp")  # Type chips a week lights (0.7.159; papers aren't matched)
@@ -70,6 +73,7 @@ class CardLibrary:
         self.index = card_notes.Cards(cache_dir() / "card-notes.json")
         self.cards: list[card_notes.Card] = []
         self.by_path: dict[str, card_notes.Card] = {}
+        self.by_stem: dict[str, card_notes.Card] = {}  # the picture's name without its ending (note_of)
         self.read_once = False
         self.reading = False
         self._again = False
@@ -92,6 +96,8 @@ class CardLibrary:
         protect.folders = self.protected_folders
         protect.labelled = self._labelled
         self.photos.open_card_note = self.open_note
+        self.photos.grid.selectionModel().selectionChanged.connect(lambda *_: self._note_button())
+        self.photos.model.modelReset.connect(self._note_button)  # (another folder: nothing selected)
         protect.install()  # (no untouched card is ever written, renamed, moved, deleted or tagged)
         read = self.photos._read_meta
 
@@ -123,7 +129,6 @@ class CardLibrary:
 
         def leaving() -> None:
             self.active = ""
-            self._note_button(False)
             self.photos.search_text = None
             self.photos.showing_cards = False
             self.shell.cards_side(False)
@@ -136,7 +141,6 @@ class CardLibrary:
         def starting(view: dict) -> None:  # (another view shown straight from this one: not cards any more)
             if not is_card_view(view) and self.active:
                 self.active = ""
-                self._note_button(False)
                 self.photos.search_text = None
                 self.photos.showing_cards = False
                 self.shell.cards_side(False)
@@ -198,11 +202,13 @@ class CardLibrary:
         self.reading = False
         if found is not None:
             self.cards = found
-            self.by_path = {}
+            self.by_path, self.by_stem = {}, {}
             for c in found:
                 if c.path:
                     self.by_path.setdefault(os.path.normcase(c.path), c)
+                    self.by_stem.setdefault(os.path.splitext(os.path.basename(c.path))[0].strip().casefold(), c)
             self.read_once = True
+            self._note_button()
             self._orders_of = None  # (the groups' order made again)
             self.panel.refill()
             from . import card_picker
@@ -343,7 +349,6 @@ class CardLibrary:
         photos.view_passes = self.passes
         photos.search_text = self.search_text
         photos.showing_cards = True
-        self._note_button(True)
         views.where = str(folder)
         self.panel.refill()
         self.shell.cards_side(True)
@@ -633,15 +638,31 @@ class CardLibrary:
                 out.append((card.path, k, st))
         return out
 
-    def _note_button(self, on: bool) -> None:
-        action = getattr(self.photos, "note_action", None)  # (bars' "Note": only while Card library is shown)
-        if action is not None:
-            action.setVisible(on)
+    def _note_button(self) -> None:
+        """bars' "Note": on while the selected picture has a note, whatever folder is shown (0.7.168)."""
+        action = getattr(self.photos, "note_action", None)
+        if action is None:
+            return
+        try:
+            paths = self.photos.grid.selected_paths()
+        except RuntimeError:  # (the window closed meanwhile)
+            return
+        if paths and not self.read_once and not self.reading:
+            self.read()  # (the notes aren't read yet: just started; _read_done looks again)
+        action.setEnabled(bool(paths and self.note_of(paths[0])))
 
     def note_of(self, path: str) -> str:
-        """The note (.md) a shown card's picture belongs to ("" = none)."""
-        key = os.path.normcase(path)
-        return next((c.note for c in self.cards if c.path and os.path.normcase(c.path) == key), "")
+        """The note (.md) a picture belongs to ("" = none): a card's, or a copy's of one by its name ("<card> - 6x4
+        No.jpg", "<card> - journaled.jpg", a copy of a copy; 0.7.168)."""
+        card = self.by_path.get(os.path.normcase(path))
+        name = os.path.splitext(os.path.basename(path))[0].strip()
+        while card is None:
+            card = self.by_stem.get(name.casefold())
+            tail = _COPY_TAIL.search(name)
+            if tail is None:
+                break
+            name = name[:tail.start()].strip()
+        return card.note if card is not None else ""
 
     def open_note(self) -> None:
         """The selected card's note in Obsidian (0.7.150, the user's request): obsidian://open?path=…, which

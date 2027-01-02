@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.168
+
+- Insert: a picture put on a card can have a drop shadow. Choose the picture and press Shadow (in Edit, next to
+  Remove; in Fill, under "Pictures on this card"), then set its Size and Darkness. It follows the picture's own shape
+  (a sticker's see-through parts cast none) and falls down and to the right. Each picture has its own; a new one
+  starts without, and Shadow starts with the Size and Darkness you used last.
+- Right-click anything under Photos in the Folders list › Pop out: it opens in a window of its own, so you can look at
+  it while the main window shows something else. It has a search box; double-click a picture to see it larger, or drag
+  it onto a card in Edit or Fill. Several can be open. It's only for looking: nothing is tagged, moved or deleted
+  there, and a picture dragged from it onto a folder isn't moved. Card library pops out with every card, whatever its
+  Filter says.
+- The Note button is always on Photos' top bar, not only in Card library. It's on when the selected picture is a card,
+  or a copy of one (Print size's, "- journaled", "- edited"), in any folder or label view; grey otherwise. A copy is
+  found by its name, so one you renamed isn't.
+- The tests no longer see the PC's own OneDrive folder.
+
 ## 0.7.167
 
 - Bug 60: a Print size copy of a card made before 0.7.165 (e.g. "IACB Ups Downs journaling (2) - 6x4 No.jpg") still

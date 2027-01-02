@@ -1,7 +1,15 @@
 """Bug 39: the printer and its Preferences are kept between runs (printer_setup)."""
 from types import SimpleNamespace
 
+import pytest
+
 from media_manager import printer_setup
+
+
+@pytest.fixture(autouse=True)
+def not_windows(monkeypatch):
+    """As off Windows, also on the user's PC: these tests made their pretend Preferences its real printer's default."""
+    monkeypatch.setattr(printer_setup, "sys", SimpleNamespace(platform="linux"))
 
 
 def _devmode(extra: bytes = b"canon") -> bytes:

@@ -58,6 +58,7 @@ class MediaSettings:
     card_views: dict = field(default_factory=dict)  # Card library / Planned cards: group, sort, reverse, filters
     card_labels: dict = field(default_factory=dict)  # card picture's name (lower case) → its colour label (0.7.149)
     card_picker: dict = field(default_factory=dict)  # Insert › From Card library: its own filters, week, sort (0.7.162)
+    card_shadow: list = field(default_factory=lambda: [35, 45])  # Insert's Shadow: size, darkness used last (0.7.168)
     insert_recent: list = field(default_factory=list)  # the last pictures inserted on a card (newest first)
     under_photos: dict = field(default_factory=dict)  # folder/view key → what shows under its photos (0.7.153)
     under_usual: list | None = None  # the usual (folders never set); None = name + Photos' thumb_info

@@ -534,7 +534,9 @@ class MediaWindow(QMainWindow):
         # Cards from Obsidian (0.7.133): Card library in the Folders list
         self.card_library = card_library.CardLibrary(self)
         from . import card_picker
+        from .pop_out import PopOuts
 
+        self.pop_outs = PopOuts(self)  # (right-click › Pop out, 0.7.168)
         card_picker.install(self)  # (Insert › From Card library, 0.7.162)
         self.side.addWidget(self.card_library.panel)  # (page 2: Card library's Filter, in the Layouts tab's place)
         from .story import StoryPanel
@@ -1198,6 +1200,10 @@ class MediaWindow(QMainWindow):
             menu.addAction("Remove divider", lambda: self.remove_divider(kind, key))
             menu.exec(self.list.mapToGlobal(pos))
             return
+        if kind == "photos" and key not in FIXED:
+            name = item.text().strip()
+            menu.addAction("Pop out", lambda: self.pop_outs.open(key, name))
+            menu.addSeparator()
         if kind and key not in FIXED:
             own = self._own_rename(kind, key)
             if own is None:  # (Music's folders and searches and label views have their own Rename)
@@ -1688,6 +1694,7 @@ class MediaWindow(QMainWindow):
         self.watch_timer.stop()
         if getattr(self, "people", None) is not None:
             self.people.stop()  # the looking-through stops (it carries on next time)
+        self.pop_outs.stop()
         self.photo_views.stop()  # (label views' looking-through, too)
         self.combine.stop()
         # Only reading (new videos, layouts, templates): don't wait for it to close (a template in OneDrive that

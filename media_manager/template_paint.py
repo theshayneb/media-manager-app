@@ -3,14 +3,16 @@ the same way, so what you see is what's saved. Qt (QtGui only: also used off the
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QPainter
 
 from . import template_fill
-from .card_edit import PictureStep, TextStep, text_document
+from .card_edit import PictureStep, TextStep, open_picture, shadow_mask, text_document
 from .template_fill import Placement
 from .template_layers import Layers, TextInfo
 
@@ -189,6 +191,13 @@ def paint(p: QPainter, page: QRectF, pictures: Pictures, places: list[Placement 
     p.restore()
 
 
+@lru_cache(maxsize=12)
+def _shadow(path: str, _mtime: float, size: tuple[int, int], shadow: tuple[int, int], shorter: int
+            ) -> tuple[QImage, int]:
+    mask, at = shadow_mask(open_picture(path), size, shadow, shorter)
+    return QImage(mask.tobytes(), mask.width, mask.height, mask.width, QImage.Format.Format_Alpha8).copy(), at
+
+
 def draw_pictures(p: QPainter, page: QRectF, extras) -> None:  # type: ignore[no-untyped-def]
     """Pictures put on the card (a QR code, a small image), each in its box (fractions of the card), on top."""
     p.save()
@@ -198,8 +207,17 @@ def draw_pictures(p: QPainter, page: QRectF, extras) -> None:  # type: ignore[no
         if image is None or image.isNull():
             continue
         x0, y0, x1, y1 = step.box
-        p.drawImage(QRectF(page.left() + x0 * page.width(), page.top() + y0 * page.height(),
-                           (x1 - x0) * page.width(), (y1 - y0) * page.height()), image)
+        rect = QRectF(page.left() + x0 * page.width(), page.top() + y0 * page.height(),
+                      (x1 - x0) * page.width(), (y1 - y0) * page.height())
+        if step.shadow:
+            try:
+                dark, at = _shadow(step.path, os.path.getmtime(step.path),
+                                   (max(1, round(rect.width())), max(1, round(rect.height()))), step.shadow,
+                                   round(min(page.width(), page.height())))
+                p.drawImage(rect.topLeft() + QPointF(at, at), dark)
+            except (OSError, ValueError):  # (the file's gone since: no shadow, the picture as it was read)
+                pass
+        p.drawImage(rect, image)
     p.restore()
 
 

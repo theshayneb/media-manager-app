@@ -472,12 +472,13 @@ def photo_bar(photos) -> tuple[FolderButton, QLineEdit]:  # type: ignore[no-unty
     photos.grid.selectionModel().selectionChanged.connect(lambda *_: qr.setEnabled(bool(one_video())))
     qr.setEnabled(False)
     photos.qr_action = qr
-    # Card library's card → its note in Obsidian (0.7.150, the user's request); shown only in Card library
+    # A card's (or its copy's) note in Obsidian (0.7.150; in every folder since 0.7.168, the user's requests)
     note = QAction("Open note in Obsidian", photos)
-    note.setToolTip("Open the selected card's note (the .md file, not the picture) in Obsidian")
+    note.setToolTip("Open the selected card's note (the .md file, not the picture) in Obsidian. Works on a card's "
+                    "copies too, while their names still start with the card's")
     label_as(note, "Open note in Obsidian", "note", "Note")
     note.triggered.connect(lambda: getattr(photos, "open_card_note", lambda: None)())
-    note.setVisible(False)
+    note.setEnabled(False)  # (CardLibrary: on while the selected picture has a note)
     photos.note_action = note
     fav = photos.fav_action  # ☆/★ → a line star, filled when this folder is in the Folders list
     label_as(fav, "Folders list", "star", "")

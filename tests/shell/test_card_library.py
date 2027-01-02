@@ -353,7 +353,7 @@ def test_cards_sorted_and_grouped_by_their_notes(tmp_path):
     photos.open_folder(str(other))  # left: the boxes are Photos' own again
     assert group.findData("card:themes") < 0 and sort.findData("card:brand") < 0
     assert not str(model.group_by).startswith("card:") and not str(model.sort_by).startswith("card:")
-    assert not photos.note_action.isVisible()  # (Note: only in Card library)
+    assert photos.note_action.isVisible()  # (Note: in every folder since 0.7.168, the user's request)
 
 
 def test_where_edits_are_saved(tmp_path):

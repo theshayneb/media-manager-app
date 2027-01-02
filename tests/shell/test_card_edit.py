@@ -377,3 +377,77 @@ def test_edit_text_one_word_bold_copy_paste_and_dragging_the_box(tmp_path):
     assert card.editing is None and len(card.steps) == 2
     QApplication.clipboard().clear()  # (Windows: the app's own data left on the clipboard crashed Python's exit)
     view.close()
+
+
+def test_a_picture_s_drop_shadow(tmp_path):
+    """0.7.168 (the user's request): dark below and right of the picture, in its own shape, nothing above or left; the
+    same in Edit (PIL) and Fill (Qt), and at any size."""
+    _app()
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QColor, QImage, QPainter
+
+    from media_manager import template_paint
+
+    path = tmp_path / "star.png"
+    pic = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+    pic.paste((200, 40, 40, 255), (0, 0, 20, 40))  # the right half is see-through: no shadow of it
+    pic.save(path)
+    box = (0.25, 0.25, 0.75, 0.75)
+    step = card_edit.PictureStep(str(path), box, shadow=(60, 80))
+
+    def edit(size, s=step):
+        return card_edit.apply_steps(Image.new("RGB", (size, size), "white"), [s], 1.0)
+
+    def fill(size):
+        canvas = QImage(size, size, QImage.Format.Format_RGB32)
+        canvas.fill(QColor("white"))
+        p = QPainter(canvas)
+        template_paint.draw_pictures(p, QRectF(0, 0, size, size), [(step, template_paint.to_qimage(pic))])
+        p.end()
+        return canvas
+
+    big, qt = edit(800), fill(800)
+    for x, y in ((300, 610), (410, 400), (300, 190), (190, 400), (700, 400), (300, 630)):
+        assert abs(big.getpixel((x, y))[0] - qt.pixelColor(x, y).red()) <= 6, (x, y)
+    assert big.getpixel((300, 300)) == (200, 40, 40)  # the picture itself, on top
+    below, above = big.getpixel((300, 610))[0], big.getpixel((300, 185))[0]
+    assert below < 130 and above > 225 and big.getpixel((700, 400)) == (255, 255, 255)
+    assert abs(below - edit(400).getpixel((150, 305))[0]) < 12  # (the preview looks like the saved card)
+    from dataclasses import replace
+
+    assert edit(800, replace(step, shadow=(60, 20))).getpixel((300, 610))[0] > below + 50
+    assert edit(800, replace(step, shadow=None)).getpixel((300, 610)) == (255, 255, 255)
+    off = replace(step, box=(-0.2, 0.7, 0.3, 1.2))  # hanging off the card: still drawn
+    assert edit(200, off).size == (200, 200)
+
+
+def test_edit_s_shadow_button_and_sliders(tmp_path):
+    _app()
+    from media_manager.edit_view import EditView
+
+    path, qr = tmp_path / "Day 4.jpg", tmp_path / "qr.png"
+    _card().save(path, quality=95)
+    Image.new("RGB", (50, 50), (20, 160, 60)).save(qr)
+    view = EditView()
+    view.resize(900, 700)
+    view.load(str(path))
+    view.show()
+    card = view.card
+    shadow = card.shadow
+    card.add_picture(str(qr), (0.3, 0.5))
+    assert shadow.switch.isEnabled() and not shadow.switch.isChecked() and card.steps[0].shadow is None
+    assert not shadow.sliders[0].isVisibleTo(view)
+    shadow.switch.click()
+    assert card.steps[0].shadow == card_edit.SHADOW and shadow.sliders[0].isVisibleTo(view)
+    shadow.sliders[0].setValue(70)
+    assert card.steps[0].shadow == (70, card_edit.SHADOW[1]) and shadow.numbers[0].text() == "70"
+    card.add_picture(str(qr), (0.7, 0.5))  # the next one starts without; the first keeps its own
+    assert not shadow.switch.isChecked() and [s.shadow for s in card.steps] == [(70, 45), None]
+    card.chosen = 0
+    card._picture_buttons()
+    assert shadow.switch.isChecked() and shadow.sliders[0].value() == 70 and card.steps[0].shadow == (70, 45)
+    shadow.switch.click()
+    assert card.steps[0].shadow is None
+    card.undo()
+    assert not shadow.switch.isEnabled()
+    view.close()

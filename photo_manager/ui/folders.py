@@ -10,11 +10,12 @@ from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 from PySide6.QtWidgets import QAbstractItemView, QListWidget, QTreeView
 
 EXPAND_DELAY_MS = 700
+VIEW_ONLY = "application/x-media-manager-view-only"  # Media Manager: dragged from a pop-out window (pop_out.py)
 
 
 def dropped_files(event) -> list[str]:  # type: ignore[no-untyped-def]
     mime = event.mimeData()
-    if not mime.hasUrls():
+    if not mime.hasUrls() or mime.hasFormat(VIEW_ONLY):  # (a pop-out's picture is never moved into a folder)
         return []
     return [u.toLocalFile() for u in mime.urls() if u.isLocalFile() and os.path.isfile(u.toLocalFile())]
 

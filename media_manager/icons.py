@@ -90,7 +90,7 @@ MENU_ICONS = {
     "open": "open", "open in default app": "open", "play": "play", "keep": "keep", "convert": "convert",
     "convert to mp3": "convert", "rename from tags": "tag", "trim": "trim", "measure volume": "gain",
     "look up online": "search", "find lyrics": "search", "rename for plex": "plex", "refresh": "refresh",
-    "show this folder in explorer": "folder", "people": "people",
+    "pop out": "open", "show this folder in explorer": "folder", "people": "people",
     "up": "up", "repair file": "repair", "combine": "compare",
 }
 _LEADING = re.compile(r"^[^\w(]+\s+")  # "🗑 Delete", "▶ Play", "✔ Keep (K)"

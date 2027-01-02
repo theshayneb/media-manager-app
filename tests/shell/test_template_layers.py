@@ -283,6 +283,18 @@ def test_fill_view_moves_text_and_puts_pictures_on_the_card(tmp_path, monkeypatc
     assert view.steps[0].box == box  # back where the template had it
     assert view.grab() is not None
 
+    # Its shadow (0.7.168): under "Pictures on this card", for the chosen picture; kept when it's moved.
+    shadow = view.pictures_box.shadow
+    view.canvas.picked = -1
+    view.changed()
+    assert not shadow.switch.isEnabled()
+    view.pick_picture(0)
+    shadow.switch.click()
+    shadow.sliders[1].setValue(90)
+    assert view.extras[0].shadow[1] == 90 and view.grab() is not None
+    drag(canvas, canvas.extra_rect(0).center(), canvas.extra_rect(0).center() + QPointF(5, 5))
+    assert view.extras[0].shadow[1] == 90 and shadow.switch.isChecked()
+
     # Saved: the picture on top of the card at its place.
     step = view.extras[0]
     dest = make_card(path, view.spots, view.places, view.layers, view.steps, view.areas, view.dpi,

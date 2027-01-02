@@ -9,6 +9,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def isolated_appdata(tmp_path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localappdata"))
+    for name in ("OneDrive", "OneDriveConsumer"):  # (settings_sync and backup would write into the real one)
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)

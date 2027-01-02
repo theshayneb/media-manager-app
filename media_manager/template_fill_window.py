@@ -48,7 +48,7 @@ from music_manager.ui.workers import Background
 
 from . import card_edit, date_choice, icons, layouts, print_size, template_fill, template_layers, template_paint
 from .card_edit import PictureStep, TextStep
-from .card_tools import HANDLE_CURSORS, SNAP, draw_centre_lines, draw_handles, handle_at
+from .card_tools import HANDLE_CURSORS, SNAP, ShadowControls, draw_centre_lines, draw_handles, handle_at
 from .template_fill import Placement
 
 PREVIEW = 1400  # the photos and the template are shown from copies this big
@@ -945,10 +945,15 @@ class PicturesBox(QFrame):
         layout.setContentsMargins(10, 8, 10, 8)
         layout.addWidget(title)
         layout.addLayout(self.rows)
+        self.shadow = ShadowControls(QCheckBox("Shadow"), wide=False)
+        self.shadow.changed.connect(view.set_shadow)
+        layout.addWidget(self.shadow)
         layout.addWidget(hint)
         self.setVisible(False)
 
     def fill(self) -> None:
+        picked = self.view.canvas.picked
+        self.shadow.show_step(self.view.extras[picked] if 0 <= picked < len(self.view.extras) else None)
         while self.rows.count():
             item = self.rows.takeAt(0)
             if item.widget() is not None:
@@ -1297,6 +1302,13 @@ class FillView(QWidget):
 
         card_picker.remember(path)  # (Insert's recent pictures)
         return True
+
+    def set_shadow(self, shadow: tuple[int, int] | None) -> None:
+        n = self.canvas.picked
+        if 0 <= n < len(self.extras):
+            self.extras[n] = replace(self.extras[n], shadow=shadow)
+            self.pictures_box.shadow.show_step(self.extras[n])
+            self.canvas.update()
 
     def remove_picture(self, n: int) -> None:
         if 0 <= n < len(self.extras):

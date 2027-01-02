@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFontComboBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -506,6 +507,78 @@ class _SizeWatch(QObject):
         return False
 
 
+class ShadowControls(QWidget):
+    """Shadow on/off with Size and Darkness, for the chosen picture (0.7.168, approved mock-up): in a row on Edit's
+    Insert bar, in lines (wide=False) under Fill's "Pictures on this card". Turned on, it starts as it was last."""
+
+    changed = Signal(object)  # (size, darkness), or None = off
+
+    def __init__(self, switch: QPushButton | QCheckBox, wide: bool) -> None:
+        super().__init__()
+        from .scrub import make_scrubbable
+
+        self.switch = switch
+        switch.setCheckable(True)
+        switch.setToolTip("A drop shadow behind the chosen picture")
+        switch.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        switch.clicked.connect(self._switched)
+        self.sliders: list[QSlider] = []
+        self.numbers: list[QLabel] = []
+        self.parts: list[QWidget] = []  # (shown while it's on)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.addWidget(switch, 0, 0, 1, 1 if wide else 3, Qt.AlignmentFlag.AlignLeft)
+        for n, name in enumerate(("Size", "Darkness")):
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setRange(1, 100)
+            slider.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            slider.setAccessibleName(f"Shadow {name.lower()}")
+            make_scrubbable(slider)
+            number = QLabel("")
+            number.setMinimumWidth(number.fontMetrics().horizontalAdvance("100"))
+            slider.valueChanged.connect(lambda v, number=number: number.setText(str(v)))
+            slider.valueChanged.connect(lambda _v: self._moved())
+            row, col = (0, 1 + 3 * n) if wide else (1 + n, 0)
+            label = QLabel(name)
+            for k, part in enumerate((label, slider, number)):
+                grid.addWidget(part, row, col + k)
+            if wide:
+                slider.setFixedWidth(110)
+            self.sliders.append(slider)
+            self.numbers.append(number)
+            self.parts += [label, slider, number]
+        self.show_step(None)
+
+    def show_step(self, step: PictureStep | None) -> None:
+        """The chosen picture's shadow (None = no picture chosen)."""
+        self._showing = True
+        self.switch.setEnabled(step is not None)
+        on = step is not None and step.shadow is not None
+        self.switch.setChecked(on)
+        for part in self.parts:
+            part.setVisible(on)
+        if on:
+            for slider, value in zip(self.sliders, step.shadow, strict=True):  # type: ignore[union-attr,arg-type]
+                slider.setValue(value)
+        for slider, number in zip(self.sliders, self.numbers, strict=True):
+            number.setText(str(slider.value()))
+        self._showing = False
+
+    def _switched(self, on: bool) -> None:
+        from .card_picker import last_shadow
+
+        self.changed.emit(last_shadow() if on else None)
+
+    def _moved(self) -> None:
+        if self._showing:
+            return
+        from .card_picker import keep_shadow
+
+        shadow = (self.sliders[0].value(), self.sliders[1].value())
+        keep_shadow(shadow)
+        self.changed.emit(shadow)
+
+
 class CardTools:
     """Text and Fill in the Edit view (built by EditView)."""
 
@@ -710,6 +783,11 @@ class CardTools:
         undo_pic.clicked.connect(self.undo)
         pv.addWidget(add)
         pv.addWidget(self.remove_btn)
+        shadow_btn = QPushButton("Shadow")
+        shadow_btn.setStyleSheet(CHECKED)
+        self.shadow = ShadowControls(shadow_btn, wide=True)
+        self.shadow.changed.connect(self._set_shadow)
+        pv.addWidget(self.shadow)
         pv.addStretch(1)
         for b in (add, self.remove_btn):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -1120,7 +1198,15 @@ class CardTools:
         return -1
 
     def _picture_buttons(self) -> None:
-        self.remove_btn.setEnabled(0 <= self.chosen < len(self.steps))
+        on = 0 <= self.chosen < len(self.steps)
+        self.remove_btn.setEnabled(on)
+        self.shadow.show_step(self.steps[self.chosen] if on else None)
+
+    def _set_shadow(self, shadow: tuple[int, int] | None) -> None:
+        if 0 <= self.chosen < len(self.steps) and isinstance(self.steps[self.chosen], PictureStep):
+            self.steps[self.chosen].shadow = shadow
+            self._picture_buttons()
+            self._changed()
 
     def _picture_press(self, pos: QPointF) -> None:
         if 0 <= self.chosen < len(self.steps):
@@ -1283,6 +1369,7 @@ class CardTools:
         if self.steps:
             self.steps.pop()
             self.chosen = -1
+            self._picture_buttons()
             self._changed()
 
     # ---------------------------------------------------------------- the card
@@ -1292,6 +1379,7 @@ class CardTools:
         self.box.hide()
         self.steps = []
         self.chosen, self._grab = -1, None
+        self._picture_buttons()
         self.dpi = card_edit.card_dpi(path)
         self.full_width = full_width
         self.enable()

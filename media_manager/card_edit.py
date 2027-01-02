@@ -27,6 +27,9 @@ from PIL import Image
 CARD_EXTS = {".jpg", ".jpeg", ".png"}  # the user's cards (Text and Fill are for these only)
 COPY_SUFFIX = " - journaled"
 DEFAULT_DPI = 300
+SHADOW = (35, 45)     # a shadow's size and darkness until they're changed
+SHADOW_FAR = 0.05     # size 100: this far down and right, as a fraction of the card's shorter side
+SHADOW_SOFT = 1.17    # its blur (sigma), per pixel it falls away
 ALIGNS = ("left", "center", "right", "justify")
 
 
@@ -63,6 +66,7 @@ class TextStep:
 class PictureStep:
     path: str
     box: tuple[float, float, float, float]  # left, top, right, bottom: fractions of the picture (may hang off it)
+    shadow: tuple[int, int] | None = None  # its drop shadow: (size, darkness), 1..100 each; None = none
     kind: str = field(default="picture", init=False)
 
 
@@ -455,6 +459,21 @@ def resize_box(box: tuple[float, float, float, float], corner: str, dx: float, d
     return (left, top, left + nw, top + nh)
 
 
+def shadow_mask(picture: Image.Image, size: tuple[int, int], shadow: tuple[int, int], shorter: float
+                ) -> tuple[Image.Image, int]:
+    """A picture's drop shadow (0.7.168, approved mock-up): how dark each pixel is (L), in the shape of the picture's
+    solid parts at size, and where its corner goes, both ways, from the picture's (px). shorter: the card's shorter
+    side in px, so every picture on a card is lit alike and the preview matches the saved card."""
+    from PIL import ImageFilter
+
+    far = SHADOW_FAR * shadow[0] / 100 * shorter
+    soft = far * SHADOW_SOFT
+    room = round(3 * soft) + 1
+    mask = Image.new("L", (size[0] + 2 * room, size[1] + 2 * room))
+    mask.paste(picture.getchannel("A").resize(size).point(lambda a: round(a * shadow[1] / 100)), (room, room))
+    return mask.filter(ImageFilter.GaussianBlur(soft)), round(far) - room
+
+
 def draw_picture(image: Image.Image, step: PictureStep) -> Image.Image:
     """The picture drawn in its box (stretched to it: its box keeps its proportions), on top."""
     try:
@@ -468,6 +487,13 @@ def draw_picture(image: Image.Image, step: PictureStep) -> Image.Image:
     piece = picture.resize((pw, ph), Image.Resampling.LANCZOS)
     mode = image.mode
     out = image.convert("RGBA")
+    if step.shadow:
+        mask, at = shadow_mask(picture, (pw, ph), step.shadow, min(w, h))
+        dark = Image.new("L", out.size)
+        dark.paste(mask, (left + at, top + at))
+        shade = Image.new("RGBA", out.size, (0, 0, 0, 0))
+        shade.putalpha(dark)
+        out = Image.alpha_composite(out, shade)
     layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
     layer.paste(piece, (left, top))
     out = Image.alpha_composite(out, layer)

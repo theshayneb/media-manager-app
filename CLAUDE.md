@@ -525,6 +525,14 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   print folder (+ one level) files whose `album_copies.originals` stem is a card picture's, XMP:Label read on photos.bg,
   cleared with photos.write_metadata (never protect.protected paths). edit_mode's Print size no longer notes a card's
   label for its copy in the label index. **Test** test_old_card_copies_lose_the_card_s_label.
+- 0.7.168 (the user's requests, approved mock-ups): PictureStep.shadow = (size, darkness) or None: `card_edit.shadow_mask`
+  (the picture's alpha, blurred; offset by the card's shorter side) drawn by draw_picture (Edit) and
+  template_paint.draw_pictures (Fill, cached `_shadow`); `card_tools.ShadowControls` in both; media.card_shadow = last used.
+  `pop_out.py` = Folders list right-click › Pop out on every Photos entry (PopOuts on the shell; PopOut reuses
+  card_picker's `_Cards`/`card_grid`; `list_entry` = what the entry shows). Only for looking: its drags carry
+  folders.VIEW_ONLY (changed inside photo_manager), which dropped_files refuses, so nothing is ever moved by it.
+  Note is always on the bar, enabled by CardLibrary._note_button; `note_of` finds a copy's card by name (_COPY_TAIL).
+  tests/shell/conftest.py hides OneDrive: on the user's PC settings_sync/backup would write into the real one.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;
