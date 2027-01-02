@@ -8,7 +8,10 @@ or Fill. Nothing is tagged, renamed, moved or deleted from it: its drags carry V
 
 What it lists is what the entry shows in the main window (Project Life without its labelled photos; a saved filter's own
 Filter and search words), from what Photos already knows of each file; looked at again every REFRESH_MS while shown.
-Card library: every card, whatever its Filter says now."""
+Card library: every card, whatever its Filter says now.
+
+With pick (0.7.169: Edit's Photo ▾ › From Media Manager) a click hands the picture over instead: photos only, and it
+closes with Edit."""
 
 from __future__ import annotations
 
@@ -114,11 +117,11 @@ def _text(item) -> str:  # type: ignore[no-untyped-def]
 
 
 class PopOut(QWidget):
-    def __init__(self, shell, key: str) -> None:  # type: ignore[no-untyped-def]
+    def __init__(self, shell, key: str, pick=None) -> None:  # type: ignore[no-untyped-def]
         super().__init__(shell, Qt.WindowType.Window)  # (a child window: above Media Manager, not other programs)
         from music_manager.ui.workers import Background
 
-        self.shell, self.key = shell, key
+        self.shell, self.key, self.pick = shell, key, pick  # pick(path) -> could it be opened
         self.entries: list[Entry] = []
         self.shown: list[Entry] = []
         self.index = SimpleNamespace(stats={})  # (what _Cards asks: is the file only in OneDrive?)
@@ -134,7 +137,8 @@ class PopOut(QWidget):
         self.model = _Pictures(self)
         self.model.ratio = self.devicePixelRatioF()
         self.grid = card_grid(self.model, self)
-        self.grid.activated.connect(lambda _i: self.open_viewer())  # (double-click or Enter)
+        self.grid.activated.connect(lambda _i: self.open_viewer() if self.pick is None else self._picked())
+        self.grid.clicked.connect(lambda _i: self._picked())  # (activated: double-click or Enter)
         self.count = QLabel("")
         self.count.setStyleSheet("color: palette(placeholder-text);")
         layout = QVBoxLayout(self)
@@ -188,7 +192,7 @@ class PopOut(QWidget):
 
     def refill(self) -> None:
         words = _words(self.search.text())
-        shown = [e for e in self.entries if all(w in e[2] for w in words)]
+        shown = [e for e in self.entries if all(w in e[2] for w in words) and (self.pick is None or e[1] == "image")]
         if [e[0].path for e in shown] != [e[0].path for e in self.shown]:
             current, at = self.path(), self.grid.verticalScrollBar().value()
             self.shown = shown
@@ -199,8 +203,13 @@ class PopOut(QWidget):
             self.shown = shown
             self.grid.viewport().update()
         n = len(shown)
-        self.count.setText(f"{n:,} picture{'' if n == 1 else 's'}  ·  double-click to see one larger  ·  "
-                           "drag one onto a card")
+        self.count.setText(f"{n:,} picture{'' if n == 1 else 's'}  ·  " + (
+            "click one to take colours from it" if self.pick else
+            "double-click to see one larger  ·  drag one onto a card"))
+
+    def _picked(self) -> None:
+        if self.pick is not None and self.path() and not self.pick(self.path()):
+            self.count.setText(f"Couldn't open {os.path.basename(self.path())}")
 
     def path(self) -> str:
         row = self.grid.currentIndex().row()
@@ -240,14 +249,31 @@ class PopOuts(QObject):
     def __init__(self, shell) -> None:  # type: ignore[no-untyped-def]
         super().__init__(shell)
         self.shell = shell
-        self.windows: dict[str, PopOut] = {}
+        self.windows: dict[tuple[str, bool], PopOut] = {}  # (key, to pick from)
         self._with_shell: list[PopOut] = []  # hidden with the main window (the tray), shown with it again
         shell.installEventFilter(self)
 
-    def open(self, key: str, name: str) -> PopOut:
-        window = self.windows.get(key)
+    def entries(self) -> list[tuple[str, str, object]]:
+        """What can be popped out, as in the Folders list: key, name, a label folder's colour (or None)."""
+        from .shell import BAR_ROLE, DIVIDER, FIXED, KEY_ROLE, KIND_ROLE
+
+        items = [self.shell.list.item(n) for n in range(self.shell.list.count())]
+        return [(str(i.data(KEY_ROLE)), i.text().strip(), i.data(BAR_ROLE)) for i in items
+                if i.data(KIND_ROLE) == "photos" and i.data(KEY_ROLE) not in FIXED
+                and not str(i.data(KEY_ROLE)).startswith(DIVIDER)]
+
+    def close_picking(self) -> None:
+        for w in self.windows.values():
+            if w.pick is not None:
+                w.close()
+
+    def open(self, key: str, name: str, pick=None) -> PopOut:  # type: ignore[no-untyped-def]
+        if pick is not None:
+            self.close_picking()  # (one at a time)
+        window = self.windows.get((key, pick is not None))
         if window is None:
-            window = self.windows[key] = PopOut(self.shell, key)
+            window = self.windows[key, pick is not None] = PopOut(self.shell, key, pick)
+        window.pick = pick
         window.setWindowTitle(name)
         window.showNormal() if window.isMinimized() else window.show()
         window.raise_()

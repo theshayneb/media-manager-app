@@ -14,7 +14,7 @@ from collections.abc import Callable
 from datetime import date
 
 from PySide6.QtCore import QAbstractListModel, QMimeData, QModelIndex, QObject, QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QImage, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -118,6 +118,28 @@ def add_menu(button: QPushButton, pick: Callable[[str], object], from_file: Call
     button.setMenu(menu)
     if not button.text().endswith("▾"):
         button.setText(button.text().rstrip("…") + "  ▾")
+
+
+def add_photo_menu(button: QPushButton, pick: Callable[[str], bool], from_file: Callable[[], object]) -> None:
+    """Photo's ▾ menu (0.7.169, approved mock-up): From Media Manager ▸ (the Folders list's Photos entries, each
+    opened in a window to pick from), From a file…."""
+    menu = QMenu(button)
+    folders = menu.addMenu("From Media Manager")
+    menu.addAction("From a file…", from_file)
+
+    def fill() -> None:
+        folders.clear()
+        pops = getattr(_SHELL, "pop_outs", None)
+        for key, name, colour in pops.entries() if pops is not None else []:
+            a = folders.addAction(name.replace("&", "&&"), lambda k=key, n=name: pops.open(k, n, pick))
+            if colour:
+                dot = QPixmap(12, 12)
+                dot.fill(QColor(colour))
+                a.setIcon(QIcon(dot))
+        folders.menuAction().setEnabled(not folders.isEmpty())
+
+    menu.aboutToShow.connect(fill)
+    button.setMenu(menu)
 
 
 def open_picker(parent: QWidget, pick: Callable[[str], object], day: date | None,

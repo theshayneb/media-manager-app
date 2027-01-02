@@ -116,7 +116,7 @@ def _swatch(colour: str, size: int, tip: str = "") -> QToolButton:
 
 
 class ColourRow(QWidget):
-    """Colour: the swatch (choose), the eyedropper, the recent colours, Photo…"""
+    """Colour: the swatch (choose), the eyedropper, the recent colours, Photo ▾"""
 
     def __init__(self, tools: "CardTools", which: str):
         super().__init__()
@@ -141,10 +141,12 @@ class ColourRow(QWidget):
         self.recent_row = QHBoxLayout()
         self.recent_row.setSpacing(3)
         row.addLayout(self.recent_row)
-        photo = QPushButton("Photo…")
+        from . import card_picker
+
+        photo = QPushButton("Photo  ▾")
         photo.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         photo.setToolTip("Show a photo beside the card, to take its colours")
-        photo.clicked.connect(tools.choose_photo)
+        card_picker.add_photo_menu(photo, lambda path: tools.photo.show_photo(path), tools.choose_photo)
         row.addWidget(photo)
 
     def show_colour(self, colour: str) -> None:

@@ -533,6 +533,9 @@ Windows 11 desktop app, Python 3.12 + PySide6. Combines two existing apps plus a
   folders.VIEW_ONLY (changed inside photo_manager), which dropped_files refuses, so nothing is ever moved by it.
   Note is always on the bar, enabled by CardLibrary._note_button; `note_of` finds a copy's card by name (_COPY_TAIL).
   tests/shell/conftest.py hides OneDrive: on the user's PC settings_sync/backup would write into the real one.
+- 0.7.169 (the user's request, approved mock-up): Edit's Photo ▾ = `card_picker.add_photo_menu`: From Media Manager ▸
+  `PopOuts.entries()` → `PopOuts.open(key, name, pick)` (a PopOut whose click hands the photo to PhotoPanel; one at a
+  time, apart from plain pop-outs, closed by EditMode.leave), From a file… = choose_photo.
 - `card_edit.py` (no Qt but QTextDocument for text: FillStep/TextStep kept as fractions of the shown picture, replayed at
   preview and full size, px_per_pt = card DPI/72; Recolour = the area's mean shifted to the picked colour exactly) and
   `card_tools.py` (Edit's Text/Fill bars, TextBox, ColourRow, PhotoPanel; settings card_text/card_fill/card_recent;

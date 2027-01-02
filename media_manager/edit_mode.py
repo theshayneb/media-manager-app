@@ -117,6 +117,7 @@ class EditMode:
         self.active = False
         self._save_key(False)
         self.dock.hide()
+        shell.pop_outs.close_picking()  # (Photo ▾: nothing to take colours for)
         shell.folders_dock.show()
         back = photos.grid  # (the big preview is only for videos and comparing now)
         photos.stack.setCurrentWidget(back)

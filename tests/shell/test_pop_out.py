@@ -159,3 +159,54 @@ def test_note_opens_for_cards_and_their_copies_anywhere(tmp_path):
     assert list(stem.values()) == ["Snow day journal", "Snow day journal", "Day 20 number", "Pine filler",
                                    "Pine filler", "Day 20 number", "", ""]
     win.close()
+
+
+def test_a_photo_to_take_colours_from_picked_in_a_folder(tmp_path):
+    """0.7.169 (the user's request): Edit's Photo ▾ › From Media Manager ▸ a folder; a click shows the photo."""
+    from PySide6.QtWidgets import QPushButton
+
+    win, prints, _folder = _window(tmp_path)
+    (prints / "broken.jpg").write_bytes(b"not a picture")
+    (prints / "clip.mp4").write_bytes(b"0")
+    key = "fav:" + str(prints)
+    win.media.photo_views = [{"id": "r", "name": "Mini album", "folder": str(prints), "label": "Red", "group": "none",
+                              "sort": "name"}]
+    win.fill()
+    win.show()
+    win._clicked(win._item("photos", key))
+    assert _wait(lambda: len(win.photos.model.items) == 4)  # (the first folder opening would close Edit)
+    view = win.edit.view
+    win.edit.enter(str(prints / "b beach.jpg"))
+    tools = view.card
+    button = next(b for b in tools.fill_colour.findChildren(QPushButton) if b.text().startswith("Photo"))
+    menu = button.menu()
+    menu.aboutToShow.emit()
+    folders, from_file = menu.actions()
+    assert from_file.text() == "From a file…" and folders.isEnabled()
+    names = {a.text(): a for a in folders.menu().actions()}
+    assert {"Library", "Card library", "Project Life", "Mini album"} <= set(names)
+    assert not any("Add" in n or "Open" in n for n in names) and not names["Mini album"].icon().isNull()
+    plain = win.pop_outs.open(key, "Project Life")
+    names["Project Life"].trigger()
+    pop = win.pop_outs.windows[key, True]
+    assert pop is not plain and pop.isVisible()
+    assert _wait(lambda: len(pop.shown) == 3)  # (no video)
+    for row, name in ((0, "a lake.jpg"), (1, "b beach.jpg")):
+        pop.grid.setCurrentIndex(pop.model.index(row))
+        pop.grid.clicked.emit(pop.model.index(row))
+        assert os.path.basename(tools.photo.path) == name and pop.isVisible()
+    pop.grid.setCurrentIndex(pop.model.index(2))
+    pop.grid.clicked.emit(pop.model.index(2))
+    assert "Couldn't open broken.jpg" in pop.count.text() and tools.photo.path.endswith("b beach.jpg")
+    names["Library"].trigger()  # one at a time; Edit closing closes it, not the plain one
+    other = win.pop_outs.windows[photo_library_key(), True]
+    assert other.isVisible() and not pop.isVisible()
+    win.edit.leave()
+    assert not other.isVisible() and plain.isVisible()
+    win.close()
+
+
+def photo_library_key():
+    from media_manager import photo_library
+
+    return photo_library.KEY

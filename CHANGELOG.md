@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.169
+
+- Edit › Fill and Text: Photo ▾ (to take colours from a photo) can open Media Manager's own folders too. From Media
+  Manager lists what's under Photos in the Folders list (label folders, Project Life, Card library, saved filters…);
+  the one you choose opens in a window with a search box. Click a photo to show it beside the card, and another to try
+  its colours instead. From a file… is the Windows window, as before.
+
 ## 0.7.168
 
 - Insert: a picture put on a card can have a drop shadow. Choose the picture and press Shadow (in Edit, next to
